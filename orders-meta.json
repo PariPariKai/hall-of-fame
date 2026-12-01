@@ -628,6 +628,26 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4716873/b19fcaf1-a71d-4685-9ec9-5f049a112425/600x900",
       "source": "kinopoisk"
     },
+    "movies|титаник": {
+      "list": "movies",
+      "title": "титаник",
+      "checked": "2026-12-01T16:17:26.999Z",
+      "found": true,
+      "kp": "1135",
+      "url": "https://www.kinopoisk.ru/film/1135/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/7d6f25a5-02a0-46f1-9ef0-4108eec2252f/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|храброе сердце": {
+      "list": "movies",
+      "title": "Храброе сердце",
+      "checked": "2026-12-01T16:17:32.119Z",
+      "found": true,
+      "kp": "399",
+      "url": "https://www.kinopoisk.ru/film/399/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/ce82bed6-15de-4d5c-aa68-fae55556e39f/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
