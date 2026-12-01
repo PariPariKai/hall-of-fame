@@ -223,6 +223,7 @@
     {"id":"132785e9","nick":"I_Sergeevna_I","title":"Полярный Экспресс","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"596ff546","nick":"AzamatUK11","title":"Дәстүр","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"5e188c39","nick":"AzamatUK11","title":"Мошенники","year":"2026","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
-    {"id":"bf1f3851","nick":"ViTALO_DiSCO","title":"Война","year":"2002","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
+    {"id":"bf1f3851","nick":"ViTALO_DiSCO","title":"Война","year":"2002","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
+    {"id":"d052daf8","nick":"ViTALO_DiSCO","title":"Sicario 2: Soldado","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
   ]
 }
