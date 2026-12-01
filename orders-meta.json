@@ -648,6 +648,38 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/ce82bed6-15de-4d5c-aa68-fae55556e39f/600x900",
       "source": "kinopoisk"
     },
+    "movies|рейд": {
+      "list": "movies",
+      "title": "Рейд",
+      "checked": "2026-12-01T16:18:27.409Z",
+      "found": true,
+      "year": 2011,
+      "kp": "591792",
+      "url": "https://www.kinopoisk.ru/film/591792/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/4e33a9e9-cac6-4f5a-a596-ad13305aa1ff/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|пятница 13-е": {
+      "list": "movies",
+      "title": "пятница 13-е",
+      "checked": "2026-12-01T16:18:33.211Z",
+      "found": true,
+      "year": 1980,
+      "kp": "35951",
+      "url": "https://www.kinopoisk.ru/film/35951/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/b992738c-a400-49dd-9747-e073ca82f5c3/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|баллада о змеях и певчих птицах": {
+      "list": "movies",
+      "title": "Баллада о змеях и певчих птицах",
+      "checked": "2026-12-01T16:18:38.259Z",
+      "found": true,
+      "kp": "1289334",
+      "url": "https://www.kinopoisk.ru/film/1289334/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/e677f843-2759-4af2-ae8b-bb6cb8ef3c8a/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
