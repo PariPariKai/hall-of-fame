@@ -597,6 +597,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4303601/212e3ec2-ae39-47db-92e9-a38e6f7c1825/600x900",
       "source": "kinopoisk"
     },
+    "movies|300 спартанцев": {
+      "list": "movies",
+      "title": "300 Спартанцев",
+      "checked": "2026-12-01T16:14:21.698Z",
+      "found": true,
+      "kp": "81924",
+      "url": "https://www.kinopoisk.ru/film/81924/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/26cf055e-88de-45bc-bd2d-959ba0197707/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
