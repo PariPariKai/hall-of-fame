@@ -697,6 +697,17 @@
       "checked": "2026-12-01T16:19:21.862Z",
       "found": false
     },
+    "movies|гладиатор": {
+      "list": "movies",
+      "title": "Гладиатор",
+      "checked": "2026-12-01T16:23:03.291Z",
+      "found": true,
+      "year": 2000,
+      "kp": "474",
+      "url": "https://www.kinopoisk.ru/film/474/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10812607/ad4932b4-c220-48a5-9a37-40fc72da5ffa/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
