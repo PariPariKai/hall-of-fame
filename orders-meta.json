@@ -755,6 +755,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/9ce4716c-dd27-435b-8a3a-f833ad859052/600x900",
       "source": "kinopoisk"
     },
+    "movies|основатель": {
+      "list": "movies",
+      "title": "Основатель",
+      "checked": "2026-12-01T16:30:36.430Z",
+      "found": true,
+      "kp": "893245",
+      "url": "https://www.kinopoisk.ru/film/893245/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/96b659b6-5b80-4555-aa42-608708d13cce/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
