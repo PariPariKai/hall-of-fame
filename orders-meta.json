@@ -607,6 +607,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/26cf055e-88de-45bc-bd2d-959ba0197707/600x900",
       "source": "kinopoisk"
     },
+    "movies|страна чудес вилли": {
+      "list": "movies",
+      "title": "Страна чудес Вилли",
+      "checked": "2026-12-01T16:15:44.808Z",
+      "found": true,
+      "kp": "1319046",
+      "url": "https://www.kinopoisk.ru/film/1319046/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/15baa1ce-2e98-44e6-bab4-73137ed5aee0/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
