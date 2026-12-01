@@ -691,6 +691,12 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/b992738c-a400-49dd-9747-e073ca82f5c3/600x900",
       "source": "kinopoisk"
     },
+    "movies|комната 1408": {
+      "list": "movies",
+      "title": "комната 1408",
+      "checked": "2026-12-01T16:19:21.862Z",
+      "found": false
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
