@@ -543,6 +543,16 @@
       "checked": "2026-12-01T16:01:59.237Z",
       "found": false
     },
+    "movies|крампус": {
+      "list": "movies",
+      "title": "Крампус",
+      "checked": "2026-12-01T16:02:37.378Z",
+      "found": true,
+      "kp": "843104",
+      "url": "https://www.kinopoisk.ru/film/843104/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/3fceb4eb-1752-4322-8730-dcdc369994ea/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
