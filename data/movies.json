@@ -228,6 +228,7 @@
     {"id":"daf7d028","nick":"Monosulfide","title":"300 Спартанцев","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"5cb8cb72","nick":"Rebel_dragons","title":"Страна чудес Вилли","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"789ffb5a","nick":"ViTALO_DiSCO","title":"Семьянин","year":"2000","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
-    {"id":"f2da47d3","nick":"Monosulfide","title":"титаник","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
+    {"id":"f2da47d3","nick":"Monosulfide","title":"титаник","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
+    {"id":"2ab3c246","nick":"Rebel_dragons","title":"Храброе сердце","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
   ]
 }
