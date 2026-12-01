@@ -553,6 +553,29 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/3fceb4eb-1752-4322-8730-dcdc369994ea/600x900",
       "source": "kinopoisk"
     },
+    "movies|полярный экспресс": {
+      "list": "movies",
+      "title": "Полярный Экспресс",
+      "checked": "2026-12-01T16:03:22.694Z",
+      "found": true,
+      "kp": "3755",
+      "url": "https://www.kinopoisk.ru/film/3755/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/a9b8240d-4502-490a-b4d8-4bce7b5d2ac4/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|дәстүр": {
+      "list": "movies",
+      "title": "Дәстүр",
+      "checked": "2026-12-01T16:03:28.384Z",
+      "found": false
+    },
+    "movies|мошенники": {
+      "list": "movies",
+      "title": "Мошенники",
+      "checked": "2026-12-01T16:03:31.745Z",
+      "found": false,
+      "year": 2026
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
