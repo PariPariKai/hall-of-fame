@@ -527,6 +527,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4303601/5d386544-7486-4e1b-9500-969da749acb9/600x900",
       "source": "kinopoisk"
     },
+    "movies|микки 17": {
+      "list": "movies",
+      "title": "микки 17",
+      "checked": "2026-12-01T16:01:21.899Z",
+      "found": true,
+      "kp": "1320476",
+      "url": "https://www.kinopoisk.ru/film/1320476/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10768063/61b2d97a-382c-4766-83f0-90e420de2035/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
