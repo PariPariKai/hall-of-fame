@@ -708,6 +708,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10812607/ad4932b4-c220-48a5-9a37-40fc72da5ffa/600x900",
       "source": "kinopoisk"
     },
+    "movies|хэллоуин 2": {
+      "list": "movies",
+      "title": "Хэллоуин 2",
+      "checked": "2026-12-01T16:25:25.601Z",
+      "found": true,
+      "kp": "14527",
+      "url": "https://www.kinopoisk.ru/film/14527/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/6201401/8d00b57e-1288-4829-a3a1-75e46ca79597/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
