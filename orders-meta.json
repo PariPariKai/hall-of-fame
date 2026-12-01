@@ -745,6 +745,16 @@
       "found": false,
       "year": 2049
     },
+    "movies|se7en": {
+      "list": "movies",
+      "title": "Se7en",
+      "checked": "2026-12-01T16:30:15.326Z",
+      "found": true,
+      "kp": "377",
+      "url": "https://www.kinopoisk.ru/film/377/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/9ce4716c-dd27-435b-8a3a-f833ad859052/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
