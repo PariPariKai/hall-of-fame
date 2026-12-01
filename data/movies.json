@@ -231,6 +231,7 @@
     {"id":"f2da47d3","nick":"Monosulfide","title":"титаник","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"2ab3c246","nick":"Rebel_dragons","title":"Храброе сердце","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"cb9a75ec","nick":"Monosulfide","title":"Рейд","year":"2011","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
-    {"id":"1002f9ce","nick":"Blaite_Scism","title":"пятница 13-е","year":"1980","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
+    {"id":"1002f9ce","nick":"Blaite_Scism","title":"пятница 13-е","year":"1980","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
+    {"id":"f8c616d5","nick":"Rebel_dragons","title":"Баллада о змеях и певчих птицах","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
   ]
 }
