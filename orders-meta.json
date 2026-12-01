@@ -587,6 +587,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/7a06c242-ede9-4c91-a865-6a0f0b9c66eb/600x900",
       "source": "kinopoisk"
     },
+    "movies|sicario 2: soldado": {
+      "list": "movies",
+      "title": "Sicario 2: Soldado",
+      "checked": "2026-12-01T16:13:15.566Z",
+      "found": true,
+      "kp": "938461",
+      "url": "https://www.kinopoisk.ru/film/938461/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4303601/212e3ec2-ae39-47db-92e9-a38e6f7c1825/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
