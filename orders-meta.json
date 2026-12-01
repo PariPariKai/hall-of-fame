@@ -576,6 +576,17 @@
       "found": false,
       "year": 2026
     },
+    "movies|война": {
+      "list": "movies",
+      "title": "Война",
+      "checked": "2026-12-01T16:08:32.941Z",
+      "found": true,
+      "year": 2002,
+      "kp": "41431",
+      "url": "https://www.kinopoisk.ru/film/41431/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/7a06c242-ede9-4c91-a865-6a0f0b9c66eb/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
