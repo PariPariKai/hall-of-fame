@@ -680,6 +680,17 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/e677f843-2759-4af2-ae8b-bb6cb8ef3c8a/600x900",
       "source": "kinopoisk"
     },
+    "movies|пятница 13-е – часть 2": {
+      "list": "movies",
+      "title": "Пятница 13-е – Часть 2",
+      "checked": "2026-12-01T16:18:56.947Z",
+      "found": true,
+      "year": 1981,
+      "kp": "35951",
+      "url": "https://www.kinopoisk.ru/film/35951/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/b992738c-a400-49dd-9747-e073ca82f5c3/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
