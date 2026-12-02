@@ -23,6 +23,7 @@
     ['series', 'Сериалы', 'series.html', 'Заказы зрителя'], ['games', 'Игры', 'games.html', 'Заказы зрителя'],
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'], ['picker', 'Рулетка заказов', 'picker.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
+    ['prices', 'Прейскурант', 'prices.html', ''],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],

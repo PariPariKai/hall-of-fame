@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Прейскурант — Hall of Fame</title>
+<meta name="description" content="Что можно заказать у ParipariKai за донат и как это работает.">
+<link rel="stylesheet" href="core/site.css?v=8">
+<!--
+  Прейскурант — для зрителей. Товары: data/prices.json (правятся в админке, вкладка «Прейскурант»).
+  scheme = movie — под карточкой рисуется схема «перебить заказ» и «до старта / фильм идёт» (prices.page.js).
+-->
+<link rel="stylesheet" href="modules/prices/prices.page.css?v=1">
+</head>
+<body>
+<script src="core/core.js?v=1"></script><script src="core/site.js?v=21"></script>
+
+<div class="wrap">
+  <header class="header">
+    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-coins"></use></svg>Прейскурант<svg class="ic" aria-hidden="true"><use href="#i-coins"></use></svg></h1>
+    <p class="subtitle">Что можно заказать за донат · <span class="accent">цены придумали вместе с чатом</span></p>
+  </header>
+
+  <div id="goods"><p class="empty-state">Загружаю...</p></div>
+</div>
+
+<script src="modules/prices/prices.page.js?v=1"></script>
+</body>
+</html>

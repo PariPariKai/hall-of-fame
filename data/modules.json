@@ -11,6 +11,7 @@
     {"id":"picker","title":"Рулетка заказов","page":"picker.html","group":"Заказы зрителя","on":"TRUE"},
     {"id":"experiments","title":"Эксперименты","page":"experiments.html","group":"","on":"TRUE"},
     {"id":"rules","title":"Правила","page":"rules.html","group":"","on":"TRUE"},
+    {"id":"prices","title":"Прейскурант","page":"prices.html","group":"","on":"TRUE"},
     {"id":"admin","title":"Админка сайта","page":"admin.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"cards","title":"Админка-рулетка","page":"cards.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"cards-stream","title":"Хаос-рулетка","page":"cards.html?stream","group":"Для стримера","on":"TRUE","private":"TRUE"},
