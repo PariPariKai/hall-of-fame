@@ -35,8 +35,8 @@ const LISTS = {
   games:  {file: 'data/games.json', kind: 'game'},
 };
 
-// Название — хотя бы две буквы, не обязательно подряд («R.E.P.O»); «...» и «?» — не название
-const HAS_NAME = /\p{L}.*\p{L}/u;
+// Название — хотя бы две буквы, не обязательно подряд («R.E.P.O»), или число от трёх цифр («1408»); «...» и «?» — не название
+const HAS_NAME = /\p{L}.*\p{L}|\p{N}{3}/u;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const key = (list, title) => list + '|' + title.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
 
@@ -107,8 +107,9 @@ function parseTitle(title) {
     if (y) year = Number(y[0]);
     return ' ';
   });
+  // Число в конце — год, только если он уже наступил: «Бегущий по лезвию 2049» — это название
   const tail = t.match(/\s((?:19|20)\d{2})\s*$/);
-  if (tail) { year = year || Number(tail[1]); t = t.slice(0, tail.index); }
+  if (tail && Number(tail[1]) <= new Date().getFullYear() + 1) { year = year || Number(tail[1]); t = t.slice(0, tail.index); }
   const names = t.split(/\s+\/\s+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(s => HAS_NAME.test(s));
   return {names, year};
 }
@@ -124,7 +125,7 @@ async function wikidataKp(names, year, cfg) {
     const a = await getJSON(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(name)}&language=ru&uselang=ru&type=item&limit=8&format=json`);
     (a?.search || []).forEach(h => ids.add(h.id));
     await sleep(500);
-    const b = await getJSON(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(name + ' haswbstatement:P2603')}&srlimit=8&format=json`);
+    const b = await getJSON(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(name + ' haswbstatement:P2603')}&srlimit=20&format=json`);
     (b?.query?.search || []).forEach(h => ids.add(h.title));
     await sleep(500);
   }

@@ -662,12 +662,12 @@
     "movies|пятница 13-е": {
       "list": "movies",
       "title": "пятница 13-е",
-      "checked": "2026-12-01T16:18:33.211Z",
+      "checked": "2026-12-02T09:38:31.609Z",
       "found": true,
       "year": 1980,
-      "kp": "35951",
-      "url": "https://www.kinopoisk.ru/film/35951/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/b992738c-a400-49dd-9747-e073ca82f5c3/600x900",
+      "kp": "23922",
+      "url": "https://www.kinopoisk.ru/film/23922/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4774061/4190467a-fa5a-4bf1-b685-8900bcf5b9f0/600x900",
       "source": "kinopoisk"
     },
     "movies|баллада о змеях и певчих птицах": {
@@ -689,6 +689,16 @@
       "kp": "35951",
       "url": "https://www.kinopoisk.ru/film/35951/",
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/b992738c-a400-49dd-9747-e073ca82f5c3/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|1408": {
+      "list": "movies",
+      "title": "1408",
+      "checked": "2026-12-02T09:38:37.433Z",
+      "found": true,
+      "kp": "195563",
+      "url": "https://www.kinopoisk.ru/film/195563/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4303601/88462a44-85f2-4ace-92f3-30a277797f6d/600x900",
       "source": "kinopoisk"
     },
     "movies|гладиатор": {
@@ -735,9 +745,12 @@
     "movies|бегущий по лезвию 2049": {
       "list": "movies",
       "title": "Бегущий по лезвию 2049",
-      "checked": "2026-12-01T16:26:45.775Z",
-      "found": false,
-      "year": 2049
+      "checked": "2026-12-02T09:38:43.299Z",
+      "found": true,
+      "kp": "589290",
+      "url": "https://www.kinopoisk.ru/film/589290/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/33dbf977-208f-448c-8726-d2fafdcced28/600x900",
+      "source": "kinopoisk"
     },
     "movies|se7en": {
       "list": "movies",
