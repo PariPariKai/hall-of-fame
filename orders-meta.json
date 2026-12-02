@@ -557,12 +557,23 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/a9b8240d-4502-490a-b4d8-4bce7b5d2ac4/600x900",
       "source": "kinopoisk"
     },
+    "movies|дәстүр": {
+      "list": "movies",
+      "title": "Дәстүр",
+      "checked": "2026-12-02T09:46:00.747Z",
+      "found": false
+    },
     "movies|мошенники": {
       "list": "movies",
       "title": "Мошенники",
-      "checked": "2026-12-01T16:03:31.745Z",
-      "found": false,
-      "year": 2026
+      "checked": "2026-12-02T09:46:03.913Z",
+      "found": true,
+      "fromUrl": "10889602",
+      "year": 2026,
+      "kp": "10889602",
+      "url": "https://www.kinopoisk.ru/film/10889602/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10592371/c89bd22f-e9ea-449a-9e0b-d588cf641f84/600x900",
+      "source": "kinopoisk"
     },
     "movies|война": {
       "list": "movies",
