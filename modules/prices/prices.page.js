@@ -114,31 +114,39 @@ function movieScheme(it) {
 }
 const SCHEMES = { movie: movieScheme, outbid: outbidScheme };
 
+// Товар — плашка: шапка (иконка, название, цена) — кнопка, по клику раскрывается всё остальное
 function goodHTML(it, idx, all) {
-  const donate = (window.siteProfile && siteProfile.donateUrl) || '';
+  const donate = String(it.donate_url || '').trim() || (window.siteProfile && siteProfile.donateUrl) || '';
   const details = lines(it.details);
   const scheme = SCHEMES[String(it.scheme || '').trim()];
   const price = priceNum(it);
-  const moreId = 'more-' + idx;
+  const moreId = 'more-' + idx, bodyId = 'good-' + idx;
   return `
-  <article class="good">
-    <div class="good__top">
-      <div class="good__icon">${ic(it.icon || 'coins')}</div>
-      <div class="good__name">
-        <h2 class="good__title">${esc(it.title || '')}</h2>
-        ${it.tagline ? `<p class="good__tagline">${esc(it.tagline)}</p>` : ''}
+  <article class="good" id="${esc(it.id || bodyId)}">
+    <button type="button" class="good__top" aria-expanded="false" aria-controls="${bodyId}">
+      <span class="good__icon">${ic(it.icon || 'coins')}</span>
+      <span class="good__name">
+        <span class="good__title">${esc(it.title || '')}</span>
+        ${it.tagline ? `<span class="good__tagline">${esc(it.tagline)}</span>` : ''}
+      </span>
+      <span class="good__price">${price ? rub(price) : esc(it.price || '')}</span>
+      <span class="good__caret">${ic('chevron')}</span>
+    </button>
+    <div class="good__body" id="${bodyId}"><div class="good__inner">
+      ${perksHTML(it)}
+      ${scheme ? scheme(it, all) : ''}
+      <div class="good__foot">
+        ${donate ? `<a class="btn btn--solid" href="${esc(donate)}" target="_blank" rel="noopener">${ic('coins')}Задонатить</a>` : ''}
+        ${details.length ? `<button type="button" class="btn btn--ghost more-btn" aria-expanded="false" aria-controls="${moreId}">${ic('chevron')}Все условия</button>` : ''}
+        ${it.how ? `<span class="good__how">${esc(it.how)}</span>` : ''}
       </div>
-      <div class="good__price">${price ? rub(price) : esc(it.price || '')}</div>
-    </div>
-    ${perksHTML(it)}
-    ${scheme ? scheme(it, all) : ''}
-    <div class="good__foot">
-      ${donate ? `<a class="btn btn--solid" href="${esc(donate)}" target="_blank" rel="noopener">${ic('coins')}Задонатить</a>` : ''}
-      ${details.length ? `<button type="button" class="btn btn--ghost more-btn" aria-expanded="false" aria-controls="${moreId}">${ic('chevron')}Все условия</button>` : ''}
-      ${it.how ? `<span class="good__how">${esc(it.how)}</span>` : ''}
-    </div>
-    ${details.length ? `<ol class="more" id="${moreId}" hidden>${details.map(d => `<li>${esc(d)}</li>`).join('')}</ol>` : ''}
+      ${details.length ? `<ol class="more" id="${moreId}" hidden>${details.map(d => `<li>${esc(d)}</li>`).join('')}</ol>` : ''}
+    </div></div>
   </article>`;
+}
+function setOpen(card, open) {
+  card.classList.toggle('is-open', open);
+  card.querySelector('.good__top').setAttribute('aria-expanded', String(open));
 }
 
 // Лесенка проигрывается, когда доезжает до экрана (без анимаций — сразу итог)
@@ -162,6 +170,14 @@ async function load() {
     const [items] = await Promise.all([hof.table('prices'), window.siteModules ? siteModules.ready.catch(() => null) : null]);
     const list = items.filter(shown);
     box.innerHTML = list.length ? FACE_DEFS + list.map((it, i) => goodHTML(it, i, list)).join('') : '<p class="empty-state">Пока ничего не продаётся</p>';
+    box.querySelectorAll('.good__top').forEach(b => b.addEventListener('click', () => {
+      const card = b.closest('.good');
+      setOpen(card, !card.classList.contains('is-open'));
+    }));
+    // prices.html#outbid01 — сразу открыть нужный товар (ссылка для чата)
+    const want = decodeURIComponent(location.hash.slice(1));
+    const target = want && document.getElementById(want);
+    if (target && target.classList.contains('good')) { setOpen(target, true); target.scrollIntoView({ block: 'start' }); }
     box.querySelectorAll('.more-btn').forEach(b => b.addEventListener('click', () => {
       const open = b.getAttribute('aria-expanded') !== 'true';
       b.setAttribute('aria-expanded', String(open));

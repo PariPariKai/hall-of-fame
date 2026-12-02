@@ -796,7 +796,7 @@ const PRICE_SCHEMES = [['', 'Нет'], ['movie', 'Фильм: вечер кин�
 const pricesSection = {
   id: 'prices', label: 'Прейскурант', icon: 'coins', group: 'Сайт', path: 'data/prices.json', page: 'prices.html', one: 'Товар',
   addLabel: 'Добавить товар', search: 'Название...',
-  note: 'Что можно заказать за донат. Порядок на сайте как в списке.',
+  note: 'Что можно заказать за донат. На сайте товары свёрнуты, по клику раскрываются. Порядок как в списке.',
   fields: [
     { k: 'title', label: 'Название', required: true, w: '260px' },
     { k: 'price', label: 'Цена', w: '120px', hint: 'число = ₽, или текст: x2' },
@@ -805,6 +805,7 @@ const pricesSection = {
     { k: 'tagline', label: 'Одной строкой', w: '420px', hint: 'под названием' },
     { k: 'perks', label: 'Плюсы', type: 'textarea', rows: 4, hint: 'строка = плюс; «Заголовок: пояснение»' },
     { k: 'how', label: 'Как заказать', w: '420px', hint: 'рядом с кнопкой «Задонатить»' },
+    { k: 'donate_url', label: 'Ссылка кнопки «Задонатить»', type: 'url', w: '420px', hint: 'пусто: ссылка на донат из настроек' },
     { k: 'details', label: 'Все условия', type: 'textarea', rows: 7, hint: 'строка = пункт; спрятаны под кнопкой' },
     { k: 'scheme', label: 'Схема', type: 'select', options: PRICE_SCHEMES, hint: 'картинка-пояснение; цены считает от цены фильма' },
   ],
