@@ -1,6 +1,7 @@
 // Код страницы prices.html (раздел prices). Подключается из prices.html.
-// Товары — data/prices.json: title, price, icon, tagline, perks (строка = плюс, «Заголовок: пояснение»),
-// details (строка = пункт под «Все условия»), how (как заказать), scheme (movie = схема перебивания), active.
+// Товары — data/prices.json: title, price (число = рубли, иначе текст как есть, например x2), icon, tagline,
+// perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
+// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить»), active.
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -9,6 +10,7 @@ const shown = it => String(it.active || '').trim() === '' || truthy(it.active);
 const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const rub = n => Number(n).toLocaleString('ru-RU') + ' ₽';
 const ic = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+const priceNum = it => { const s = String(it.price || '').replace(/\s/g, ''); return /^\d+$/.test(s) ? Number(s) : null; };
 
 function perksHTML(it) {
   const items = lines(it.perks).map(l => {
@@ -19,9 +21,44 @@ function perksHTML(it) {
   return items.length ? `<ul class="perks">${items.join('')}</ul>` : '';
 }
 
-// ===== Схема для фильма: лесенка «перебить» и вечер «до старта / фильм идёт» =====
-function movieScheme(price) {
-  const p = Number(price) || 1000;
+// ===== Смайлы для лесенки: с каждым перебиванием улыбка злее (свои SVG — эмодзи на разных устройствах разные) =====
+const INK = '#5B3A00';
+const FACE_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="pf-skin" cx="40%" cy="32%" r="72%"><stop offset="0" stop-color="#FFF3A0"/><stop offset=".55" stop-color="#FFD43B"/><stop offset="1" stop-color="#EFA300"/></radialGradient>
+  <radialGradient id="pf-evil" cx="40%" cy="32%" r="72%"><stop offset="0" stop-color="#FFC27A"/><stop offset=".55" stop-color="#FF7A2E"/><stop offset="1" stop-color="#C8380C"/></radialGradient>
+</defs></svg>`;
+const FACES = [
+  // 0. рулетка: просто доволен
+  `<circle cx="32" cy="32" r="29" fill="url(#pf-skin)" stroke="#C78500" stroke-width="1.5"/>
+   <ellipse cx="23" cy="26" rx="3.2" ry="4.6" fill="${INK}"/><ellipse cx="41" cy="26" rx="3.2" ry="4.6" fill="${INK}"/>
+   <path d="M20 40 Q32 49 44 40" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>`,
+  // 1. первый заказ: ухмылка, бровь вверх
+  `<circle cx="32" cy="32" r="29" fill="url(#pf-skin)" stroke="#C78500" stroke-width="1.5"/>
+   <path d="M16 21 Q22 18.5 28 20.5M36 17 Q42 13.5 48 16.5" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+   <path d="M18 27.5 Q23.5 24 29 27.5 Q23.5 30.5 18 27.5Z M35 27.5 Q40.5 24 46 27.5 Q40.5 30.5 35 27.5Z" fill="${INK}"/>
+   <path d="M23 43 Q35 46 45 36" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>`,
+  // 2. перебил: брови домиком вниз, оскал
+  `<circle cx="32" cy="32" r="29" fill="url(#pf-skin)" stroke="#C78500" stroke-width="1.5"/>
+   <path d="M15 19 L28 24.5M49 19 L36 24.5" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+   <path d="M18 28 Q23.5 25.5 29 28.5 Q23.5 31 18 28Z M35 28.5 Q40.5 25.5 46 28 Q40.5 31 35 28.5Z" fill="${INK}"/>
+   <path d="M16 37 Q32 54 48 37 Q32 44 16 37Z" fill="#fff" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+   <path d="M24 39.6 V45.6M32 40.5 V47.5M40 39.6 V45.6" stroke="${INK}" stroke-width="1.6"/>`,
+  // 3. перебил ещё: рожки, щёлочки, улыбка до ушей
+  `<path d="M15 16 L9 2 L25 10Z M49 16 L55 2 L39 10Z" fill="#9B1C1C" stroke="#5E0B0B" stroke-width="1.5" stroke-linejoin="round"/>
+   <circle cx="32" cy="33" r="28" fill="url(#pf-evil)" stroke="#8E2A06" stroke-width="1.5"/>
+   <path d="M13 18 L29 26M51 18 L35 26" fill="none" stroke="#3A0D00" stroke-width="3.6" stroke-linecap="round"/>
+   <path d="M17 28.5 Q23.5 27 29.5 30.5 Q23 32 17 28.5Z M34.5 30.5 Q40.5 27 47 28.5 Q41 32 34.5 30.5Z" fill="#3A0D00"/>
+   <path d="M10 36 Q32 64 54 36 Q32 47 10 36Z" fill="#fff" stroke="#3A0D00" stroke-width="2.4" stroke-linejoin="round"/>
+   <path d="M11.5 37.5 Q32 56 52.5 37.5" fill="none" stroke="#3A0D00" stroke-width="1.4"/>
+   <path d="M18 39 V44.3M25 40.5 V47M32 41 V48M39 40.5 V47M46 39 V44.3" stroke="#3A0D00" stroke-width="1.5"/>`,
+];
+const face = i => `<svg class="step__face" viewBox="0 0 64 64" aria-hidden="true">${FACES[Math.min(i, FACES.length - 1)]}</svg>`;
+
+// ===== Схемы-пояснения =====
+// Лесенка «перебить»: каждый следующий выше, дороже и злее, прошлый получает штамп
+function outbidScheme(it, all) {
+  const film = all.find(x => String(x.scheme).trim() === 'movie');
+  const p = (film && priceNum(film)) || 1000;
   const steps = [
     { label: 'Рулетка', film: 'Фильм из рулетки', price: 'бесплатно', note: 'выпал вчера' },
     { label: 'Заказ', film: 'Терминатор', price: rub(p), note: 'отменяет рулетку' },
@@ -30,21 +67,28 @@ function movieScheme(price) {
   ];
   const ladder = steps.map((s, i) => `
     <li class="step${i === steps.length - 1 ? ' is-top' : ''}" style="--i:${i}">
+      ${face(i)}
       <span class="step__label">${s.label}</span>
       <span class="step__film">${esc(s.film)}</span>
       <span class="step__price">${s.price}</span>
       <span class="step__note">${s.note}</span>
       ${i < steps.length - 1 ? '<span class="step__stamp">Отменён</span>' : ''}
     </li>`).join('');
-
   return `
   <div class="scheme">
     <div class="scheme__block">
-      <h3 class="scheme__title">${ic('swords')}Перебить заказ</h3>
-      <p class="scheme__lead">Хочешь свой фильм вместо уже заказанного? Плати <b>x2</b> от его цены.</p>
+      <h3 class="scheme__title">${ic('swords')}Как это выглядит</h3>
+      <p class="scheme__lead">Каждый следующий платит <b>x2</b> от прошлого заказа. И улыбается всё шире.</p>
       <ol class="ladder">${ladder}</ol>
     </div>
+  </div>`;
+}
 
+// Вечер кино: до старта фильма / фильм уже идёт
+function movieScheme(it) {
+  const p = priceNum(it) || 1000;
+  return `
+  <div class="scheme">
     <div class="scheme__block">
       <h3 class="scheme__title">${ic('clock')}Вечер кино</h3>
       <div class="evening">
@@ -52,7 +96,7 @@ function movieScheme(price) {
           <div class="evening__head">Фильм ещё не начался</div>
           <ul>
             <li>${ic('check')}<span>Заказ за <b>${rub(p)}</b> отменяет рулетку</span></li>
-            <li>${ic('check')}<span>Перебить можно, <b>x2</b></span></li>
+            <li>${ic('swords')}<span>Тебя могут перебить за <b>x2</b></span></li>
           </ul>
         </div>
         <div class="evening__start">${ic('play')}<span>Старт фильма</span></div>
@@ -68,13 +112,14 @@ function movieScheme(price) {
     </div>
   </div>`;
 }
-const SCHEMES = { movie: movieScheme };
+const SCHEMES = { movie: movieScheme, outbid: outbidScheme };
 
-function goodHTML(it) {
+function goodHTML(it, idx, all) {
   const donate = (window.siteProfile && siteProfile.donateUrl) || '';
   const details = lines(it.details);
   const scheme = SCHEMES[String(it.scheme || '').trim()];
-  const price = Number(String(it.price || '').replace(/\s/g, ''));
+  const price = priceNum(it);
+  const moreId = 'more-' + idx;
   return `
   <article class="good">
     <div class="good__top">
@@ -83,15 +128,16 @@ function goodHTML(it) {
         <h2 class="good__title">${esc(it.title || '')}</h2>
         ${it.tagline ? `<p class="good__tagline">${esc(it.tagline)}</p>` : ''}
       </div>
-      <div class="good__price">${isFinite(price) && price > 0 ? rub(price) : esc(it.price || '')}</div>
+      <div class="good__price">${price ? rub(price) : esc(it.price || '')}</div>
     </div>
     ${perksHTML(it)}
-    ${scheme ? scheme(price) : ''}
+    ${scheme ? scheme(it, all) : ''}
     <div class="good__foot">
       ${donate ? `<a class="btn btn--solid" href="${esc(donate)}" target="_blank" rel="noopener">${ic('coins')}Задонатить</a>` : ''}
+      ${details.length ? `<button type="button" class="btn btn--ghost more-btn" aria-expanded="false" aria-controls="${moreId}">${ic('chevron')}Все условия</button>` : ''}
       ${it.how ? `<span class="good__how">${esc(it.how)}</span>` : ''}
-      ${details.length ? `<details class="more"><summary>${ic('chevron')}Все условия</summary><ol>${details.map(d => `<li>${esc(d)}</li>`).join('')}</ol></details>` : ''}
     </div>
+    ${details.length ? `<ol class="more" id="${moreId}" hidden>${details.map(d => `<li>${esc(d)}</li>`).join('')}</ol>` : ''}
   </article>`;
 }
 
@@ -115,7 +161,12 @@ async function load() {
   try {
     const [items] = await Promise.all([hof.table('prices'), window.siteModules ? siteModules.ready.catch(() => null) : null]);
     const list = items.filter(shown);
-    box.innerHTML = list.length ? list.map(goodHTML).join('') : '<p class="empty-state">Пока ничего не продаётся</p>';
+    box.innerHTML = list.length ? FACE_DEFS + list.map((it, i) => goodHTML(it, i, list)).join('') : '<p class="empty-state">Пока ничего не продаётся</p>';
+    box.querySelectorAll('.more-btn').forEach(b => b.addEventListener('click', () => {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      $(b.getAttribute('aria-controls')).hidden = !open;
+    }));
     animate();
   } catch (e) {
     console.error(e);

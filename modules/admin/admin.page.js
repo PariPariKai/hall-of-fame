@@ -791,28 +791,28 @@ const prizesSection = {
 const isOn = it => String(it.active || '').trim() === '' || truthy(it.active);
 // Прейскурант (prices.html): что можно заказать за донат
 const PRICE_ICONS = [['film', 'Фильм'], ['tv', 'Сериал'], ['torii', 'Аниме'], ['gamepad', 'Игра'], ['flame', 'Боль'], ['mic', 'Голос'],
-  ['star', 'Звезда'], ['crown', 'Корона'], ['gem', 'Камень'], ['coins', 'Монеты'], ['ticket', 'Билет'], ['sparkles', 'Искры']];
-const PRICE_SCHEMES = [['', 'Нет'], ['movie', 'Фильм: перебить заказ и вечер кино']];
+  ['star', 'Звезда'], ['crown', 'Корона'], ['gem', 'Камень'], ['coins', 'Монеты'], ['ticket', 'Билет'], ['sparkles', 'Искры'], ['swords', 'Мечи']];
+const PRICE_SCHEMES = [['', 'Нет'], ['movie', 'Фильм: вечер кино до и после старта'], ['outbid', 'Перебить: лесенка x2 со смайлами']];
 const pricesSection = {
   id: 'prices', label: 'Прейскурант', icon: 'coins', group: 'Сайт', path: 'data/prices.json', page: 'prices.html', one: 'Товар',
   addLabel: 'Добавить товар', search: 'Название...',
   note: 'Что можно заказать за донат. Порядок на сайте как в списке.',
   fields: [
     { k: 'title', label: 'Название', required: true, w: '260px' },
-    { k: 'price', label: 'Цена, ₽', type: 'number', w: '120px' },
+    { k: 'price', label: 'Цена', w: '120px', hint: 'число = ₽, или текст: x2' },
     { k: 'icon', label: 'Иконка', type: 'select', options: PRICE_ICONS },
     { k: 'active', label: 'Показывать', type: 'bool', emptyOn: true, on: 'Виден на сайте' },
     { k: 'tagline', label: 'Одной строкой', w: '420px', hint: 'под названием' },
     { k: 'perks', label: 'Плюсы', type: 'textarea', rows: 4, hint: 'строка = плюс; «Заголовок: пояснение»' },
     { k: 'how', label: 'Как заказать', w: '420px', hint: 'рядом с кнопкой «Задонатить»' },
     { k: 'details', label: 'Все условия', type: 'textarea', rows: 7, hint: 'строка = пункт; спрятаны под кнопкой' },
-    { k: 'scheme', label: 'Схема', type: 'select', options: PRICE_SCHEMES, hint: 'картинка-пояснение, цены считает от цены товара' },
+    { k: 'scheme', label: 'Схема', type: 'select', options: PRICE_SCHEMES, hint: 'картинка-пояснение; цены считает от цены фильма' },
   ],
   title: it => it.title || 'Товар',
   defaults: () => ({ active: 'TRUE', icon: 'coins' }),
   normalize: vals => { ['perks', 'details'].forEach(k => { vals[k] = String(vals[k] || '').replace(/\r\n/g, '\n'); }); },
   row: it => ({ poster: '', shape: 'none', title: it.title || 'Товар', sub: it.tagline || '',
-    tag: isOn(it) ? { tone: 'done', label: 'Показан' } : { tone: 'queue', label: 'Скрыт' }, aux: it.price ? it.price + ' ₽' : '', date: '' }),
+    tag: isOn(it) ? { tone: 'done', label: 'Показан' } : { tone: 'queue', label: 'Скрыт' }, aux: /^\d+$/.test(String(it.price || '').trim()) ? it.price + ' ₽' : (it.price || ''), date: '' }),
   filters: [{ id: 'all', label: 'Все', fn: () => true }],
   sorts: [{ id: 'order', label: 'Как на сайте', fn: null }],
   match: (it, q) => low(it.title).includes(q) || low(it.tagline).includes(q),
