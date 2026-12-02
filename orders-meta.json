@@ -560,8 +560,13 @@
     "movies|дәстүр": {
       "list": "movies",
       "title": "Дәстүр",
-      "checked": "2026-12-02T09:46:00.747Z",
-      "found": false
+      "checked": "2026-12-02T09:47:34.896Z",
+      "found": true,
+      "fromUrl": "5425709",
+      "kp": "5425709",
+      "url": "https://www.kinopoisk.ru/film/5425709/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4716873/e6152034-1c9a-425e-b029-50bfab90c145/600x900",
+      "source": "kinopoisk"
     },
     "movies|мошенники": {
       "list": "movies",
