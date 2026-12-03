@@ -1141,7 +1141,7 @@
    "kind": "reward",
    "target": "viewer",
    "weight": 1,
-   "active": true,
+   "active": false,
    "pinned": false,
    "pausedByGroup": false,
    "durationSec": 0,
@@ -1150,7 +1150,7 @@
    "note": "",
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
-   "benchedAt": null,
+   "benchedAt": 1796305857099,
    "rolls": 1,
    "lastRoll": 1790946930507
   },
@@ -1199,7 +1199,7 @@
   {
    "id": "cmtvdppa939zh",
    "text": "Мут на 600 секунд",
-   "rarity": "legendary",
+   "rarity": "epic",
    "group": null,
    "kind": "punish",
    "target": "streamer",
@@ -1267,7 +1267,7 @@
    "kind": "reward",
    "target": "viewer",
    "weight": 1,
-   "active": true,
+   "active": false,
    "pinned": false,
    "pausedByGroup": false,
    "durationSec": 0,
@@ -1276,7 +1276,7 @@
    "note": "",
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
-   "benchedAt": null,
+   "benchedAt": 1796305840684,
    "rolls": 2,
    "lastRoll": 1795192089831
   },
@@ -1913,7 +1913,7 @@
   {
    "id": "cmtyl98sn2jwf",
    "text": "Двойной удар: крутим ещё раз, результат ×2 (время, количество)",
-   "rarity": "legendary",
+   "rarity": "epic",
    "group": null,
    "kind": "reward",
    "target": "viewer",
@@ -2890,5 +2890,5 @@
   "modHideMin": 60
  },
  "lastBackup": null,
- "savedAt": 1796305778328
+ "savedAt": 1796305857099
 }
