@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Маски — вебка</title>
+<meta name="robots" content="noindex,nofollow">
+<!--
+  Вебка с масками на лицо (прототип). Страница сама показывает камеру с маской:
+  в OBS она заменяет обычный источник камеры. План и подробности: docs/MASKS.md
+    masks.html?debug        — кнопки, FPS, выбор камеры; клавиши 1 / 2 / 0
+    masks.html?mask=clown   — сразу включить маску (clown, eyes)
+    masks.html?mirror       — зеркально
+    masks.html?cam=Logitech — камера по части названия
+    masks.html?src=URL      — картинка или видео вместо камеры (для тестов)
+  Управление из кода: window.masks.set('clown', 300) — маска на 300 с; window.masks.set('none').
+-->
+<link rel="stylesheet" href="modules/masks/masks.page.css?v=1">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="msg" id="msg">Загружаю трекинг лица…</div>
+<div class="hud" id="hud" hidden></div>
+
+<script>
+const VERSION = '2026-12-03.1';
+</script>
+<script type="module" src="modules/masks/masks.page.js?v=1"></script>
+</body>
+</html>

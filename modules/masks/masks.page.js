@@ -1,0 +1,424 @@
+// Вебка с масками (masks.html). Прототип: трекинг MediaPipe Face Landmarker + рендер three.js.
+// План и этапы: docs/MASKS.md
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
+import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
+
+const MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
+const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+// Каноническая сетка лица MediaPipe: треугольники и UV-раскладка (по ней рисуется грим)
+const FACE_OBJ = 'https://cdn.jsdelivr.net/gh/google-ai-edge/mediapipe@v0.10.26/mediapipe/modules/face_geometry/data/canonical_face_model.obj';
+
+const qs = new URLSearchParams(location.search);
+const DEBUG = qs.has('debug');
+const MIRROR = qs.has('mirror') && qs.get('mirror') !== '0';
+
+// ---------- точки лица (индексы MediaPipe Face Mesh) ----------
+const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+const LIPS_OUT = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+const LIPS_IN = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+const EYE_A = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const EYE_B = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466];
+const IRIS_A = 468, IRIS_B = 473;          // центры зрачков (есть только в 478-точечной модели)
+const P_FOREHEAD = 10, P_CHIN = 152, P_NOSE = 1, P_EAR_A = 234, P_EAR_B = 454, P_MOUTH_A = 61, P_MOUTH_B = 291;
+const N_MESH = 468;
+
+// ---------- каталог масок (потом переедет в data/masks.json) ----------
+const MASKS = {
+  none:  { title: 'Без маски' },
+  clown: { title: 'Клоун', paint: 'clown', nose: true },
+  eyes:  { title: 'Глазастик', warp: 0.55 },
+};
+
+// ---------- сообщения и отладка ----------
+const $msg = document.getElementById('msg');
+function say(text) { $msg.textContent = text; $msg.hidden = !text; }
+
+// ---------- сглаживание дрожания: фильтр One Euro на все координаты ----------
+class OneEuro {
+  constructor(n, minCutoff = 1.6, beta = 0.015, dCutoff = 1.0) {
+    Object.assign(this, { n, minCutoff, beta, dCutoff });
+    this.x = new Float32Array(n); this.dx = new Float32Array(n); this.ready = false;
+  }
+  static alpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
+  filter(src, dt) {
+    if (!this.ready || dt <= 0 || dt > 0.5) { this.x.set(src); this.dx.fill(0); this.ready = true; return this.x; }
+    const ad = OneEuro.alpha(this.dCutoff, dt);
+    for (let i = 0; i < this.n; i++) {
+      const d = (src[i] - this.x[i]) / dt;
+      const ed = this.dx[i] + ad * (d - this.dx[i]);
+      this.dx[i] = ed;
+      const a = OneEuro.alpha(this.minCutoff + this.beta * Math.abs(ed), dt);
+      this.x[i] += a * (src[i] - this.x[i]);
+    }
+    return this.x;
+  }
+}
+
+// ---------- сетка лица: треугольники и UV из канонической модели ----------
+async function loadFaceMesh() {
+  const text = await (await fetch(FACE_OBJ)).text();
+  const vts = [], index = [], uv = new Float32Array(N_MESH * 2);
+  const lines = text.split('\n');
+  for (const l of lines) if (l.startsWith('vt ')) { const [, u, v] = l.trim().split(/\s+/); vts.push([+u, +v]); }
+  for (const l of lines) {
+    if (!l.startsWith('f ')) continue;
+    for (const tok of l.trim().split(/\s+/).slice(1)) {
+      const [vi, ti] = tok.split('/').map(n => +n - 1);
+      index.push(vi);
+      uv[vi * 2] = vts[ti][0]; uv[vi * 2 + 1] = vts[ti][1];
+    }
+  }
+  if (index.length < 2000) throw new Error('сетка лица не загрузилась');
+  return { index, uv };
+}
+
+// ---------- грим «Клоун»: рисуется в UV-раскладке лица ----------
+function paintClown(uv, S = 1024) {
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const P = i => [uv[i * 2] * S, (1 - uv[i * 2 + 1]) * S];
+  const avg = pts => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const norm = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  const scaled = (idx, sx, sy = sx) => {
+    const pts = idx.map(P), ctr = avg(pts);
+    return pts.map(p => [ctr[0] + (p[0] - ctr[0]) * sx, ctr[1] + (p[1] - ctr[1]) * sy]);
+  };
+  const path = pts => { g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
+  const soft = (blur, fn) => { g.save(); g.filter = blur ? `blur(${blur}px)` : 'none'; fn(); g.restore(); };
+
+  const up = norm([P(P_FOREHEAD)[0] - P(P_CHIN)[0], P(P_FOREHEAD)[1] - P(P_CHIN)[1]]);
+  const side = [-up[1], up[0]];
+  const faceC = avg(OVAL.map(P));
+
+  // белая основа
+  soft(16, () => { g.fillStyle = 'rgba(242, 238, 230, 0.94)'; path(scaled(OVAL, 0.95)); g.fill(); });
+
+  for (const [eye, mouthCorner] of [[EYE_A, P_MOUTH_A], [EYE_B, P_MOUTH_B]]) {
+    const pts = eye.map(P), ec = avg(pts), w = dist(pts[0], pts[8]);
+    // румянец
+    const m = P(mouthCorner);
+    let ch = [ec[0] + (m[0] - ec[0]) * 0.55, ec[1] + (m[1] - ec[1]) * 0.55];
+    const out = norm([ch[0] - faceC[0], ch[1] - faceC[1]]);
+    ch = [ch[0] + out[0] * w * 0.2, ch[1] + out[1] * w * 0.2];
+    const rg = g.createRadialGradient(ch[0], ch[1], 0, ch[0], ch[1], w * 0.62);
+    rg.addColorStop(0, 'rgba(225, 40, 60, 0.6)'); rg.addColorStop(1, 'rgba(225, 40, 60, 0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(ch[0], ch[1], w * 0.62, 0, Math.PI * 2); g.fill();
+    // синий ромб через глаз
+    const at = (u, s) => [ec[0] + up[0] * u * w + side[0] * s * w, ec[1] + up[1] * u * w + side[1] * s * w];
+    soft(2, () => {
+      g.fillStyle = 'rgba(40, 100, 220, 0.95)';
+      path([at(1.25, 0), at(0, 0.34), at(-1.05, 0), at(0, -0.34)]); g.fill();
+    });
+    // чёрная подводка
+    soft(1.5, () => { g.strokeStyle = 'rgba(15, 15, 20, 0.9)'; g.lineWidth = 7; path(scaled(eye, 1.22, 1.45)); g.stroke(); });
+  }
+
+  // большой красный рот
+  soft(3, () => { g.fillStyle = 'rgba(205, 18, 42, 0.97)'; path(scaled(LIPS_OUT, 1.32, 1.55)); g.fill(); });
+  soft(1.5, () => { g.strokeStyle = 'rgba(120, 5, 20, 0.6)'; g.lineWidth = 4; path(scaled(LIPS_OUT, 1.32, 1.55)); g.stroke(); });
+
+  // вырезаем глаза и рот, чтобы были видны настоящие
+  g.globalCompositeOperation = 'destination-out';
+  soft(2, () => {
+    g.fillStyle = '#000';
+    for (const eye of [EYE_A, EYE_B]) { path(scaled(eye, 1.06, 1.15)); g.fill(); }
+    path(scaled(LIPS_IN, 1.0, 1.1)); g.fill();
+  });
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+// ---------- шейдеры ----------
+// Фон: картинка камеры, с деформацией «большие глаза»
+const BG_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const BG_FRAG = `
+uniform sampler2D cam; uniform vec2 size; uniform float mirror;
+uniform vec2 eye0; uniform vec2 eye1; uniform float eyeR; uniform float strength;
+varying vec2 vUv;
+vec2 bulge(vec2 uv, vec2 c, float r, float k){
+  float d = length((uv - c) * size) / r;
+  if (d < 1.0) uv = c + (uv - c) * (1.0 - k * (1.0 - d * d));
+  return uv;
+}
+void main(){
+  vec2 uv = vUv;
+  if (mirror > 0.5) uv.x = 1.0 - uv.x;
+  if (strength > 0.001) { uv = bulge(uv, eye0, eyeR, strength); uv = bulge(uv, eye1, eyeR, strength); }
+  gl_FragColor = vec4(texture2D(cam, uv).rgb, 1.0);
+}`;
+// Грим: текстура по UV лица, свет и тени берутся с камеры
+const PAINT_VERT = BG_VERT;
+const PAINT_FRAG = `
+uniform sampler2D paint; uniform sampler2D cam; uniform vec2 res; uniform float mirror; uniform float alpha;
+varying vec2 vUv;
+void main(){
+  vec4 p = texture2D(paint, vUv);
+  vec2 s = gl_FragCoord.xy / res;
+  if (mirror > 0.5) s.x = 1.0 - s.x;
+  vec3 v = texture2D(cam, s).rgb;
+  float L = dot(v, vec3(0.299, 0.587, 0.114));
+  float shade = clamp(L / 0.55, 0.4, 1.08);
+  gl_FragColor = vec4(p.rgb * mix(1.0, shade, 0.78), p.a * alpha);
+}`;
+
+// ---------- источник: камера, картинка или видео ----------
+async function openCamera(deviceId) {
+  const video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.autoplay = true;
+  const constraints = { audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } };
+  if (deviceId) constraints.video.deviceId = { exact: deviceId };
+  video.srcObject = await navigator.mediaDevices.getUserMedia(constraints);
+  await video.play();
+  return video;
+}
+async function openSource() {
+  const src = qs.get('src');
+  if (src) {
+    if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) {
+      const v = document.createElement('video');
+      Object.assign(v, { src, muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous' });
+      await v.play(); return v;
+    }
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('картинка не загрузилась: ' + src)); img.src = src; });
+    return img;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
+  let video = await openCamera();
+  const want = (qs.get('cam') || '').toLowerCase();
+  if (want) {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const hit = cams.find(d => d.label.toLowerCase().includes(want));
+    if (hit) { video.srcObject.getTracks().forEach(t => t.stop()); video = await openCamera(hit.deviceId); }
+  }
+  return video;
+}
+const srcSize = el => el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight] : [el.naturalWidth, el.naturalHeight];
+
+// ---------- основная сборка ----------
+async function main() {
+  const [mesh, files] = await Promise.all([loadFaceMesh(), FilesetResolver.forVisionTasks(MP_WASM)]);
+  const landmarker = await FaceLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: MP_MODEL, delegate: 'GPU' },
+    runningMode: 'VIDEO', numFaces: 1,
+    outputFaceBlendshapes: false, outputFacialTransformationMatrixes: false,
+  });
+
+  say('Включаю камеру…');
+  let source = await openSource();
+  let [W, H] = srcSize(source);
+  say('');
+
+  const canvas = document.getElementById('view');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H, false);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(0, W, 0, -H, 0.1, 10000);
+  camera.position.z = 2000;
+
+  // фон-камера
+  let camTex = source instanceof HTMLVideoElement ? new THREE.VideoTexture(source) : new THREE.Texture(source);
+  camTex.needsUpdate = true;
+  camTex.minFilter = THREE.LinearFilter;
+  const bgU = {
+    cam: { value: camTex }, size: { value: new THREE.Vector2(W, H) }, mirror: { value: MIRROR ? 1 : 0 },
+    eye0: { value: new THREE.Vector2() }, eye1: { value: new THREE.Vector2() }, eyeR: { value: 1 }, strength: { value: 0 },
+  };
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(W, H),
+    new THREE.ShaderMaterial({ uniforms: bgU, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false }));
+  bg.position.set(W / 2, -H / 2, -3000);
+  bg.renderOrder = -1;
+  scene.add(bg);
+
+  // сетка лица под грим
+  const pos = new Float32Array(N_MESH * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('uv', new THREE.BufferAttribute(mesh.uv, 2));
+  geo.setIndex(mesh.index);
+  const paints = { clown: new THREE.CanvasTexture(paintClown(mesh.uv)) };
+  for (const t of Object.values(paints)) { t.anisotropy = 4; }
+  const paintU = {
+    paint: { value: paints.clown }, cam: { value: camTex }, res: { value: new THREE.Vector2(W, H) },
+    mirror: { value: MIRROR ? 1 : 0 }, alpha: { value: 0 },
+  };
+  const face = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: paintU, vertexShader: PAINT_VERT, fragmentShader: PAINT_FRAG,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  face.frustumCulled = false; face.renderOrder = 1; face.visible = false;
+  scene.add(face);
+
+  // клоунский нос
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3a2020, 1.3));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-300, 600, 1000); scene.add(sun);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32),
+    new THREE.MeshPhysicalMaterial({ color: 0xd3122a, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true }));
+  nose.renderOrder = 2; nose.visible = false;
+  scene.add(nose);
+
+  // ---------- состояние масок ----------
+  let cur = MASKS[qs.get('mask')] ? qs.get('mask') : 'none';
+  let want = cur, fade = 0, presence = 0, offTimer = 0, offAt = 0;
+  function set(name, sec) {
+    if (!MASKS[name]) name = 'none';
+    want = name;
+    clearTimeout(offTimer); offAt = 0;
+    if (name !== 'none' && sec > 0) { offAt = Date.now() + sec * 1000; offTimer = setTimeout(() => set('none'), sec * 1000); }
+    hud.sync();
+  }
+  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, bg: bgU }) };
+  if (qs.get('time')) set(cur, +qs.get('time'));
+
+  // ---------- кадр ----------
+  const filt = new OneEuro(478 * 3);
+  const raw = new Float32Array(478 * 3);
+  let pts = null, lastTs = 0, lastFrame = performance.now(), fps = 0, detMs = 0;
+  const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
+  const pt = i => V.set(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+
+  function detect(now) {
+    const ts = Math.max(now, lastTs + 1); lastTs = ts;
+    const t0 = performance.now();
+    let res;
+    try { res = landmarker.detectForVideo(source, ts); } catch (e) { return; }
+    detMs += (performance.now() - t0 - detMs) * 0.1;
+    const lm = res.faceLandmarks?.[0];
+    if (!lm) { pts = pts && presence > 0.01 ? pts : null; return 'lost'; }
+    for (let i = 0; i < lm.length && i < 478; i++) {
+      raw[i * 3] = (MIRROR ? 1 - lm[i].x : lm[i].x) * W;
+      raw[i * 3 + 1] = -lm[i].y * H;
+      raw[i * 3 + 2] = -lm[i].z * W;
+    }
+    pts = filt.filter(raw, (now - (detect.prev || now)) / 1000);
+    detect.prev = now;
+    return 'ok';
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+    if (dt > 0) fps += (1 / dt - fps) * 0.1;
+    const st = detect(now);
+    presence += ((st === 'ok' ? 1 : 0) - presence) * Math.min(1, dt * (st === 'ok' ? 10 : 4));
+
+    // смена маски: старая гаснет, новая проявляется
+    if (cur !== want) { fade -= dt / 0.25; if (fade <= 0) { fade = 0; cur = want; } }
+    else fade = Math.min(1, fade + dt / 0.35);
+    const m = MASKS[cur], a = fade * presence;
+
+    if (pts) {
+      // грим
+      face.visible = !!m.paint && a > 0.001;
+      if (face.visible) {
+        pos.set(pts.subarray(0, N_MESH * 3));
+        geo.attributes.position.needsUpdate = true;
+        paintU.paint.value = paints[m.paint];
+        paintU.alpha.value = a;
+      }
+      // нос
+      nose.visible = !!m.nose && a > 0.001;
+      if (nose.visible) {
+        A.set(pts[P_EAR_B * 3], pts[P_EAR_B * 3 + 1], pts[P_EAR_B * 3 + 2]).sub(pt(P_EAR_A));
+        const faceW = A.length();
+        B.set(pts[P_FOREHEAD * 3], pts[P_FOREHEAD * 3 + 1], pts[P_FOREHEAD * 3 + 2]).sub(pt(P_CHIN));
+        const n = A.clone().cross(B).normalize(); if (n.z < 0) n.negate();
+        const r = faceW * 0.1;
+        const pop = 1 + 0.25 * Math.sin(Math.min(1, a) * Math.PI);    // лёгкий «чпок» при появлении
+        nose.position.copy(pt(P_NOSE)).addScaledVector(n, r * 0.5);
+        nose.scale.set(r * a * pop, r * 0.93 * a * pop, r * 0.95 * a * pop);
+        nose.material.opacity = Math.min(1, a * 2);
+      }
+      // большие глаза
+      const k = (m.warp || 0) * a;
+      bgU.strength.value = k;
+      if (k > 0.001 && pts.length >= 478 * 3) {
+        const toUv = (i, out) => {
+          const x = pts[i * 3] / W, y = -pts[i * 3 + 1] / H;
+          out.set(MIRROR ? 1 - x : x, 1 - y);
+        };
+        toUv(IRIS_A, bgU.eye0.value); toUv(IRIS_B, bgU.eye1.value);
+        const ew = Math.hypot(pts[33 * 3] - pts[133 * 3], pts[33 * 3 + 1] - pts[133 * 3 + 1]);
+        bgU.eyeR.value = ew * 1.7;
+      }
+    } else { face.visible = nose.visible = false; bgU.strength.value = 0; }
+
+    renderer.render(scene, camera);
+    hud.stat(fps, detMs, st);
+  }
+
+  // кадр по приходу нового кадра камеры, иначе по экрану
+  if (source instanceof HTMLVideoElement && 'requestVideoFrameCallback' in source) {
+    const tick = () => { frame(performance.now()); source.requestVideoFrameCallback(tick); };
+    source.requestVideoFrameCallback(tick);
+    // если камера встала (нет кадров), всё равно дорисовываем исчезновение маски
+    setInterval(() => { if (performance.now() - lastFrame > 250) frame(performance.now()); }, 250);
+  } else {
+    const tick = now => { frame(now); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- клавиши и панель отладки ----------
+  addEventListener('keydown', e => {
+    if (e.target.closest?.('select')) return;
+    if (e.key === '1') set('clown'); else if (e.key === '2') set('eyes'); else if (e.key === '0') set('none');
+  });
+
+  if (DEBUG) await hud.build(async id => {
+    if (!(source instanceof HTMLVideoElement) || !source.srcObject) return;
+    source.srcObject.getTracks().forEach(t => t.stop());
+    source.srcObject = (await openCamera(id)).srcObject;
+    await source.play();
+  });
+  hud.sync = () => hud.mark(want, offAt);
+  hud.sync();
+}
+
+// ---------- панель отладки (?debug) ----------
+const hud = {
+  el: document.getElementById('hud'),
+  sync() {},
+  mark(want, offAt) {
+    if (!DEBUG) return;
+    this.el.querySelectorAll('[data-mask]').forEach(b => b.classList.toggle('on', b.dataset.mask === want));
+    this.offAt = offAt;
+  },
+  stat(fps, detMs, st) {
+    if (!DEBUG || !this.$stat) return;
+    const now = performance.now();
+    if (now - (this.t || 0) < 300) return; this.t = now;
+    const left = this.offAt ? Math.max(0, Math.round((this.offAt - Date.now()) / 1000)) : 0;
+    this.$stat.textContent = `${Math.round(fps)} к/с · трекинг ${detMs.toFixed(1)} мс · ${st === 'ok' ? 'лицо найдено' : 'лица нет'}${left ? ` · снимется через ${left} с` : ''}`;
+  },
+  async build(onCam) {
+    const el = this.el; el.hidden = false;
+    el.innerHTML = `
+      <div class="hud__row">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
+        <button data-timed="clown">Клоун на 10 с</button></div>
+      <div class="hud__row"><select id="hud-cam"></select></div>
+      <div class="hud__stat" id="hud-stat"></div>`;
+    this.$stat = el.querySelector('#hud-stat');
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.mask) window.masks.set(b.dataset.mask);
+      if (b.dataset.timed) window.masks.set(b.dataset.timed, 10);
+    });
+    const sel = el.querySelector('#hud-cam');
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      sel.innerHTML = cams.map(c => `<option value="${c.deviceId}">${c.label || 'Камера'}</option>`).join('') || '<option>Камер нет</option>';
+      sel.onchange = () => onCam(sel.value);
+    } catch (e) { sel.hidden = true; }
+  },
+};
+
+main().catch(err => {
+  console.error(err);
+  const t = String(err?.name || '') + ' ' + String(err?.message || err);
+  if (/NotAllowed|Permission|nocam/i.test(t)) say('Нет доступа к камере. В OBS: запустить OBS с параметром --enable-media-stream. В браузере: разрешить камеру для страницы.');
+  else if (/NotReadable|TrackStart|Could not start/i.test(t)) say('Камера занята другой программой. Выключи источник камеры в OBS или закрой программу, которая её держит.');
+  else if (/NotFound|Overconstrained/i.test(t)) say('Камера не найдена.');
+  else say('Не загрузилось: ' + (err?.message || err));
+});
