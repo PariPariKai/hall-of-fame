@@ -182,7 +182,14 @@ async function openSource() {
     }
     const img = new Image(); img.crossOrigin = 'anonymous';
     await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('картинка не загрузилась: ' + src)); img.src = src; });
-    return img;
+    // ?srcrot=90 — изобразить камеру, повешенную боком (для проверки авто-поворота)
+    const sr = +qs.get('srcrot');
+    if (!sr) return img;
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    [c.width, c.height] = sr % 180 ? [img.naturalHeight, img.naturalWidth] : [img.naturalWidth, img.naturalHeight];
+    x.translate(c.width / 2, c.height / 2); x.rotate(sr * Math.PI / 180);
+    x.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    return c;
   }
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
   let video = await openCamera();
@@ -194,7 +201,8 @@ async function openSource() {
   }
   return video;
 }
-const srcSize = el => el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight] : [el.naturalWidth, el.naturalHeight];
+const srcSize = el => el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight]
+  : el instanceof HTMLImageElement ? [el.naturalWidth, el.naturalHeight] : [el.width, el.height];
 
 // ---------- основная сборка ----------
 async function main() {
@@ -206,30 +214,41 @@ async function main() {
   });
 
   say('Включаю камеру…');
-  let source = await openSource();
-  let [W, H] = srcSize(source);
+  const source = await openSource();
   say('');
+
+  // ---------- поворот кадра ----------
+  // Камера может стоять боком. Кадр поворачивается на холсте, и трекинг, и картинка работают с ровным кадром.
+  // Режим: ?rotate=0|90|180|270 или auto (по умолчанию). В авто угол находится по лицу и запоминается.
+  const ROT_KEY = 'masks.rotate', ROT_MODE_KEY = 'masks.rotateMode';
+  const ROTS = ['0', '90', '180', '270'];
+  let rotMode = ROTS.includes(qs.get('rotate')) ? qs.get('rotate') : (qs.get('rotate') === 'auto' ? 'auto' : (localStorage.getItem(ROT_MODE_KEY) || 'auto'));
+  if (!ROTS.includes(rotMode)) rotMode = 'auto';
+  const saved = localStorage.getItem(ROT_KEY);
+  let rotDeg = rotMode !== 'auto' ? +rotMode : (ROTS.includes(saved) ? +saved : 0);
+  let rotKnown = rotMode !== 'auto' || ROTS.includes(saved);
+  let rotOff = 0, rotLost = 0, rotTries = 0;
+
+  const frameCanvas = document.createElement('canvas');
+  const fctx = frameCanvas.getContext('2d', { alpha: false });
+  let W = 0, H = 0;
 
   const canvas = document.getElementById('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(1);
-  renderer.setSize(W, H, false);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(0, W, 0, -H, 0.1, 10000);
+  const camera = new THREE.OrthographicCamera(0, 1, 0, -1, 0.1, 10000);
   camera.position.z = 2000;
 
   // фон-камера
-  let camTex = source instanceof HTMLVideoElement ? new THREE.VideoTexture(source) : new THREE.Texture(source);
-  camTex.needsUpdate = true;
-  camTex.minFilter = THREE.LinearFilter;
+  let camTex = null;
   const bgU = {
-    cam: { value: camTex }, size: { value: new THREE.Vector2(W, H) }, mirror: { value: MIRROR ? 1 : 0 },
+    cam: { value: null }, size: { value: new THREE.Vector2(1, 1) }, mirror: { value: MIRROR ? 1 : 0 },
     eye0: { value: new THREE.Vector2() }, eye1: { value: new THREE.Vector2() }, eyeR: { value: 1 }, strength: { value: 0 },
   };
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(W, H),
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({ uniforms: bgU, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false }));
-  bg.position.set(W / 2, -H / 2, -3000);
   bg.renderOrder = -1;
   scene.add(bg);
 
@@ -242,7 +261,7 @@ async function main() {
   const paints = { clown: new THREE.CanvasTexture(paintClown(mesh.uv)) };
   for (const t of Object.values(paints)) { t.anisotropy = 4; }
   const paintU = {
-    paint: { value: paints.clown }, cam: { value: camTex }, res: { value: new THREE.Vector2(W, H) },
+    paint: { value: paints.clown }, cam: { value: null }, res: { value: new THREE.Vector2(1, 1) },
     mirror: { value: MIRROR ? 1 : 0 }, alpha: { value: 0 },
   };
   const face = new THREE.Mesh(geo, new THREE.ShaderMaterial({
@@ -270,7 +289,7 @@ async function main() {
     if (name !== 'none' && sec > 0) { offAt = Date.now() + sec * 1000; offTimer = setTimeout(() => set('none'), sec * 1000); }
     hud.sync();
   }
-  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, bg: bgU }) };
+  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU }) };
   if (qs.get('time')) set(cur, +qs.get('time'));
 
   // ---------- кадр ----------
@@ -280,14 +299,86 @@ async function main() {
   const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
   const pt = i => V.set(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
 
-  function detect(now) {
+  // размеры кадра поменялись (первый кадр или поворот на 90°)
+  function resize(w, h) {
+    W = w; H = h;
+    frameCanvas.width = W; frameCanvas.height = H;
+    renderer.setSize(W, H, false);
+    camera.right = W; camera.bottom = -H; camera.updateProjectionMatrix();
+    bg.geometry.dispose(); bg.geometry = new THREE.PlaneGeometry(W, H);
+    bg.position.set(W / 2, -H / 2, -3000);
+    bgU.size.value.set(W, H); paintU.res.value.set(W, H);
+    if (camTex) camTex.dispose();
+    camTex = new THREE.CanvasTexture(frameCanvas);
+    camTex.minFilter = THREE.LinearFilter; camTex.generateMipmaps = false;
+    bgU.cam.value = paintU.cam.value = camTex;
+  }
+  function setRot(deg, save) {
+    rotDeg = deg; rotOff = 0; rotLost = 0;
+    if (save) { localStorage.setItem(ROT_KEY, String(deg)); rotKnown = true; }
+    filt.ready = false; pts = null; presence = 0;
+  }
+  // кадр камеры → повёрнутый холст
+  function drawRotated(ctx, deg, w, h) {
+    if (deg === 90) ctx.setTransform(0, 1, -1, 0, w, 0);
+    else if (deg === 180) ctx.setTransform(-1, 0, 0, -1, w, h);
+    else if (deg === 270) ctx.setTransform(0, -1, 1, 0, 0, h);
+    else ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(source, 0, 0);
+  }
+  const rotSize = deg => { const [sw, sh] = srcSize(source); return deg % 180 ? [sh, sw] : [sw, sh]; };
+  function drawFrame() {
+    const [w, h] = rotSize(rotDeg);
+    if (!w || !h) return false;
+    if (w !== W || h !== H) resize(w, h);
+    drawRotated(fctx, rotDeg, W, H);
+    camTex.needsUpdate = true;
+    return true;
+  }
+  // авто-поворот: макушка смотрит вбок или вниз дольше пары секунд → поворачиваем кадр
+  function checkRotation(lm, dt) {
+    if (rotMode !== 'auto') return;
+    const upx = (lm[P_FOREHEAD].x - lm[P_CHIN].x) * W, upy = (lm[P_CHIN].y - lm[P_FOREHEAD].y) * H;
+    const ang = Math.atan2(upx, upy) * 180 / Math.PI;      // 0 — лицо ровно, +90 — макушка вправо
+    if (Math.abs(ang) < 50) {
+      rotOff = 0;
+      if (!rotKnown) { localStorage.setItem(ROT_KEY, String(rotDeg)); rotKnown = true; }
+      return;
+    }
+    rotOff += dt;
+    if (rotOff > (rotKnown ? 2.5 : 0.5)) setRot((((rotDeg - Math.round(ang / 90) * 90) % 360) + 360) % 360, true);
+  }
+  // лица не видно (например, камеру перевесили вверх ногами): раз в секунду тихо пробуем
+  // другие повороты на скрытом холсте; картинка на стриме при этом не дёргается
+  const probe = document.createElement('canvas'), pctx = probe.getContext('2d', { alpha: false });
+  function searchRotation(dt, now) {
+    if (rotMode !== 'auto') return;
+    rotLost += dt;
+    if (rotLost < (rotKnown ? 2 : 0.5)) return;
+    rotLost = 0;
+    rotTries = rotTries % 3 + 1;
+    const deg = (rotDeg + rotTries * 90) % 360, [w, h] = rotSize(deg);
+    probe.width = w; probe.height = h;
+    drawRotated(pctx, deg, w, h);
+    let lm;
+    try { lm = landmarker.detectForVideo(probe, (lastTs = Math.max(now, lastTs + 1)))?.faceLandmarks?.[0]; } catch (e) { return; }
+    if (!lm) return;
+    const ang = Math.atan2((lm[P_FOREHEAD].x - lm[P_CHIN].x) * w, (lm[P_CHIN].y - lm[P_FOREHEAD].y) * h) * 180 / Math.PI;
+    if (Math.abs(ang) < 50) setRot(deg, true);
+  }
+
+  function detect(now, dt) {
     const ts = Math.max(now, lastTs + 1); lastTs = ts;
     const t0 = performance.now();
     let res;
-    try { res = landmarker.detectForVideo(source, ts); } catch (e) { return; }
+    try { res = landmarker.detectForVideo(frameCanvas, ts); } catch (e) { return; }
     detMs += (performance.now() - t0 - detMs) * 0.1;
     const lm = res.faceLandmarks?.[0];
-    if (!lm) { pts = pts && presence > 0.01 ? pts : null; return 'lost'; }
+    if (!lm) { searchRotation(dt, now); pts = pts && presence > 0.01 ? pts : null; return 'lost'; }
+    rotLost = 0;
+    const before = rotDeg;
+    checkRotation(lm, dt);
+    if (rotDeg !== before) return 'lost';
     for (let i = 0; i < lm.length && i < 478; i++) {
       raw[i * 3] = (MIRROR ? 1 - lm[i].x : lm[i].x) * W;
       raw[i * 3 + 1] = -lm[i].y * H;
@@ -301,7 +392,8 @@ async function main() {
   function frame(now) {
     const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.1;
-    const st = detect(now);
+    if (!drawFrame()) return;
+    const st = detect(now, dt);
     presence += ((st === 'ok' ? 1 : 0) - presence) * Math.min(1, dt * (st === 'ok' ? 10 : 4));
 
     // смена маски: старая гаснет, новая проявляется
@@ -346,7 +438,7 @@ async function main() {
     } else { face.visible = nose.visible = false; bgU.strength.value = 0; }
 
     renderer.render(scene, camera);
-    hud.stat(fps, detMs, st);
+    hud.stat(fps, detMs, st, `поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}`);
   }
 
   // кадр по приходу нового кадра камеры, иначе по экрану
@@ -371,7 +463,12 @@ async function main() {
     source.srcObject.getTracks().forEach(t => t.stop());
     source.srcObject = (await openCamera(id)).srcObject;
     await source.play();
-  });
+  }, mode => {
+    rotMode = mode;
+    localStorage.setItem(ROT_MODE_KEY, mode);
+    if (mode !== 'auto') setRot(+mode, false);
+    else { rotOff = 0; rotLost = 0; }
+  }, rotMode);
   hud.sync = () => hud.mark(want, offAt);
   hud.sync();
 }
@@ -385,21 +482,25 @@ const hud = {
     this.el.querySelectorAll('[data-mask]').forEach(b => b.classList.toggle('on', b.dataset.mask === want));
     this.offAt = offAt;
   },
-  stat(fps, detMs, st) {
+  stat(fps, detMs, st, extra) {
     if (!DEBUG || !this.$stat) return;
     const now = performance.now();
     if (now - (this.t || 0) < 300) return; this.t = now;
     const left = this.offAt ? Math.max(0, Math.round((this.offAt - Date.now()) / 1000)) : 0;
-    this.$stat.textContent = `${Math.round(fps)} к/с · трекинг ${detMs.toFixed(1)} мс · ${st === 'ok' ? 'лицо найдено' : 'лица нет'}${left ? ` · снимется через ${left} с` : ''}`;
+    this.$stat.textContent = `${Math.round(fps)} к/с · трекинг ${detMs.toFixed(1)} мс · ${st === 'ok' ? 'лицо найдено' : 'лица нет'} · ${extra}${left ? ` · снимется через ${left} с` : ''}`;
   },
-  async build(onCam) {
+  async build(onCam, onRot, rotMode) {
     const el = this.el; el.hidden = false;
     el.innerHTML = `
       <div class="hud__row">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
         <button data-timed="clown">Клоун на 10 с</button></div>
-      <div class="hud__row"><select id="hud-cam"></select></div>
+      <div class="hud__row"><select id="hud-cam"></select>
+        <select id="hud-rot">${[['auto', 'Поворот: авто'], ['0', 'Без поворота'], ['90', '90° по часовой'], ['180', '180°'], ['270', '90° против часовой']]
+          .map(([v, t]) => `<option value="${v}"${v === rotMode ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="hud__stat" id="hud-stat"></div>`;
     this.$stat = el.querySelector('#hud-stat');
+    const rotSel = el.querySelector('#hud-rot');
+    rotSel.onchange = () => onRot(rotSel.value);
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mask) window.masks.set(b.dataset.mask);
