@@ -59,6 +59,17 @@
   color: #1a1206; background: var(--gold); box-shadow: 0 0 14px rgba(var(--gold-rgb),0.45);
 }
 
+/* дополнение (перебивка) прилеплено под свой товар уголком-связкой */
+.combo { display: grid; gap: 10px; }
+.good--addon { position: relative; margin-left: 40px; }
+.good--addon::before {
+  content: ''; position: absolute; left: -26px; top: -12px; width: 20px; height: 57px;
+  border-left: 2px solid rgba(var(--gold-rgb),0.45); border-bottom: 2px solid rgba(var(--gold-rgb),0.45); border-bottom-left-radius: 12px;
+}
+.good--addon .good__top { padding-top: 14px; padding-bottom: 14px; }
+.good--addon .good__title { font-size: 20px; }
+.good--addon .good__price { font-size: 26px; }
+
 /* плюсы */
 .perks { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 26px; }
 .perks li {
@@ -118,11 +129,18 @@
 .step__price { font-size: 20px; font-weight: 800; color: var(--gold); white-space: nowrap; }
 .step__note { font-size: 12px; color: var(--muted); }
 .step:not(.is-top) .step__film, .step:not(.is-top) .step__price { opacity: .5; text-decoration: line-through; text-decoration-color: rgba(240,80,80,0.75); text-decoration-thickness: 2px; }
+/* переехавший фильм не зачёркиваем: он не сгорел, просто ждёт следующий сеанс */
+.step.is-moved .step__film, .step.is-moved .step__price { text-decoration: none; }
 .step.is-top {
   border-color: rgba(var(--gold-rgb),0.6); background: rgba(var(--gold-rgb),0.08);
   box-shadow: 0 0 26px rgba(var(--gold-rgb),0.18);
 }
 .step.is-top .step__price { font-size: 24px; text-shadow: 0 0 18px rgba(var(--ember-rgb),0.6); }
+.step.is-moved .step__stamp { color: var(--blue); border-color: rgba(136,180,245,0.7); background: rgba(10,18,34,0.8); }
+.ladder__after {
+  display: flex; gap: 9px; align-items: flex-start; margin-top: 16px; font-size: 13px; line-height: 1.5; color: var(--muted);
+}
+.ladder__after .ic { flex: 0 0 auto; margin-top: 2px; color: var(--blue); }
 .step__stamp {
   position: absolute; top: -10px; left: 12px; padding: 2px 7px; border-radius: 6px; transform: rotate(-12deg);
   font-size: 10px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
@@ -131,13 +149,24 @@
 
 /* проигрыш: заказы появляются по очереди, прошлый получает штамп */
 .ladder.is-armed .step { opacity: 0; transform: translateY(18px); }
-.ladder.is-armed .step__stamp { opacity: 0; }
+.ladder.is-armed .step.is-moved .step__stamp { color: var(--blue); border-color: rgba(136,180,245,0.7); background: rgba(10,18,34,0.8); }
+.ladder__after {
+  display: flex; gap: 9px; align-items: flex-start; margin-top: 16px; font-size: 13px; line-height: 1.5; color: var(--muted);
+}
+.ladder__after .ic { flex: 0 0 auto; margin-top: 2px; color: var(--blue); }
+.step__stamp { opacity: 0; }
 .ladder.is-armed .step:not(.is-top) .step__film, .ladder.is-armed .step:not(.is-top) .step__price { opacity: 1; text-decoration-color: transparent; }
 .ladder.is-play .step { animation: step-in .45s cubic-bezier(.2,.9,.3,1.2) forwards; animation-delay: calc(var(--i) * .8s); }
-.ladder.is-play .step__stamp { animation: stamp .3s ease-out forwards; animation-delay: calc(var(--i) * .8s + .9s); }
+.ladder.is-play .step.is-moved .step__stamp { color: var(--blue); border-color: rgba(136,180,245,0.7); background: rgba(10,18,34,0.8); }
+.ladder__after {
+  display: flex; gap: 9px; align-items: flex-start; margin-top: 16px; font-size: 13px; line-height: 1.5; color: var(--muted);
+}
+.ladder__after .ic { flex: 0 0 auto; margin-top: 2px; color: var(--blue); }
+.step__stamp { animation: stamp .3s ease-out forwards; animation-delay: calc(var(--i) * .8s + .9s); }
 .ladder.is-play .step:not(.is-top) .step__film, .ladder.is-play .step:not(.is-top) .step__price {
   animation: strike .3s ease-out forwards; animation-delay: calc(var(--i) * .8s + .85s);
 }
+.ladder.is-play .step.is-moved .step__film, .ladder.is-play .step.is-moved .step__price { animation-name: strike-moved; }
 .ladder.is-armed .step__face { transform: scale(0); }
 .ladder.is-play .step__face { animation: face-pop .4s cubic-bezier(.3,1.6,.5,1) forwards; animation-delay: calc(var(--i) * .8s + .15s); }
 .ladder.is-play .step.is-top .step__face {
@@ -149,6 +178,7 @@
 @keyframes step-in { to { opacity: 1; transform: none; } }
 @keyframes stamp { from { opacity: 0; transform: scale(1.8) rotate(-12deg); } to { opacity: 1; transform: rotate(-12deg); } }
 @keyframes strike { to { opacity: .5; text-decoration-color: rgba(240,80,80,0.75); } }
+@keyframes strike-moved { to { opacity: .5; } }
 
 /* вечер кино: до старта / после */
 .evening { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr); gap: 0; align-items: stretch; margin-top: 12px; }
@@ -232,6 +262,10 @@
   .evening__start span { max-width: none; }
 }
 @media (max-width: 720px) {
+  .good--addon { margin-left: 22px; }
+  .good--addon::before { left: -16px; width: 12px; height: 62px; }
+  .good--addon .good__title { font-size: 17px; }
+  .good--addon .good__price { font-size: 18px; }
   .good__top { gap: 12px; padding: 14px 14px; }
   .good__inner { padding: 0 14px; }
   .good.is-open .good__inner { padding-bottom: 16px; }

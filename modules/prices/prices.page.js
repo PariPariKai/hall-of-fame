@@ -2,6 +2,7 @@
 // Товары — data/prices.json: title, price (число = рубли, иначе текст как есть, например x2), icon, tagline,
 // perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
 // tiers (тарифы, строка = «Название: цена: подпись», последний = «Выгоднее всего»),
+// addon_to (id товара: эта плашка прилепляется под него как дополнение),
 // scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа), active.
 (function () {
 'use strict';
@@ -79,31 +80,32 @@ const FACES = [
 const face = i => `<svg class="step__face" viewBox="0 0 64 64" aria-hidden="true">${FACES[Math.min(i, FACES.length - 1)]}</svg>`;
 
 // ===== Схемы-пояснения =====
-// Лесенка «перебить»: каждый следующий выше, дороже и злее, прошлый получает штамп
+// Лесенка «перебить»: каждый следующий выше, дороже и злее. Рулетку отменяют, платные фильмы не сгорают — переезжают на следующий сеанс
 function outbidScheme(it, all) {
   const film = all.find(x => String(x.scheme).trim() === 'movie');
   const p = (film && priceNum(film)) || 1000;
   const steps = [
-    { label: 'Рулетка', film: 'Фильм из рулетки', price: 'бесплатно', note: 'выпал вчера' },
-    { label: 'Заказ', film: 'Терминатор', price: rub(p), note: 'отменяет рулетку' },
-    { label: 'Перебил', film: 'Чужой', price: rub(p * 2), note: 'x2 от Терминатора' },
+    { label: 'Рулетка', film: 'Фильм из рулетки', price: 'бесплатно', note: 'выпал вчера', stamp: 'Отменён' },
+    { label: 'Заказ', film: 'Терминатор', price: rub(p), note: 'отменяет рулетку', stamp: 'Переехал', moved: true },
+    { label: 'Перебил', film: 'Чужой', price: rub(p * 2), note: 'x2 от Терминатора', stamp: 'Переехал', moved: true },
     { label: 'Перебил ещё', film: 'Твой фильм?', price: rub(p * 4), note: 'x2 от Чужого' },
   ];
   const ladder = steps.map((s, i) => `
-    <li class="step${i === steps.length - 1 ? ' is-top' : ''}" style="--i:${i}">
+    <li class="step${i === steps.length - 1 ? ' is-top' : ''}${s.moved ? ' is-moved' : ''}" style="--i:${i}">
       ${face(i)}
       <span class="step__label">${s.label}</span>
       <span class="step__film">${esc(s.film)}</span>
       <span class="step__price">${s.price}</span>
       <span class="step__note">${s.note}</span>
-      ${i < steps.length - 1 ? '<span class="step__stamp">Отменён</span>' : ''}
+      ${s.stamp ? `<span class="step__stamp">${s.stamp}</span>` : ''}
     </li>`).join('');
   return `
   <div class="scheme">
     <div class="scheme__block">
       <h3 class="scheme__title">${ic('swords')}Как это выглядит</h3>
-      <p class="scheme__lead">Каждый следующий платит <b>x2</b> от прошлого заказа. И улыбается всё шире.</p>
+      <p class="scheme__lead">Каждый следующий платит <b>x2</b> от прошлого заказа и забирает сегодняшний вечер. И улыбается всё шире.</p>
       <ol class="ladder">${ladder}</ol>
+      <p class="ladder__after">${ic('refresh')}<span>Терминатор и Чужой не сгорели: едут на следующие киносеансы. Там их снова можно перебить, так у фильма заводится своя сюжетная арка.</span></p>
     </div>
   </div>`;
 }
@@ -120,7 +122,7 @@ function movieScheme(it) {
           <div class="evening__head">Фильм ещё не начался</div>
           <ul>
             <li>${ic('check')}<span>Заказ за <b>${rub(p)}</b> отменяет рулетку</span></li>
-            <li>${ic('swords')}<span>Тебя могут перебить за <b>x2</b></span></li>
+            <li>${ic('swords')}<span>Тебя могут перебить за <b>x2</b>. Тогда твой фильм переедет на следующий сеанс</span></li>
           </ul>
         </div>
         <div class="evening__start">${ic('play')}<span>Старт фильма</span></div>
@@ -189,13 +191,13 @@ function gameScheme(it) {
 const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme, game: gameScheme };
 
 // Товар — плашка: шапка (иконка, название, цена) — кнопка, по клику раскрывается всё остальное
-function goodHTML(it, idx, all) {
+function goodHTML(it, idx, all, addon) {
   const donate = String(it.donate_url || '').trim() || (window.siteProfile && siteProfile.donateUrl) || '';
   const details = lines(it.details);
   const scheme = SCHEMES[String(it.scheme || '').trim()];
   const moreId = 'more-' + idx, bodyId = 'good-' + idx;
   return `
-  <article class="good" id="${esc(it.id || bodyId)}">
+  <article class="good${addon ? ' good--addon' : ''}" id="${esc(it.id || bodyId)}">
     <button type="button" class="good__top" aria-expanded="false" aria-controls="${bodyId}">
       <span class="good__icon">${ic(it.icon || 'coins')}</span>
       <span class="good__name">
@@ -243,7 +245,16 @@ async function load() {
   try {
     const [items] = await Promise.all([hof.table('prices'), window.siteModules ? siteModules.ready.catch(() => null) : null]);
     const list = items.filter(shown);
-    box.innerHTML = list.length ? FACE_DEFS + list.map((it, i) => goodHTML(it, i, list)).join('') : '<p class="empty-state">Пока ничего не продаётся</p>';
+    // addon_to: дополнение (например, перебивка) прилепляется плашкой под свой товар, чтобы не потерялось отдельно
+    const key = it => String(it.addon_to || '').trim();
+    const ids = new Set(list.map(it => String(it.id || '').trim()));
+    const isAddon = it => key(it) && ids.has(key(it)) && key(it) !== String(it.id || '').trim();
+    const html = list.filter(it => !isAddon(it)).map(it => {
+      const kids = list.filter(x => isAddon(x) && key(x) === String(it.id || '').trim());
+      const one = goodHTML(it, list.indexOf(it), list);
+      return kids.length ? `<div class="combo">${one}${kids.map(k => goodHTML(k, list.indexOf(k), list, true)).join('')}</div>` : one;
+    }).join('');
+    box.innerHTML = list.length ? FACE_DEFS + html : '<p class="empty-state">Пока ничего не продаётся</p>';
     box.querySelectorAll('.good__top').forEach(b => b.addEventListener('click', () => {
       const card = b.closest('.good');
       setOpen(card, !card.classList.contains('is-open'));

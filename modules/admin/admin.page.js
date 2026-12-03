@@ -810,6 +810,7 @@ const pricesSection = {
     { k: 'donate_url', label: 'Ссылка кнопки «Задонатить»', type: 'url', w: '420px', hint: 'пусто: ссылка на донат из настроек' },
     { k: 'tiers', label: 'Тарифы', type: 'textarea', rows: 3, hint: 'строка = тариф «Название: цена: подпись»; последний помечен «Выгоднее всего»; пусто = без тарифов' },
     { k: 'details', label: 'Все условия', type: 'textarea', rows: 7, hint: 'строка = пункт; спрятаны под кнопкой' },
+    { k: 'addon_to', label: 'Дополнение к', w: '160px', hint: 'id товара (movie01): плашка прилепится под него; пусто = сама по себе' },
     { k: 'scheme', label: 'Схема', type: 'select', options: PRICE_SCHEMES, hint: 'картинка-пояснение; цены считает от цены фильма' },
   ],
   title: it => it.title || 'Товар',
