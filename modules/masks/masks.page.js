@@ -179,59 +179,59 @@ function buildSanta() {
   return g;
 }
 
-// Язык: верх и низ — сетки по длине (v: 0 корень .. 1 кончик) и ширине (u: -1..1).
-// Сверху продольная ложбинка, кончик круглый, язык загибается вниз и к камере, цвет темнее у корня.
-function buildTongueGeo() {
-  const NU = 28, NV = 36, L = 0.34, W = 0.16, T = 0.045, R = L / 0.9;
-  const pos = [], col = [], idx = [];
-  const cRoot = new THREE.Color(0xb23d4f), cTip = new THREE.Color(0xf4909e), cGroove = new THREE.Color(0x9c2f42), c = new THREE.Color();
-  for (const side of [1, -1]) {
-    const base = pos.length / 3;
-    for (let j = 0; j <= NV; j++) {
-      const v = j / NV, th = v * L / R;
-      const tipR = v > 0.68 ? Math.sqrt(Math.max(0, 1 - ((v - 0.68) / 0.32) ** 2)) : 1;
-      const w = W * (0.82 + 0.18 * Math.sin(Math.min(v / 0.68, 1) * Math.PI / 2)) * tipR;
-      // середина языка на дуге и нормаль к ней
-      const cy = -R * Math.sin(th), cz = R * (1 - Math.cos(th)), ny = Math.sin(th), nz = Math.cos(th);
-      for (let i = 0; i <= NU; i++) {
-        const u = i / NU * 2 - 1;
-        const bulge = Math.sqrt(Math.max(0, 1 - u * u)) * Math.sqrt(tipR);
-        const g = side > 0 ? 0.45 * Math.exp(-((u / 0.2) ** 2)) * (1 - v * 0.6) : 0;
-        const t = side * T * bulge * (1 - g);
-        pos.push(u * w, cy + ny * t, cz + nz * t);
-        c.copy(cRoot).lerp(cTip, THREE.MathUtils.smoothstep(v, 0, 0.6)).lerp(cGroove, g * 1.1);
-        if (side < 0) c.multiplyScalar(0.85);
-        col.push(c.r, c.g, c.b);
-      }
-    }
-    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
-      const a = base + j * (NU + 1) + i, b = a + NU + 1;
-      if (side > 0) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b);
-    }
+// Ухо собаки: шерсть и силуэт рисуются на текстуре (пушистый край), сама сетка — изогнутый лоскут.
+function paintDogEar(W = 256, H = 512) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  // силуэт: узко у макушки, шире к низу, круглый кончик
+  const ear = new Path2D();
+  ear.moveTo(W * 0.3, H * 0.02);
+  ear.bezierCurveTo(W * 0.02, H * 0.25, W * 0.02, H * 0.7, W * 0.18, H * 0.88);
+  ear.bezierCurveTo(W * 0.32, H * 1.0, W * 0.68, H * 1.0, W * 0.82, H * 0.88);
+  ear.bezierCurveTo(W * 0.98, H * 0.7, W * 0.98, H * 0.25, W * 0.7, H * 0.02);
+  ear.closePath();
+  const base = g.createLinearGradient(0, 0, W, 0);
+  base.addColorStop(0, '#5a3820'); base.addColorStop(0.5, '#93633a'); base.addColorStop(1, '#5a3820');
+  g.fillStyle = base; g.fill(ear);
+  // пряди шерсти вниз по уху; у края вылезают за силуэт — край пушистый
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 5200; n++) {
+    const x = rnd() * W, y = rnd() * H;
+    if (!g.isPointInPath(ear, x, y)) continue;
+    const len = 10 + rnd() * 22, ang = Math.PI / 2 + (x / W - 0.5) * 0.9 + (rnd() - 0.5) * 0.5;
+    const l = 30 + rnd() * 30;
+    g.strokeStyle = `hsla(${24 + rnd() * 8}, ${45 + rnd() * 15}%, ${l}%, ${0.35 + rnd() * 0.35})`;
+    g.lineWidth = 1 + rnd() * 1.8;
+    g.beginPath(); g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(ang) * len * 0.5 + (rnd() - 0.5) * 4, y + Math.sin(ang) * len * 0.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    g.stroke();
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
+  // тень у основания (ухо уходит под волосы)
+  const sh = g.createLinearGradient(0, 0, 0, H * 0.25);
+  sh.addColorStop(0, 'rgba(20,10,5,0.75)'); sh.addColorStop(1, 'rgba(20,10,5,0)');
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = sh; g.fillRect(0, 0, W, H * 0.25);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
 }
 
 function buildDog() {
-  const g = new THREE.Group(), brown = furMat(0x7b4b2a), pink = furMat(0xd8998c);
-  // висячие уши: ось вращения сверху, чтобы болтались
+  const g = new THREE.Group();
+  const earTex = paintDogEar();
+  // лоскут: x поперёк, y вниз от макушки; края загнуты назад, низ чуть отходит от головы
+  const EW = 0.36, EL = 0.66;
+  const geo = new THREE.PlaneGeometry(EW, EL, 16, 24).translate(0, -EL / 2, 0);
+  const ep = geo.attributes.position;
+  for (let i = 0; i < ep.count; i++) {
+    const u = ep.getX(i) / (EW / 2), v = -ep.getY(i) / EL;
+    ep.setZ(i, -0.04 * u * u + 0.06 * v * v);
+  }
+  geo.computeVertexNormals();
+  const earMat = new THREE.MeshStandardMaterial({ map: earTex, roughness: 1, side: THREE.DoubleSide, alphaTest: 0.08 });
   g.userData.ears = [-1, 1].map(side => {
     const pivot = new THREE.Group();
-    // ухо — сплюснутая капля: уже у основания, шире к низу
-    const geo = fluffy(new THREE.SphereGeometry(1, 32, 24), 0.04);
-    const ep = geo.attributes.position;
-    for (let i = 0; i < ep.count; i++) { const k = 0.75 - 0.35 * ep.getY(i); ep.setX(i, ep.getX(i) * k); ep.setZ(i, ep.getZ(i) * k); }
-    geo.computeVertexNormals();
-    const ear = new THREE.Mesh(geo, brown);
-    ear.scale.set(0.22, 0.42, 0.08); ear.position.set(0, -0.36, 0);
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), pink);
-    inner.scale.set(0.1, 0.26, 0.03); inner.position.set(-side * 0.02, -0.38, -0.05);   // светлая изнанка видна при повороте
-    pivot.add(ear, inner);
+    pivot.add(new THREE.Mesh(geo, earMat));
     pivot.userData.side = side;
     g.add(pivot);
     return pivot;
@@ -240,13 +240,6 @@ function buildDog() {
     new THREE.MeshPhysicalMaterial({ color: 0x141414, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }));
   nose.scale.set(0.15, 0.1, 0.1);
   g.userData.nose = nose; g.add(nose);
-  // язык: ось у нижней губы, вываливается, когда открыт рот
-  const tongue = new THREE.Group();
-  const tm = new THREE.Mesh(buildTongueGeo(), new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, side: THREE.DoubleSide,
-  }));
-  tongue.add(tm);
-  g.userData.tongue = tongue; g.add(tongue);
   return g;
 }
 
@@ -472,7 +465,7 @@ async function main() {
   }
   const hX = new THREE.Vector3(), hY = new THREE.Vector3(), hZ = new THREE.Vector3(), hMid = new THREE.Vector3();
   const hM = new THREE.Matrix4(), L = new THREE.Vector3(), prevMid = new THREE.Vector3();
-  let earAng = 0, earVel = 0, tongueOut = 0;
+  let earAng = 0, earVel = 0;
   const setOpacity = (g, v) => g.traverse(o => { if (o.material) o.material.opacity = v; });
 
   // ---------- состояние масок ----------
@@ -753,24 +746,13 @@ async function main() {
           earVel += acc * sd; earAng = THREE.MathUtils.clamp(earAng + earVel * sd, -0.7, 0.7);
           for (const e of pr.userData.ears) {
             const s = e.userData.side;
-            e.position.set(s * 0.4, top.y + 0.1, top.z - 0.38);
-            e.rotation.set(0.1, s * 0.35, s * 0.5 * ease - roll * 0.8 + earAng);
+            e.position.set(s * 0.5, top.y + 0.04, top.z - 0.3);
+            e.rotation.set(0.12, s * 0.45, s * 0.42 * ease - roll * 0.8 + earAng);
             e.scale.setScalar(ease);
           }
           const nl = loc(P_NOSE);
           pr.userData.nose.position.set(nl.x, nl.y + 0.01, nl.z + 0.04);
           pr.userData.nose.scale.set(0.15 * ease, 0.1 * ease, 0.1 * ease);
-          // открыт рот: отношение просвета губ к ширине рта
-          const gap = Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]);
-          const mwid = Math.hypot(pts[P_MOUTH_A * 3] - pts[P_MOUTH_B * 3], pts[P_MOUTH_A * 3 + 1] - pts[P_MOUTH_B * 3 + 1]) || 1;
-          const tWant = THREE.MathUtils.smoothstep(DEBUG && window.masks.testMouth != null ? window.masks.testMouth : gap / mwid, 0.18, 0.42);
-          tongueOut += (tWant - tongueOut) * Math.min(1, sd * 12);
-          const ll = loc(14), tg = pr.userData.tongue;
-          tg.position.set(ll.x, ll.y + 0.04, ll.z - 0.01);
-          // высунут: дышит как собака (качается вверх-вниз и чуть вбок)
-          tg.rotation.set(-0.1 * tongueOut + Math.sin(now / 110) * 0.07 * tongueOut, 0, Math.sin(now / 240) * 0.08 * tongueOut);
-          tg.scale.set(0.75 + 0.25 * tongueOut, tongueOut, 0.8 + 0.2 * tongueOut);
-          tg.visible = tongueOut > 0.02;
         }
         prevMid.copy(hMid);
       }
