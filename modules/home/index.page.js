@@ -62,6 +62,28 @@ function setCounter(key, html) {
   if (el) el.innerHTML = html;
 }
 
+// ===== Имя в шапке: не переносим посреди слова, а уменьшаем шрифт, пока самое длинное слово не влезет =====
+function fitHeroName() {
+  const el = document.getElementById('hero-name');
+  if (!el) return;
+  el.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  const words = el.textContent.trim().split(/\s+/);
+  // меряем самое длинное слово отдельно: перенос между словами допустим, внутри слова — нет
+  const probe = document.createElement('span');
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit;letter-spacing:inherit;text-transform:inherit';
+  el.appendChild(probe);
+  const widest = () => Math.max(...words.map(w => { probe.textContent = w; return probe.offsetWidth; }));
+  const room = el.clientWidth;
+  while (size > 18 && widest() > room) { size -= 1; el.style.fontSize = size + 'px'; }
+  probe.remove();
+}
+if ('ResizeObserver' in window) {
+  const heroTop = document.querySelector('.hero__top');
+  if (heroTop) new ResizeObserver(() => fitHeroName()).observe(heroTop);
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeroName);
+
 // ===== Конфиг: имя, интро, аватар, Twitch, розыгрыш =====
 function applyConfig(config) {
   const name = (config.streamer_name || '').trim();
@@ -71,6 +93,7 @@ function applyConfig(config) {
 
   if (name) {
     document.getElementById('hero-name').textContent = name;
+    fitHeroName();
     document.title = name;
     const initials = name.replace(/[^A-Za-zА-Яа-я0-9]/g, '').slice(0, 2).toUpperCase() || 'PK';
     document.getElementById('hero-avatar-fallback').textContent = initials;

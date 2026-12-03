@@ -126,7 +126,9 @@ body {
   color: var(--gold);
   text-shadow: 0 0 28px rgba(var(--gold-rgb), 0.45);
   text-transform: uppercase;
-  word-break: break-word;
+  flex: 1 1 auto;
+  min-width: 0;
+  /* слово не рвём посередине: если имя не влезает, fitHeroName() в index.page.js уменьшает шрифт */
 }
 .hero__intro {
   font-size: 16px;
