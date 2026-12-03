@@ -179,6 +179,44 @@ function buildSanta() {
   return g;
 }
 
+// Язык: верх и низ — сетки по длине (v: 0 корень .. 1 кончик) и ширине (u: -1..1).
+// Сверху продольная ложбинка, кончик круглый, язык загибается вниз и к камере, цвет темнее у корня.
+function buildTongueGeo() {
+  const NU = 28, NV = 36, L = 0.34, W = 0.16, T = 0.045, R = L / 0.9;
+  const pos = [], col = [], idx = [];
+  const cRoot = new THREE.Color(0xb23d4f), cTip = new THREE.Color(0xf4909e), cGroove = new THREE.Color(0x9c2f42), c = new THREE.Color();
+  for (const side of [1, -1]) {
+    const base = pos.length / 3;
+    for (let j = 0; j <= NV; j++) {
+      const v = j / NV, th = v * L / R;
+      const tipR = v > 0.68 ? Math.sqrt(Math.max(0, 1 - ((v - 0.68) / 0.32) ** 2)) : 1;
+      const w = W * (0.82 + 0.18 * Math.sin(Math.min(v / 0.68, 1) * Math.PI / 2)) * tipR;
+      // середина языка на дуге и нормаль к ней
+      const cy = -R * Math.sin(th), cz = R * (1 - Math.cos(th)), ny = Math.sin(th), nz = Math.cos(th);
+      for (let i = 0; i <= NU; i++) {
+        const u = i / NU * 2 - 1;
+        const bulge = Math.sqrt(Math.max(0, 1 - u * u)) * Math.sqrt(tipR);
+        const g = side > 0 ? 0.45 * Math.exp(-((u / 0.2) ** 2)) * (1 - v * 0.6) : 0;
+        const t = side * T * bulge * (1 - g);
+        pos.push(u * w, cy + ny * t, cz + nz * t);
+        c.copy(cRoot).lerp(cTip, THREE.MathUtils.smoothstep(v, 0, 0.6)).lerp(cGroove, g * 1.1);
+        if (side < 0) c.multiplyScalar(0.85);
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+      const a = base + j * (NU + 1) + i, b = a + NU + 1;
+      if (side > 0) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function buildDog() {
   const g = new THREE.Group(), brown = furMat(0x7b4b2a), pink = furMat(0xd8998c);
   // висячие уши: ось вращения сверху, чтобы болтались
@@ -204,9 +242,9 @@ function buildDog() {
   g.userData.nose = nose; g.add(nose);
   // язык: ось у нижней губы, вываливается, когда открыт рот
   const tongue = new THREE.Group();
-  const tm = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0xf0788a, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 }));
-  tm.scale.set(0.16, 0.22, 0.045); tm.position.set(0, -0.19, 0);
+  const tm = new THREE.Mesh(buildTongueGeo(), new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, side: THREE.DoubleSide,
+  }));
   tongue.add(tm);
   g.userData.tongue = tongue; g.add(tongue);
   return g;
@@ -728,9 +766,10 @@ async function main() {
           const tWant = THREE.MathUtils.smoothstep(DEBUG && window.masks.testMouth != null ? window.masks.testMouth : gap / mwid, 0.18, 0.42);
           tongueOut += (tWant - tongueOut) * Math.min(1, sd * 12);
           const ll = loc(14), tg = pr.userData.tongue;
-          tg.position.set(ll.x, ll.y + 0.05, ll.z + 0.02);
-          tg.rotation.set(0.35 * tongueOut, 0, Math.sin(now / 160) * 0.12 * tongueOut);
-          tg.scale.set(0.7 + 0.3 * tongueOut, tongueOut, 1);
+          tg.position.set(ll.x, ll.y + 0.04, ll.z - 0.01);
+          // высунут: дышит как собака (качается вверх-вниз и чуть вбок)
+          tg.rotation.set(-0.1 * tongueOut + Math.sin(now / 110) * 0.07 * tongueOut, 0, Math.sin(now / 240) * 0.08 * tongueOut);
+          tg.scale.set(0.75 + 0.25 * tongueOut, tongueOut, 0.8 + 0.2 * tongueOut);
           tg.visible = tongueOut > 0.02;
         }
         prevMid.copy(hMid);
