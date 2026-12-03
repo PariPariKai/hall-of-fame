@@ -1,7 +1,8 @@
 // Код страницы prices.html (раздел prices). Подключается из prices.html.
 // Товары — data/prices.json: title, price (число = рубли, иначе текст как есть, например x2), icon, tagline,
 // perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
-// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить»), active.
+// tiers (тарифы, строка = «Название: цена: подпись», последний = «Выгоднее всего»),
+// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер), active.
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -11,6 +12,26 @@ const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean
 const rub = n => Number(n).toLocaleString('ru-RU') + ' ₽';
 const ic = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const priceNum = it => { const s = String(it.price || '').replace(/\s/g, ''); return /^\d+$/.test(s) ? Number(s) : null; };
+// «1200» → «1 200 ₽», «от 1200» → «от 1 200 ₽», «x2» — как есть
+function priceLabel(v) {
+  const s = String(v || '').trim();
+  if (/^\d[\d\s]*$/.test(s)) return rub(s.replace(/\s/g, ''));
+  const m = s.match(/^(\D*\s)(\d[\d\s]*)$/);
+  return m ? esc(m[1]) + rub(m[2].replace(/\s/g, '')) : esc(s);
+}
+
+// Тарифы: карточки в ряд, последняя — «Выгоднее всего» (на ней держится вся приманка)
+function tiersHTML(it) {
+  const rows = lines(it.tiers).map(l => l.split(':').map(x => x.trim()));
+  if (!rows.length) return '';
+  return `<ol class="tiers">${rows.map(([name, price, note], i) => `
+    <li class="tier${i === rows.length - 1 && rows.length > 1 ? ' is-best' : ''}">
+      ${i === rows.length - 1 && rows.length > 1 ? '<span class="tier__badge">Выгоднее всего</span>' : ''}
+      <span class="tier__name">${esc(name || '')}</span>
+      <span class="tier__price">${priceLabel(price)}</span>
+      ${note ? `<span class="tier__note">${esc(note)}</span>` : ''}
+    </li>`).join('')}</ol>`;
+}
 
 function perksHTML(it) {
   const items = lines(it.perks).map(l => {
@@ -112,14 +133,34 @@ function movieScheme(it) {
     </div>
   </div>`;
 }
-const SCHEMES = { movie: movieScheme, outbid: outbidScheme };
+// Сериал: что влезает в вечер (~3 часа) — серии разной длины, вечер один
+function seriesScheme() {
+  const kinds = [
+    { name: 'Аниме', len: '~20 мин', n: 9, count: '~9 серий' },
+    { name: 'Дунхуа', len: '35-45 мин', n: 4, count: '~4 серии' },
+    { name: 'Сериал', len: '1-1.5 ч', n: 3, count: '2-3 серии' },
+  ];
+  return `
+  <div class="scheme">
+    <div class="scheme__block">
+      <h3 class="scheme__title">${ic('clock')}Что влезает в вечер</h3>
+      <p class="scheme__lead">Вечер это примерно <b>3 часа</b>. Сколько серий, зависит от их длины.</p>
+      <ul class="fill">${kinds.map((k, i) => `
+        <li class="fill__row" style="--i:${i}">
+          <span class="fill__name"><b>${k.name}</b><span>${k.len}</span></span>
+          <span class="fill__bar">${'<i></i>'.repeat(k.n)}</span>
+          <span class="fill__count">${k.count}</span>
+        </li>`).join('')}</ul>
+    </div>
+  </div>`;
+}
+const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme };
 
 // Товар — плашка: шапка (иконка, название, цена) — кнопка, по клику раскрывается всё остальное
 function goodHTML(it, idx, all) {
   const donate = String(it.donate_url || '').trim() || (window.siteProfile && siteProfile.donateUrl) || '';
   const details = lines(it.details);
   const scheme = SCHEMES[String(it.scheme || '').trim()];
-  const price = priceNum(it);
   const moreId = 'more-' + idx, bodyId = 'good-' + idx;
   return `
   <article class="good" id="${esc(it.id || bodyId)}">
@@ -129,10 +170,11 @@ function goodHTML(it, idx, all) {
         <span class="good__title">${esc(it.title || '')}</span>
         ${it.tagline ? `<span class="good__tagline">${esc(it.tagline)}</span>` : ''}
       </span>
-      <span class="good__price">${price ? rub(price) : esc(it.price || '')}</span>
+      <span class="good__price">${priceLabel(it.price)}</span>
       <span class="good__caret">${ic('chevron')}</span>
     </button>
     <div class="good__body" id="${bodyId}"><div class="good__inner">
+      ${tiersHTML(it)}
       ${perksHTML(it)}
       ${scheme ? scheme(it, all) : ''}
       <div class="good__foot">
