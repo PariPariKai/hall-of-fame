@@ -48,3 +48,5 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .hud__line b { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 42px; }
 .hud__group > button { align-self: flex-start; }
 #hud-url { width: 300px; font: 12px/1.3 ui-monospace, Consolas, monospace; color: #ddd; background: #1a1a20; border: 1px solid #3a3a46; border-radius: 7px; padding: 5px 8px; }
+.hud__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.hud__chips button { padding: 4px 9px; }

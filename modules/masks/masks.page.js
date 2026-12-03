@@ -566,7 +566,7 @@ async function main() {
 
   // ---------- клавиши и панель отладки ----------
   addEventListener('keydown', e => {
-    if (e.target.closest?.('select, input')) return;
+    if (e.target.closest?.('input')) return;
     if (e.key === '1') set('clown'); else if (e.key === '2') set('eyes'); else if (e.key === '0') set('none');
   });
 
@@ -611,7 +611,7 @@ const hud = {
       // В OBS мышь попадает на страницу только в окне «Взаимодействовать»: там панель и появляется.
       // Без мыши 4 секунды (и не над панелью) она прячется, на стриме её нет.
       let t = 0, over = false;
-      const hideLater = ms => { clearTimeout(t); t = setTimeout(() => { if (!over && !(document.activeElement?.tagName === 'SELECT' && el.contains(document.activeElement))) el.hidden = true; else hideLater(1500); }, ms); };
+      const hideLater = ms => { clearTimeout(t); t = setTimeout(() => { if (!over) el.hidden = true; else hideLater(1500); }, ms); };
       const show = () => { el.hidden = false; hideLater(4000); };
       addEventListener('mousemove', show); addEventListener('pointerdown', show); addEventListener('keydown', show);
       el.addEventListener('mouseenter', () => { over = true; });
@@ -620,16 +620,21 @@ const hud = {
     }
     const v = fr.view;
     const aspectNames = { cam: 'Как у камеры', '1:1': '1:1', '4:5': '4:5', '3:4': '3:4', '9:16': '9:16', '16:9': '16:9', '4:3': '4:3' };
+    // Только кнопки: выпадающие списки в окне «Взаимодействовать» OBS не открываются
+    const chips = (group, items, cur) => `<div class="hud__chips" data-group="${group}">${items.map(([val, t]) =>
+      `<button data-chip="${val}"${val === cur ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
     el.innerHTML = `
       <div class="hud__row">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
         <button data-timed="clown">Клоун на 10 с</button></div>
-      <div class="hud__row"><select id="hud-cam"></select>
-        <select id="hud-rot">${[['auto', 'Поворот: авто'], ['0', 'Без поворота'], ['90', '90° по часовой'], ['180', '180°'], ['270', '90° против часовой']]
-          .map(([val, t]) => `<option value="${val}"${val === rotMode ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="hud__group">
+        <div class="hud__title">Камера</div>
+        <div id="hud-cams"></div>
+        <div class="hud__line">Поворот ${chips('rot', [['auto', 'Авто'], ['0', '0°'], ['90', '90° по часовой'], ['180', '180°'], ['270', '90° против']], rotMode)}</div>
+      </div>
       <div class="hud__group">
         <div class="hud__title">Кадр</div>
         <label class="hud__line">Приближение <input type="range" id="hud-zoom" min="1" max="3" step="0.05" value="${v.zoom}"><b id="hud-zoom-v"></b></label>
-        <label class="hud__line">Пропорции <select id="hud-aspect">${Object.keys(fr.ASPECTS).map(a => `<option value="${a}"${a === v.aspect ? ' selected' : ''}>${aspectNames[a]}</option>`).join('')}</select></label>
+        <div class="hud__line">Пропорции ${chips('aspect', Object.keys(fr.ASPECTS).map(a => [a, aspectNames[a]]), v.aspect)}</div>
         <label class="hud__line"><input type="checkbox" id="hud-follow"${v.follow ? ' checked' : ''}> Следить за лицом</label>
         <label class="hud__line hud__pos">Влево-вправо <input type="range" id="hud-x" min="0" max="1" step="0.005" value="${v.x}"></label>
         <label class="hud__line hud__pos">Вверх-вниз <input type="range" id="hud-y" min="0" max="1" step="0.005" value="${v.y}"></label>
@@ -644,22 +649,20 @@ const hud = {
     this.$stat = el.querySelector('#hud-stat');
     this.$url = el.querySelector('#hud-url');
     if (this.w) this.size(this.w, this.h);
-    const rotSel = el.querySelector('#hud-rot');
-    rotSel.onchange = () => onRot(rotSel.value);
     const $ = id => el.querySelector('#hud-' + id);
+    const pick = (group, val) => el.querySelectorAll(`[data-group="${group}"] [data-chip]`).forEach(b => b.classList.toggle('on', b.dataset.chip === val));
     const sync = () => {
       $('zoom-v').textContent = '×' + (+v.zoom).toFixed(2);
       el.querySelectorAll('.hud__pos').forEach(p => p.hidden = v.follow);
     };
     sync();
     $('zoom').oninput = () => { v.zoom = +$('zoom').value; sync(); fr.onChange(); };
-    $('aspect').onchange = () => { v.aspect = $('aspect').value; fr.onChange(); };
     $('follow').onchange = () => { v.follow = $('follow').checked; sync(); fr.onChange(); };
     $('x').oninput = () => { v.x = +$('x').value; fr.onChange(); };
     $('y').oninput = () => { v.y = +$('y').value; fr.onChange(); };
     $('frame-reset').onclick = () => {
       Object.assign(v, { zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false });
-      $('zoom').value = 1; $('aspect').value = 'cam'; $('follow').checked = false; $('x').value = 0.5; $('y').value = 0.5;
+      $('zoom').value = 1; pick('aspect', 'cam'); $('follow').checked = false; $('x').value = 0.5; $('y').value = 0.5;
       sync(); fr.onChange();
     };
     $('copy').onclick = async () => {
@@ -671,13 +674,21 @@ const hud = {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mask) window.masks.set(b.dataset.mask);
       if (b.dataset.timed) window.masks.set(b.dataset.timed, 10);
+      const group = b.dataset.chip !== undefined && b.parentElement.dataset.group;
+      if (!group) return;
+      pick(group, b.dataset.chip);
+      if (group === 'rot') onRot(b.dataset.chip);
+      else if (group === 'aspect') { v.aspect = b.dataset.chip; fr.onChange(); }
+      else if (group === 'cam') onCam(b.dataset.chip);
     });
-    const sel = el.querySelector('#hud-cam');
     try {
       const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-      sel.innerHTML = cams.map(c => `<option value="${c.deviceId}">${c.label || 'Камера'}</option>`).join('') || '<option>Камер нет</option>';
-      sel.onchange = () => onCam(sel.value);
-    } catch (e) { sel.hidden = true; }
+      const curId = source_?.srcObject?.getVideoTracks?.()[0]?.getSettings().deviceId;
+      // «Logitech StreamCam (046d:0893)» → «Logitech StreamCam»
+      $('cams').innerHTML = cams.length
+        ? chips('cam', cams.map((c, k) => [c.deviceId, esc((c.label || 'Камера ' + (k + 1)).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, ''))]), curId)
+        : '<span class="hud__stat">Камер нет</span>';
+    } catch (e) { $('cams').hidden = true; }
   },
 };
 
