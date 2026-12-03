@@ -39,6 +39,13 @@ const MASKS = {
   // 3D на голове: props — набор предметов (строится в buildProps)
   santa:   { title: 'Санта', props: 'santa' },
   dog:     { title: 'Пёсик', props: 'dog' },
+  cat:     { title: 'Котик', props: 'cat' },
+  // faceOcc: лицо закрывает предмет (волосы афро не лезут на лоб и щёки)
+  afro:    { title: 'Афро', props: 'afro', faceOcc: true },
+  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, props: 'beret' },
+  sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailorcap' },
+  // глаза навыкате и лицо вширь (at: 'mouth' — центр деформации у рта)
+  wow:     { title: 'Удивлёныш', warp: 0.6, face: { mode: 2, k: 0.42, rx: 1.6, ry: 1.25, at: 'mouth' } },
 };
 
 // ---------- сообщения и отладка ----------
@@ -141,6 +148,89 @@ function paintClown(uv, S = 1024) {
   return c;
 }
 
+// Общие помощники грима: точки сетки на холсте, контуры, мягкие края, вырез глаз и рта
+function painter(uv, S = 1024) {
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const P = i => [uv[i * 2] * S, (1 - uv[i * 2 + 1]) * S];
+  const avg = pts => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const norm = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  const scaled = (idx, sx, sy = sx) => {
+    const pts = idx.map(P), ctr = avg(pts);
+    return pts.map(p => [ctr[0] + (p[0] - ctr[0]) * sx, ctr[1] + (p[1] - ctr[1]) * sy]);
+  };
+  const path = pts => { g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
+  const soft = (blur, fn) => { g.save(); g.filter = blur ? `blur(${blur}px)` : 'none'; fn(); g.restore(); };
+  const up = norm([P(P_FOREHEAD)[0] - P(P_CHIN)[0], P(P_FOREHEAD)[1] - P(P_CHIN)[1]]);
+  const side = [-up[1], up[0]];
+  // точка у глаза: u — вверх, s — вбок, в ширинах глаза
+  const eyes = [EYE_A, EYE_B].map(eye => {
+    const pts = eye.map(P), ec = avg(pts), w = dist(pts[0], pts[8]);
+    return { eye, ec, w, at: (u, sd) => [ec[0] + up[0] * u * w + side[0] * sd * w, ec[1] + up[1] * u * w + side[1] * sd * w] };
+  });
+  const base = (color, k = 0.95) => soft(16, () => { g.fillStyle = color; path(scaled(OVAL, k)); g.fill(); });
+  const cut = () => {
+    g.globalCompositeOperation = 'destination-out';
+    soft(2, () => {
+      g.fillStyle = '#000';
+      for (const eye of [EYE_A, EYE_B]) { path(scaled(eye, 1.06, 1.15)); g.fill(); }
+      path(scaled(LIPS_IN, 1.0, 1.1)); g.fill();
+    });
+    g.globalCompositeOperation = 'source-over';
+  };
+  return { c, g, P, avg, dist, norm, scaled, path, soft, up, side, eyes, base, cut };
+}
+
+// грим «Грустный клоун»: белое лицо, чёрные капли вокруг глаз, тёмные губы
+function paintSadClown(uv) {
+  const h = painter(uv), { g, soft } = h;
+  h.base('rgba(245, 242, 237, 0.96)');
+  for (const { at } of h.eyes) {
+    soft(3, () => {
+      g.fillStyle = 'rgba(16, 14, 18, 0.97)';
+      const top = at(1.75, 0), r = at(0.05, 0.8), bot = at(-1.05, 0), l = at(0.05, -0.8);
+      g.beginPath(); g.moveTo(...top);
+      g.quadraticCurveTo(...at(1.05, 0.78), ...r); g.quadraticCurveTo(...at(-0.8, 0.62), ...bot);
+      g.quadraticCurveTo(...at(-0.8, -0.62), ...l); g.quadraticCurveTo(...at(1.05, -0.78), ...top);
+      g.fill();
+    });
+  }
+  soft(2, () => { g.fillStyle = 'rgba(140, 22, 34, 0.85)'; h.path(h.scaled(LIPS_OUT, 1.04, 1.1)); g.fill(); });
+  h.cut();
+  return h.c;
+}
+
+// грим «Клоун-матрос»: белый верх, голубая борода, белое пятно вокруг рта, высокие чёрные брови
+function paintSailor(uv) {
+  const h = painter(uv), { g, P, soft, up } = h;
+  h.base('rgba(246, 244, 240, 0.96)');
+  // голубое ниже линии «скула — под носом — скула»
+  const l = P(P_EAR_A), r = P(P_EAR_B), mid = P(2);
+  const down = (p, k) => [p[0] - up[0] * k, p[1] - up[1] * k];
+  const L0 = down(l, 40), R0 = down(r, 40), M0 = down(mid, 6);
+  soft(7, () => {
+    g.save(); h.path(h.scaled(OVAL, 0.95)); g.clip();
+    g.fillStyle = 'rgba(70, 150, 205, 0.93)';
+    g.beginPath(); g.moveTo(...L0);
+    g.quadraticCurveTo(M0[0] * 2 - (L0[0] + R0[0]) / 2, M0[1] * 2 - (L0[1] + R0[1]) / 2, ...R0);
+    g.lineTo(...down(R0, 1024)); g.lineTo(...down(L0, 1024)); g.closePath(); g.fill();
+    g.restore();
+  });
+  soft(4, () => { g.fillStyle = 'rgba(248, 246, 242, 0.98)'; h.path(h.scaled(LIPS_OUT, 1.5, 2.1)); g.fill(); });
+  soft(1.5, () => { g.fillStyle = 'rgba(190, 70, 80, 0.75)'; h.path(h.scaled(LIPS_OUT, 1.0, 1.05)); g.fill(); });
+  for (const { at, w } of h.eyes) {
+    soft(1.5, () => {
+      g.strokeStyle = 'rgba(20, 18, 22, 0.92)'; g.lineWidth = w * 0.11; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(...at(1.25, -0.45)); g.quadraticCurveTo(...at(1.75, 0), ...at(1.25, 0.45)); g.stroke();
+      g.fillStyle = 'rgba(20, 18, 22, 0.9)';
+      const d = at(-0.95, 0); g.beginPath(); g.arc(d[0], d[1], w * 0.09, 0, Math.PI * 2); g.fill();
+    });
+  }
+  h.cut();
+  return h.c;
+}
+
 // ---------- 3D-предметы на голову ----------
 // Единица длины — ширина лица (от уха до уха), X — к уху, Y — вверх, Z — на камеру.
 // Пушистость: вершины сдвигаются по нормали шумом от координаты (одинаковые точки на шве сдвигаются одинаково).
@@ -240,6 +330,147 @@ function buildDog() {
     new THREE.MeshPhysicalMaterial({ color: 0x141414, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }));
   nose.scale.set(0.15, 0.1, 0.1);
   g.userData.nose = nose; g.add(nose);
+  return g;
+}
+
+// Берет грустного клоуна: бордовая шапка, красная лента, чёрный лакированный козырёк
+function buildBeret() {
+  const g = new THREE.Group();
+  const cloth = new THREE.MeshPhysicalMaterial({ color: 0x5b1d24, roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0xa04050), sheenRoughness: 0.5, side: THREE.DoubleSide });
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.66, 56, 28, 0, Math.PI * 2, 0, Math.PI * 0.62), cloth);
+  crown.scale.set(1, 0.5, 1.1); crown.position.y = 0.08;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.11, 56, 1, true).scale(1, 1, 1.15),
+    new THREE.MeshStandardMaterial({ color: 0xc0262e, roughness: 0.8, side: THREE.DoubleSide }));
+  band.position.y = 0.03;
+  const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.018, 56, 1, false, -Math.PI * 0.42, Math.PI * 0.84),
+    new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }));
+  visor.position.set(0, -0.01, 0.02); visor.rotation.x = 0.28;
+  g.add(crown, band, visor);
+  g.userData.hat = { y: 0.0, z: -0.56, rx: -0.2, rz: 0.14 };
+  return g;
+}
+
+// Шапка клоуна-матроса: белая пухлая, синяя лента
+function buildSailorCap() {
+  const g = new THREE.Group();
+  const crown = new THREE.Mesh(fluffy(new THREE.SphereGeometry(0.64, 56, 28, 0, Math.PI * 2, 0, Math.PI * 0.6), 0.006),
+    new THREE.MeshStandardMaterial({ color: 0xefebe3, roughness: 0.95, side: THREE.DoubleSide }));
+  crown.scale.set(1, 0.45, 1.1); crown.position.y = 0.13;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.16, 56, 1, true).scale(1, 1, 1.15),
+    new THREE.MeshStandardMaterial({ color: 0x1f43a8, roughness: 0.7, side: THREE.DoubleSide }));
+  band.position.y = 0.05;
+  g.add(crown, band);
+  g.userData.hat = { y: 0.01, z: -0.58, rx: -0.12, rz: -0.07 };
+  return g;
+}
+
+// Кошачье ухо: спереди розовая изнанка с белым пухом, сзади шерсть
+function paintCatEar(inner, W = 256, H = 256) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const ear = new Path2D();
+  ear.moveTo(W * 0.04, H);
+  ear.quadraticCurveTo(W * 0.12, H * 0.35, W * 0.46, H * 0.05);
+  ear.quadraticCurveTo(W * 0.5, H * 0.0, W * 0.54, H * 0.05);
+  ear.quadraticCurveTo(W * 0.88, H * 0.35, W * 0.96, H);
+  ear.closePath();
+  g.fillStyle = '#5f4c40'; g.fill(ear);
+  let seed = inner ? 11 : 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const strokes = (n, inside, color, lenMin, lenMax) => {
+    for (let k = 0; k < n; k++) {
+      const x = rnd() * W, y = rnd() * H;
+      if (!inside(x, y)) continue;
+      const len = lenMin + rnd() * (lenMax - lenMin), ang = -Math.PI / 2 + (x / W - 0.5) * 0.8 + (rnd() - 0.5) * 0.5;
+      g.strokeStyle = color(); g.lineWidth = 1 + rnd() * 1.5;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
+    }
+  };
+  strokes(3200, (x, y) => g.isPointInPath(ear, x, y), () => `hsla(${22 + rnd() * 10}, ${18 + rnd() * 14}%, ${22 + rnd() * 26}%, ${0.4 + rnd() * 0.4})`, 6, 16);
+  if (inner) {
+    const inn = new Path2D();
+    inn.moveTo(W * 0.2, H);
+    inn.quadraticCurveTo(W * 0.27, H * 0.45, W * 0.5, H * 0.2);
+    inn.quadraticCurveTo(W * 0.73, H * 0.45, W * 0.8, H);
+    inn.closePath();
+    const pg = g.createRadialGradient(W * 0.5, H * 0.7, 4, W * 0.5, H * 0.7, W * 0.4);
+    pg.addColorStop(0, '#f0b4b8'); pg.addColorStop(1, '#c98088');
+    g.fillStyle = pg; g.fill(inn);
+    strokes(900, (x, y) => g.isPointInPath(inn, x, y) && y > H * 0.55, () => `hsla(30, 25%, ${85 + rnd() * 12}%, ${0.4 + rnd() * 0.4})`, 10, 26);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+
+function buildCat() {
+  const g = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(0.34, 0.38, 12, 12).translate(0, 0.19, 0);
+  const ep = geo.attributes.position;
+  for (let i = 0; i < ep.count; i++) { const u = ep.getX(i) / 0.17; ep.setZ(i, 0.05 * u * u); }
+  geo.computeVertexNormals();
+  const front = new THREE.MeshStandardMaterial({ map: paintCatEar(true), roughness: 1, side: THREE.FrontSide, alphaTest: 0.08 });
+  const back = new THREE.MeshStandardMaterial({ map: paintCatEar(false), roughness: 1, side: THREE.BackSide, alphaTest: 0.08 });
+  g.userData.ears = [-1, 1].map(side => {
+    const e = new THREE.Group();
+    e.add(new THREE.Mesh(geo, front), new THREE.Mesh(geo, back));
+    e.userData.side = side; g.add(e);
+    return e;
+  });
+  // усы: по три с каждой стороны, тонкие изогнутые трубки
+  const wm = new THREE.MeshStandardMaterial({ color: 0x1d1b1a, roughness: 0.6 });
+  g.userData.whiskers = [-1, 1].map(side => {
+    const w = new THREE.Group();
+    for (const k of [-1, 0, 1]) {
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(side * 0.2, k * 0.03 + 0.012, 0.03), new THREE.Vector3(side * 0.44, k * 0.095 - 0.035, -0.02));
+      w.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.0055, 6, false), wm));
+    }
+    w.userData.side = side; g.add(w);
+    return w;
+  });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20),
+    new THREE.MeshPhysicalMaterial({ color: 0xd9788a, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 }));
+  nose.scale.set(0.065, 0.045, 0.04);
+  g.userData.nose = nose; g.add(nose);
+  return g;
+}
+
+// Афро: большой пушистый шар из кудрей за головой и над ней
+function paintAfro(W = 1024, H = 512) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#2b1a10'; g.fillRect(0, 0, W, H);
+  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 16000; k++) {
+    const x = rnd() * W, y = rnd() * H, r = 2 + rnd() * 5, a0 = rnd() * Math.PI * 2;
+    g.strokeStyle = `hsla(${20 + rnd() * 10}, ${30 + rnd() * 20}%, ${8 + rnd() * 26}%, ${0.55 + rnd() * 0.4})`;
+    g.lineWidth = 1.2 + rnd() * 1.6;
+    g.beginPath(); g.arc(x, y, r, a0, a0 + Math.PI * (1.1 + rnd() * 1.3)); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+function buildAfro() {
+  // облако из сотен кудрявых комков по поверхности эллипсоида: силуэт неровный, как у настоящих кудрей
+  const g = new THREE.Group();
+  const puff = fluffy(new THREE.SphereGeometry(1, 16, 12), 0.12);
+  const N = 900;
+  const im = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ map: paintAfro(256, 128), roughness: 1 }), N);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+  let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < N; i++) {
+    // равномерно по сфере (спираль Фибоначчи)
+    const y = 1 - (i + 0.5) / N * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+    v.set(Math.cos(th) * r * 0.9, y * 0.8, Math.sin(th) * r * 0.86).multiplyScalar(0.96 + rnd() * 0.08);
+    const k = 0.09 + rnd() * 0.06;
+    sc.set(k, k * (0.85 + rnd() * 0.3), k);
+    q.setFromEuler(e.set(rnd() * 6.3, rnd() * 6.3, rnd() * 6.3));
+    im.setMatrixAt(i, m4.compose(v, q, sc));
+    im.setColorAt(i, c.setHSL(0.06 + rnd() * 0.02, 0.3, 0.7 + rnd() * 0.3));
+  }
+  g.add(im);
   return g;
 }
 
@@ -423,7 +654,11 @@ async function main() {
   geo.setAttribute('uv', new THREE.BufferAttribute(mesh.uv, 2));
   geo.setIndex(mesh.index);
   geo.computeVertexNormals();
-  const paints = { clown: new THREE.CanvasTexture(paintClown(mesh.uv)) };
+  const paints = {
+    clown: new THREE.CanvasTexture(paintClown(mesh.uv)),
+    sad: new THREE.CanvasTexture(paintSadClown(mesh.uv)),
+    sailor: new THREE.CanvasTexture(paintSailor(mesh.uv)),
+  };
   for (const t of Object.values(paints)) { t.anisotropy = 4; }
   const paintU = {
     paint: { value: paints.clown }, cam: { value: null }, res: { value: new THREE.Vector2(1, 1) },
@@ -445,6 +680,15 @@ async function main() {
   hole.frustumCulled = false; hole.renderOrder = 0; hole.visible = false;
   scene.add(hole);
 
+  // лицо как преграда (только глубина, чуть ближе к камере): для масок, где предмет не должен залезать на лицо
+  // у сетки лица дырки на месте глаз: добавляем веер по контуру лица от кончика носа, чтобы закрыть и их
+  const occGeo = new THREE.BufferGeometry();
+  occGeo.setAttribute('position', geo.attributes.position);
+  occGeo.setIndex([...mesh.index, ...OVAL.flatMap((v, k) => [P_NOSE, v, OVAL[(k + 1) % OVAL.length]])]);
+  const faceOcc = new THREE.Mesh(occGeo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+  faceOcc.frustumCulled = false; faceOcc.renderOrder = 0; faceOcc.visible = false;
+  scene.add(faceOcc);
+
   // клоунский нос (поверх всего: дырка рта его не режет)
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a2020, 1.3));
   const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-300, 600, 1000); scene.add(sun);
@@ -458,7 +702,8 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), beret: buildBeret(), sailorcap: buildSailorCap() };
+  props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
   for (const g of Object.values(props)) {
     g.visible = false; headG.add(g);
     g.traverse(o => { if (o.material) { o.material.transparent = true; o.material.depthWrite = true; } });
@@ -466,7 +711,13 @@ async function main() {
   const hX = new THREE.Vector3(), hY = new THREE.Vector3(), hZ = new THREE.Vector3(), hMid = new THREE.Vector3();
   const hM = new THREE.Matrix4(), L = new THREE.Vector3(), prevMid = new THREE.Vector3();
   let earAng = 0, earVel = 0;
-  const setOpacity = (g, v) => g.traverse(o => { if (o.material) o.material.opacity = v; });
+  // полностью проявленный предмет непрозрачный: прозрачные слои рисуются без сортировки и просвечивают друг через друга
+  const setOpacity = (g, v) => g.traverse(o => {
+    if (!o.material) return;
+    o.material.opacity = v;
+    const tr = v < 0.999;
+    if (o.material.transparent !== tr) { o.material.transparent = tr; o.material.needsUpdate = true; }
+  });
 
   // ---------- состояние масок ----------
   let cur = MASKS[qs.get('mask')] ? qs.get('mask') : 'none';
@@ -686,10 +937,14 @@ async function main() {
 
       // грим
       face.visible = hole.visible = !!m.paint && a * turn > 0.001;
-      if (face.visible) {
+      faceOcc.visible = !!m.faceOcc && a * turn > 0.001;
+      if (face.visible || faceOcc.visible) {
         pos.set(pts.subarray(0, N_MESH * 3));
         geo.attributes.position.needsUpdate = true;
         geo.computeVertexNormals();
+        faceOcc.position.z = faceW * 0.3;
+      }
+      if (face.visible) {
         const nz = geo.attributes.normal.array;
         let sz = 0; for (let i = 2; i < nz.length; i += 3) sz += nz[i];
         paintU.nsign.value = sz >= 0 ? 1 : -1;
@@ -733,10 +988,31 @@ async function main() {
         const ease = 1 - Math.pow(1 - Math.min(1, ap), 3);
         setOpacity(pr, Math.min(1, ap * 2));
         const top = loc(P_FOREHEAD).clone();
-        if (m.props === 'santa') {
+        const hat = pr.userData.hat;
+        if (hat) {
           // шапка падает сверху и садится на лоб, чуть сдвинута назад
-          pr.position.set(0, top.y + 0.04 + (1 - ease) * 0.9, top.z - 0.6);
-          pr.rotation.set(-0.18, 0, -0.06);
+          pr.position.set(0, top.y + hat.y + (1 - ease) * 0.9, top.z + hat.z);
+          pr.rotation.set(hat.rx, 0, hat.rz);
+        } else if (m.props === 'cat') {
+          // ушки торчат на макушке, чуть врозь; при появлении вырастают
+          for (const e of pr.userData.ears) {
+            const s = e.userData.side;
+            e.position.set(s * 0.27, top.y + 0.2, top.z - 0.4);
+            e.rotation.set(0.05, s * 0.3, -s * 0.3);
+            e.scale.set(ease, ease, ease);
+          }
+          const nl = loc(P_NOSE).clone(), ma = loc(P_MOUTH_A).clone(), mb = loc(P_MOUTH_B).clone();
+          pr.userData.nose.position.set(nl.x, nl.y + 0.005, nl.z + 0.03);
+          pr.userData.nose.scale.set(0.085 * ease, 0.06 * ease, 0.05 * ease);
+          for (const w of pr.userData.whiskers) {
+            const s = w.userData.side, mc = (ma.x * s > mb.x * s) ? ma : mb;
+            w.position.set(nl.x + (mc.x - nl.x) * 0.5 + s * 0.05, nl.y + (mc.y - nl.y) * 0.45, nl.z + (mc.z - nl.z) * 0.5 + 0.02);
+            w.scale.setScalar(ease);
+          }
+        } else if (m.props === 'afro') {
+          // кудри появляются «пуфом» из-за головы
+          pr.position.set(0, top.y - 0.2, top.z - 0.78);
+          pr.scale.setScalar(0.6 + 0.4 * ease);
         } else if (m.props === 'dog') {
           const sd = Math.max(dt, 1 / 120);
           // уши висят вниз даже при наклоне головы и качаются от движения
@@ -786,6 +1062,10 @@ async function main() {
           const e1 = toUv(33, new THREE.Vector2()), e2 = toUv(263, new THREE.Vector2()), mo = toUv(13, new THREE.Vector2());
           bgU.fc.value.copy(e1).add(e2).add(mo).multiplyScalar(1 / 3);
           bgU.fr.value.set(halfW * fw.rx, halfH * fw.ry);
+        } else if (fw && fw.at === 'mouth') {
+          const lu = toUv(13, new THREE.Vector2()), ll = toUv(14, new THREE.Vector2());
+          bgU.fc.value.copy(lu).add(ll).multiplyScalar(0.5);
+          bgU.fr.value.set(halfW * fw.rx, halfH * fw.ry);
         } else if (fw) {
           bgU.fc.value.copy(top).add(bot).multiplyScalar(0.5);
           bgU.fr.value.set(halfW * fw.rx, halfH * fw.ry);
@@ -797,7 +1077,7 @@ async function main() {
           bgU.fr.value.set(r, r);
         }
       }
-    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; headG.visible = false; }
+    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; headG.visible = false; faceOcc.visible = false; }
 
     applyCrop(dt);
     renderer.render(scene, camera);

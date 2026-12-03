@@ -8,6 +8,11 @@
     { "id": "mouth", "title": "Большой рот", "on": true, "durationSec": 300 },
     { "id": "tiny", "title": "Крошка", "on": true, "durationSec": 300 },
     { "id": "santa", "title": "Санта", "on": true, "durationSec": 300 },
-    { "id": "dog", "title": "Пёсик", "on": true, "durationSec": 300 }
+    { "id": "dog", "title": "Пёсик", "on": true, "durationSec": 300 },
+    { "id": "cat", "title": "Котик", "on": true, "durationSec": 300 },
+    { "id": "afro", "title": "Афро", "on": true, "durationSec": 300 },
+    { "id": "sadclown", "title": "Грустный клоун", "on": true, "durationSec": 300 },
+    { "id": "sailor", "title": "Клоун-матрос", "on": true, "durationSec": 300 },
+    { "id": "wow", "title": "Удивлёныш", "on": true, "durationSec": 300 }
   ]
 }
