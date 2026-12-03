@@ -147,20 +147,30 @@ void main(){
   if (strength > 0.001) { uv = bulge(uv, eye0, eyeR, strength); uv = bulge(uv, eye1, eyeR, strength); }
   gl_FragColor = vec4(texture2D(cam, uv).rgb, 1.0);
 }`;
-// Грим: текстура по UV лица, свет и тени берутся с камеры
-const PAINT_VERT = BG_VERT;
+// Грим: текстура по UV лица, свет и тени берутся с камеры.
+// Участки, которые смотрят от камеры (дальняя щека при повороте головы), плавно гаснут.
+const PAINT_VERT = `
+uniform float nsign;
+varying vec2 vUv; varying vec2 vPos; varying float vFacing;
+void main(){
+  vUv = uv; vPos = position.xy; vFacing = normal.z * nsign;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
 const PAINT_FRAG = `
 uniform sampler2D paint; uniform sampler2D cam; uniform vec2 res; uniform float mirror; uniform float alpha;
-varying vec2 vUv;
+varying vec2 vUv; varying vec2 vPos; varying float vFacing;
 void main(){
   vec4 p = texture2D(paint, vUv);
-  vec2 s = gl_FragCoord.xy / res;
+  vec2 s = vec2(vPos.x / res.x, 1.0 + vPos.y / res.y);
   if (mirror > 0.5) s.x = 1.0 - s.x;
   vec3 v = texture2D(cam, s).rgb;
   float L = dot(v, vec3(0.299, 0.587, 0.114));
   float shade = clamp(L / 0.55, 0.4, 1.08);
-  gl_FragColor = vec4(p.rgb * mix(1.0, shade, 0.78), p.a * alpha);
+  float facing = smoothstep(0.02, 0.3, vFacing);
+  gl_FragColor = vec4(p.rgb * mix(1.0, shade, 0.78), p.a * alpha * facing);
 }`;
+// Дырка рта: рисуется до грима и только в буфер глубины, грим внутри рта не проходит (зубы и язык видны)
+const HOLE_Z = 1500;
 
 // ---------- источник: камера, картинка или видео ----------
 async function openCamera(deviceId) {
@@ -269,11 +279,12 @@ async function main() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('uv', new THREE.BufferAttribute(mesh.uv, 2));
   geo.setIndex(mesh.index);
+  geo.computeVertexNormals();
   const paints = { clown: new THREE.CanvasTexture(paintClown(mesh.uv)) };
   for (const t of Object.values(paints)) { t.anisotropy = 4; }
   const paintU = {
     paint: { value: paints.clown }, cam: { value: null }, res: { value: new THREE.Vector2(1, 1) },
-    mirror: { value: MIRROR ? 1 : 0 }, alpha: { value: 0 },
+    mirror: { value: MIRROR ? 1 : 0 }, alpha: { value: 0 }, nsign: { value: 1 },
   };
   const face = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: paintU, vertexShader: PAINT_VERT, fragmentShader: PAINT_FRAG,
@@ -282,11 +293,20 @@ async function main() {
   face.frustumCulled = false; face.renderOrder = 1; face.visible = false;
   scene.add(face);
 
-  // клоунский нос
+  // дырка рта: веер из внутреннего контура губ, пишет только глубину
+  const holePos = new Float32Array((LIPS_IN.length + 1) * 3);
+  const holeGeo = new THREE.BufferGeometry();
+  holeGeo.setAttribute('position', new THREE.BufferAttribute(holePos, 3).setUsage(THREE.DynamicDrawUsage));
+  holeGeo.setIndex(LIPS_IN.flatMap((_, k) => [0, k + 1, (k + 1) % LIPS_IN.length + 1]));
+  const hole = new THREE.Mesh(holeGeo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+  hole.frustumCulled = false; hole.renderOrder = 0; hole.visible = false;
+  scene.add(hole);
+
+  // клоунский нос (поверх всего: дырка рта его не режет)
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a2020, 1.3));
   const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-300, 600, 1000); scene.add(sun);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32),
-    new THREE.MeshPhysicalMaterial({ color: 0xd3122a, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true }));
+    new THREE.MeshPhysicalMaterial({ color: 0xd3122a, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, depthTest: false }));
   nose.renderOrder = 2; nose.visible = false;
   scene.add(nose);
 
@@ -310,12 +330,60 @@ async function main() {
   const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
   const pt = i => V.set(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
 
+  // ---------- кадрирование ----------
+  // zoom — приближение (1 = весь кадр), aspect — пропорции, x/y — центр (0..1), follow — следить за лицом.
+  // Хранится в localStorage этого браузера; для OBS всё уходит в ссылку (см. панель ?debug).
+  const VIEW_KEY = 'masks.view';
+  const ASPECTS = { cam: 0, '1:1': 1, '4:5': 4 / 5, '3:4': 3 / 4, '9:16': 9 / 16, '16:9': 16 / 9, '4:3': 4 / 3 };
+  const view = Object.assign({ zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false },
+    (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; } catch (e) { return {}; } })());
+  if (qs.has('zoom')) view.zoom = +qs.get('zoom') || 1;
+  if (qs.has('aspect')) view.aspect = qs.get('aspect');
+  if (qs.has('fx')) view.x = +qs.get('fx');
+  if (qs.has('fy')) view.y = +qs.get('fy');
+  if (qs.has('follow')) view.follow = qs.get('follow') !== '0';
+  if (!(view.aspect in ASPECTS)) view.aspect = 'cam';
+  view.zoom = Math.min(4, Math.max(1, view.zoom || 1));
+  const saveView = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  let outW = 0, outH = 0, camC = null, followT = null;
+
+  function applyCrop(dt) {
+    const ar = ASPECTS[view.aspect] || W / H;
+    const w0 = W / H > ar ? H * ar : W, h0 = W / H > ar ? H : W / ar;
+    const w = Math.max(16, Math.round(w0 / view.zoom)), h = Math.max(16, Math.round(h0 / view.zoom));
+    if (w !== outW || h !== outH) { outW = w; outH = h; renderer.setSize(w, h, false); }
+    let tx = view.x * W, ty = view.y * H;
+    if (view.follow && pts && presence > 0.5) {
+      // лицо чуть выше центра кадра; мелкие движения головы кадр не двигают
+      const fx = pts[168 * 3], fy = -pts[168 * 3 + 1] + h * 0.08;
+      if (!followT || Math.hypot(fx - followT[0], fy - followT[1]) > w * 0.06) followT = [fx, fy];
+    }
+    if (view.follow && followT) [tx, ty] = followT;
+    tx = Math.min(W - w / 2, Math.max(w / 2, tx)); ty = Math.min(H - h / 2, Math.max(h / 2, ty));
+    if (!camC || !view.follow) camC = [tx, ty];
+    else { const k = 1 - Math.exp(-dt / 0.5); camC[0] += (tx - camC[0]) * k; camC[1] += (ty - camC[1]) * k; }
+    camera.left = camC[0] - w / 2; camera.right = camC[0] + w / 2;
+    camera.top = -(camC[1] - h / 2); camera.bottom = -(camC[1] + h / 2);
+    camera.updateProjectionMatrix();
+  }
+  // ссылка для OBS с текущими настройками (без отладки)
+  function obsUrl() {
+    const p = new URLSearchParams();
+    for (const k of ['cam', 'fps', 'res', 'mirror']) if (qs.has(k)) p.set(k, qs.get(k));
+    if (rotMode !== 'auto') p.set('rotate', rotMode);
+    if (view.zoom > 1.001) p.set('zoom', view.zoom.toFixed(2));
+    if (view.aspect !== 'cam') p.set('aspect', view.aspect);
+    if (!view.follow && view.zoom > 1.001) { p.set('fx', view.x.toFixed(3)); p.set('fy', view.y.toFixed(3)); }
+    if (view.follow) p.set('follow', '1');
+    const s = p.toString();
+    return location.origin + location.pathname + (s ? '?' + s : '');
+  }
+
   // размеры кадра поменялись (первый кадр или поворот на 90°)
   function resize(w, h) {
     W = w; H = h;
     frameCanvas.width = W; frameCanvas.height = H;
-    renderer.setSize(W, H, false);
-    camera.right = W; camera.bottom = -H; camera.updateProjectionMatrix();
+    outW = outH = 0; camC = null; followT = null;
     bg.geometry.dispose(); bg.geometry = new THREE.PlaneGeometry(W, H);
     bg.position.set(W / 2, -H / 2, -3000);
     bgU.size.value.set(W, H); paintU.res.value.set(W, H);
@@ -413,29 +481,47 @@ async function main() {
     const m = MASKS[cur], a = fade * presence;
 
     if (pts) {
+      // куда смотрит лицо: нормаль и угол поворота от камеры (0° — анфас, 90° — профиль)
+      A.set(pts[P_EAR_B * 3], pts[P_EAR_B * 3 + 1], pts[P_EAR_B * 3 + 2]).sub(pt(P_EAR_A));
+      const faceW = A.length();
+      B.set(pts[P_FOREHEAD * 3], pts[P_FOREHEAD * 3 + 1], pts[P_FOREHEAD * 3 + 2]).sub(pt(P_CHIN));
+      const n = A.clone().cross(B).normalize(); if (n.z < 0) n.negate();
+      const yaw = Math.acos(Math.min(1, n.z)) * 180 / Math.PI;
+      // почти профиль: трекинг там уже угадывает, маска плавно гаснет, а не ломается
+      const turn = 1 - THREE.MathUtils.smoothstep(yaw, 74, 88);
+
       // грим
-      face.visible = !!m.paint && a > 0.001;
+      face.visible = hole.visible = !!m.paint && a * turn > 0.001;
       if (face.visible) {
         pos.set(pts.subarray(0, N_MESH * 3));
         geo.attributes.position.needsUpdate = true;
+        geo.computeVertexNormals();
+        const nz = geo.attributes.normal.array;
+        let sz = 0; for (let i = 2; i < nz.length; i += 3) sz += nz[i];
+        paintU.nsign.value = sz >= 0 ? 1 : -1;
         paintU.paint.value = paints[m.paint];
-        paintU.alpha.value = a;
+        paintU.alpha.value = a * turn;
+        // дырка рта по живому контуру губ
+        let cx = 0, cy = 0;
+        LIPS_IN.forEach((li, k) => {
+          const x = pts[li * 3], y = pts[li * 3 + 1];
+          holePos[(k + 1) * 3] = x; holePos[(k + 1) * 3 + 1] = y; holePos[(k + 1) * 3 + 2] = HOLE_Z;
+          cx += x / LIPS_IN.length; cy += y / LIPS_IN.length;
+        });
+        holePos[0] = cx; holePos[1] = cy; holePos[2] = HOLE_Z;
+        holeGeo.attributes.position.needsUpdate = true;
       }
       // нос
-      nose.visible = !!m.nose && a > 0.001;
+      nose.visible = !!m.nose && a * turn > 0.001;
       if (nose.visible) {
-        A.set(pts[P_EAR_B * 3], pts[P_EAR_B * 3 + 1], pts[P_EAR_B * 3 + 2]).sub(pt(P_EAR_A));
-        const faceW = A.length();
-        B.set(pts[P_FOREHEAD * 3], pts[P_FOREHEAD * 3 + 1], pts[P_FOREHEAD * 3 + 2]).sub(pt(P_CHIN));
-        const n = A.clone().cross(B).normalize(); if (n.z < 0) n.negate();
-        const r = faceW * 0.1;
+        const r = faceW * 0.1, an = a * turn;
         const pop = 1 + 0.25 * Math.sin(Math.min(1, a) * Math.PI);    // лёгкий «чпок» при появлении
-        nose.position.copy(pt(P_NOSE)).addScaledVector(n, r * 0.5);
-        nose.scale.set(r * a * pop, r * 0.93 * a * pop, r * 0.95 * a * pop);
-        nose.material.opacity = Math.min(1, a * 2);
+        nose.position.copy(pt(P_NOSE)).addScaledVector(n, r * 0.35);
+        nose.scale.set(r * an * pop, r * 0.93 * an * pop, r * 0.95 * an * pop);
+        nose.material.opacity = Math.min(1, an * 2);
       }
       // большие глаза
-      const k = (m.warp || 0) * a;
+      const k = (m.warp || 0) * a * turn;
       bgU.strength.value = k;
       if (k > 0.001 && pts.length >= 478 * 3) {
         const toUv = (i, out) => {
@@ -446,8 +532,9 @@ async function main() {
         const ew = Math.hypot(pts[33 * 3] - pts[133 * 3], pts[33 * 3 + 1] - pts[133 * 3 + 1]);
         bgU.eyeR.value = ew * 1.7;
       }
-    } else { face.visible = nose.visible = false; bgU.strength.value = 0; }
+    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; }
 
+    applyCrop(dt);
     renderer.render(scene, camera);
     hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}`);
   }
@@ -465,7 +552,7 @@ async function main() {
 
   // ---------- клавиши и панель отладки ----------
   addEventListener('keydown', e => {
-    if (e.target.closest?.('select')) return;
+    if (e.target.closest?.('select, input')) return;
     if (e.key === '1') set('clown'); else if (e.key === '2') set('eyes'); else if (e.key === '0') set('none');
   });
 
@@ -479,7 +566,9 @@ async function main() {
     localStorage.setItem(ROT_MODE_KEY, mode);
     if (mode !== 'auto') setRot(+mode, false);
     else { rotOff = 0; rotLost = 0; }
-  }, rotMode);
+    hud.url(obsUrl());
+  }, rotMode, { view, ASPECTS, onChange() { saveView(); followT = null; hud.url(obsUrl()); } });
+  hud.url(obsUrl());
   hud.sync = () => hud.mark(want, offAt);
   hud.sync();
 }
@@ -500,18 +589,56 @@ const hud = {
     const left = this.offAt ? Math.max(0, Math.round((this.offAt - Date.now()) / 1000)) : 0;
     this.$stat.textContent = `${Math.round(fps)} к/с · трекинг ${detMs.toFixed(1)} мс · ${st === 'ok' ? 'лицо найдено' : 'лица нет'} · ${extra}${left ? ` · снимется через ${left} с` : ''}`;
   },
-  async build(onCam, onRot, rotMode) {
+  url(u) { if (this.$url) this.$url.value = u; },
+  async build(onCam, onRot, rotMode, fr) {
     const el = this.el; el.hidden = false;
+    const v = fr.view;
+    const aspectNames = { cam: 'Как у камеры', '1:1': '1:1', '4:5': '4:5', '3:4': '3:4', '9:16': '9:16', '16:9': '16:9', '4:3': '4:3' };
     el.innerHTML = `
       <div class="hud__row">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
         <button data-timed="clown">Клоун на 10 с</button></div>
       <div class="hud__row"><select id="hud-cam"></select>
         <select id="hud-rot">${[['auto', 'Поворот: авто'], ['0', 'Без поворота'], ['90', '90° по часовой'], ['180', '180°'], ['270', '90° против часовой']]
-          .map(([v, t]) => `<option value="${v}"${v === rotMode ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+          .map(([val, t]) => `<option value="${val}"${val === rotMode ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="hud__group">
+        <div class="hud__title">Кадр</div>
+        <label class="hud__line">Приближение <input type="range" id="hud-zoom" min="1" max="3" step="0.05" value="${v.zoom}"><b id="hud-zoom-v"></b></label>
+        <label class="hud__line">Пропорции <select id="hud-aspect">${Object.keys(fr.ASPECTS).map(a => `<option value="${a}"${a === v.aspect ? ' selected' : ''}>${aspectNames[a]}</option>`).join('')}</select></label>
+        <label class="hud__line"><input type="checkbox" id="hud-follow"${v.follow ? ' checked' : ''}> Следить за лицом</label>
+        <label class="hud__line hud__pos">Влево-вправо <input type="range" id="hud-x" min="0" max="1" step="0.005" value="${v.x}"></label>
+        <label class="hud__line hud__pos">Вверх-вниз <input type="range" id="hud-y" min="0" max="1" step="0.005" value="${v.y}"></label>
+        <button id="hud-frame-reset">Весь кадр</button>
+      </div>
+      <div class="hud__group">
+        <div class="hud__title">Ссылка для OBS</div>
+        <div class="hud__row"><input id="hud-url" readonly><button id="hud-copy">Копировать</button></div>
+      </div>
       <div class="hud__stat" id="hud-stat"></div>`;
     this.$stat = el.querySelector('#hud-stat');
+    this.$url = el.querySelector('#hud-url');
     const rotSel = el.querySelector('#hud-rot');
     rotSel.onchange = () => onRot(rotSel.value);
+    const $ = id => el.querySelector('#hud-' + id);
+    const sync = () => {
+      $('zoom-v').textContent = '×' + (+v.zoom).toFixed(2);
+      el.querySelectorAll('.hud__pos').forEach(p => p.hidden = v.follow);
+    };
+    sync();
+    $('zoom').oninput = () => { v.zoom = +$('zoom').value; sync(); fr.onChange(); };
+    $('aspect').onchange = () => { v.aspect = $('aspect').value; fr.onChange(); };
+    $('follow').onchange = () => { v.follow = $('follow').checked; sync(); fr.onChange(); };
+    $('x').oninput = () => { v.x = +$('x').value; fr.onChange(); };
+    $('y').oninput = () => { v.y = +$('y').value; fr.onChange(); };
+    $('frame-reset').onclick = () => {
+      Object.assign(v, { zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false });
+      $('zoom').value = 1; $('aspect').value = 'cam'; $('follow').checked = false; $('x').value = 0.5; $('y').value = 0.5;
+      sync(); fr.onChange();
+    };
+    $('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(this.$url.value); $('copy').textContent = 'Скопировано'; }
+      catch (e) { this.$url.select(); $('copy').textContent = 'Нажми Ctrl+C'; }
+      setTimeout(() => { $('copy').textContent = 'Копировать'; }, 1500);
+    };
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mask) window.masks.set(b.dataset.mask);
