@@ -2,7 +2,7 @@
 // Товары — data/prices.json: title, price (число = рубли, иначе текст как есть, например x2), icon, tagline,
 // perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
 // tiers (тарифы, строка = «Название: цена: подпись», последний = «Выгоднее всего»),
-// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер), active.
+// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа), active.
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -20,16 +20,19 @@ function priceLabel(v) {
   return m ? esc(m[1]) + rub(m[2].replace(/\s/g, '')) : esc(s);
 }
 
+// Тарифы: строка «Название: цена: подпись»
+const tiersOf = it => lines(it.tiers).map(l => { const [name, price, note] = l.split(':').map(x => x.trim()); return { name: name || '', price: price || '', note: note || '' }; });
 // Тарифы: карточки в ряд, последняя — «Выгоднее всего» (на ней держится вся приманка)
 function tiersHTML(it) {
-  const rows = lines(it.tiers).map(l => l.split(':').map(x => x.trim()));
+  const rows = tiersOf(it);
   if (!rows.length) return '';
-  return `<ol class="tiers">${rows.map(([name, price, note], i) => `
-    <li class="tier${i === rows.length - 1 && rows.length > 1 ? ' is-best' : ''}">
-      ${i === rows.length - 1 && rows.length > 1 ? '<span class="tier__badge">Выгоднее всего</span>' : ''}
-      <span class="tier__name">${esc(name || '')}</span>
-      <span class="tier__price">${priceLabel(price)}</span>
-      ${note ? `<span class="tier__note">${esc(note)}</span>` : ''}
+  const best = i => i === rows.length - 1 && rows.length > 1;
+  return `<ol class="tiers">${rows.map((t, i) => `
+    <li class="tier${best(i) ? ' is-best' : ''}">
+      ${best(i) ? '<span class="tier__badge">Выгоднее всего</span>' : ''}
+      <span class="tier__name">${esc(t.name)}</span>
+      <span class="tier__price">${priceLabel(t.price)}</span>
+      ${t.note ? `<span class="tier__note">${esc(t.note)}</span>` : ''}
     </li>`).join('')}</ol>`;
 }
 
@@ -154,7 +157,36 @@ function seriesScheme() {
     </div>
   </div>`;
 }
-const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme };
+// Игра: подарок засчитывается в тариф — шкала до самого дорогого тарифа, подарок + доплата до следующей отметки
+function gameScheme(it) {
+  const t = tiersOf(it).map(x => ({ ...x, n: Number(String(x.price).replace(/\s/g, '')) })).filter(x => x.n > 0);
+  if (t.length < 2) return '';
+  const max = t[t.length - 1].n, goal = t[1];
+  const gift = Math.round((t[0].n + goal.n) / 2 / 100) * 100, top = goal.n - gift;
+  const pct = n => (n / max * 100).toFixed(2) + '%';
+  return `
+  <div class="scheme">
+    <div class="scheme__block">
+      <h3 class="scheme__title">${ic('gem')}Подарок в зачёт</h3>
+      <p class="scheme__lead">Игры нет у меня в Steam? Подари её или задонать стоимость. Эта сумма идёт в тариф, <b>разницу доплачиваешь</b>.</p>
+      <div class="gift">
+        <div class="gift__track">
+          <span class="gift__fill" style="width:${pct(gift)}"></span>
+          <span class="gift__top" style="left:${pct(gift)};width:${pct(top)}"></span>
+          ${t.map((x, i) => `<span class="gift__mark${x === goal ? ' is-goal' : ''}${i === t.length - 1 ? ' is-end' : ''}" style="left:${pct(x.n)}"><b>${rub(x.n)}</b><span>${esc(x.name)}</span></span>`).join('')}
+        </div>
+        <div class="gift__legend">
+          <span class="gift__key is-gift">Подарок за ${rub(gift)}</span>
+          <span class="gift__plus">+</span>
+          <span class="gift__key is-top">доплата ${rub(top)}</span>
+          <span class="gift__plus">=</span>
+          <span class="gift__key is-goal">${esc(goal.name)}</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme, game: gameScheme };
 
 // Товар — плашка: шапка (иконка, название, цена) — кнопка, по клику раскрывается всё остальное
 function goodHTML(it, idx, all) {

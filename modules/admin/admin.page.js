@@ -793,7 +793,8 @@ const isOn = it => String(it.active || '').trim() === '' || truthy(it.active);
 const PRICE_ICONS = [['film', 'Фильм'], ['tv', 'Сериал'], ['torii', 'Аниме'], ['gamepad', 'Игра'], ['flame', 'Боль'], ['mic', 'Голос'],
   ['star', 'Звезда'], ['crown', 'Корона'], ['gem', 'Камень'], ['coins', 'Монеты'], ['ticket', 'Билет'], ['sparkles', 'Искры'], ['swords', 'Мечи']];
 const PRICE_SCHEMES = [['', 'Нет'], ['movie', 'Фильм: вечер кино до и после старта'], ['outbid', 'Перебить: лесенка x2 со смайлами'],
-  ['series', 'Сериал: что влезает в вечер']];
+  ['series', 'Сериал: что влезает в вечер'],
+  ['game', 'Игра: подарок в зачёт тарифа (нужны тарифы)']];
 const pricesSection = {
   id: 'prices', label: 'Прейскурант', icon: 'coins', group: 'Сайт', path: 'data/prices.json', page: 'prices.html', one: 'Товар',
   addLabel: 'Добавить товар', search: 'Название...',
