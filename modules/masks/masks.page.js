@@ -685,6 +685,7 @@ const hud = {
   async build(onCam, onRot, rotMode, fr) {
     const el = this.el; el.hidden = !HOVER ? false : true;
     if (HOVER) {
+      el.classList.add('hud--obs');   // по центру и с отступом: края кадра в OBS часто обрезаны фильтром
       // В OBS мышь попадает на страницу только в окне «Взаимодействовать»: там панель и появляется.
       // Без мыши 4 секунды (и не над панелью) она прячется, на стриме её нет.
       let t = 0, over = false;

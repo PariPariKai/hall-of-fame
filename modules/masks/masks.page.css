@@ -31,6 +31,15 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   font: 13px/1.4 system-ui, "Segoe UI", sans-serif;
 }
 .hud[hidden] { display: none; }
+/* В OBS (debug=hover): панель по центру кадра, не шире 76%, чтобы её не съела обрезка краёв */
+.hud--obs {
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 76vw; max-height: 76vh;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.hud--obs #hud-url { width: 100%; min-width: 0; flex: 1; }
 .hud__row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .hud button, .hud select {
   font: inherit; color: #eee;
