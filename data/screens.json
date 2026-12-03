@@ -42,6 +42,7 @@
     {"screen":"start","label":"","text":"Я тебя могну","active":"TRUE","id":"8ef7f88c"},
     {"screen":"start","label":"","text":"Когда-то и меня вела дорога приключений… а потом мне прострелили колено","active":"TRUE","id":"74d3f1b3"},
     {"screen":"brb","label":"","text":"Ночи, мужики ©Коба","active":"TRUE","id":"3861e501"},
-    {"screen":"all","label":"","text":"\"Слава богу я атеист\" - мудрец Терентий","active":"TRUE","id":"680e30bf"}
+    {"screen":"all","label":"","text":"\"Слава богу я атеист\" - мудрец Терентий","active":"TRUE","id":"680e30bf"},
+    {"screen":"all","label":"","text":"Пирожок не круассан махабат пыяласан","active":"TRUE","id":"e8911179"}
   ]
 }
