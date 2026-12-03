@@ -24,6 +24,8 @@ const EYE_B = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 
 const IRIS_A = 468, IRIS_B = 473;          // центры зрачков (есть только в 478-точечной модели)
 const P_FOREHEAD = 10, P_CHIN = 152, P_NOSE = 1, P_EAR_A = 234, P_EAR_B = 454, P_MOUTH_A = 61, P_MOUTH_B = 291;
 const N_MESH = 468;
+// лоб и брови: перед ними держится околыш шапки (userData.hat.front)
+const BROW_PTS = [10, 151, 9, 108, 337, 107, 336, 66, 296];
 
 // ---------- каталог масок (потом переедет в data/masks.json) ----------
 const MASKS = {
@@ -412,7 +414,7 @@ function buildPeakCap() {
     new THREE.MeshPhysicalMaterial({ color: 0xc9b27a, metalness: 1, roughness: 0.3 }));
   button.position.set(0.52 * Math.sin(1.05), -0.075, 0.52 * 1.15 * Math.cos(1.05) + 0.01);
   g.add(crown, band, visor, edge, button);
-  g.userData.hat = { y: 0.03, z: -0.56, rx: 0.04, rz: 0.1 };
+  g.userData.hat = { y: 0.03, z: -0.56, rx: 0.04, rz: 0.1, front: 0.6 };
   return g;
 }
 
@@ -498,7 +500,7 @@ function buildSailor() {
     new THREE.MeshStandardMaterial({ color: 0xd06a10, roughness: 1 }));
   string.position.y = TOP + 0.006;
   cap.add(crown, band, pom, string);
-  cap.userData.hat = { y: 0.04, z: -0.56, rx: 0.16, rz: -0.07 };
+  cap.userData.hat = { y: 0.04, z: -0.56, rx: 0.16, rz: -0.07, front: 0.61 };
   // невидимая голова тут не нужна (за головой у бескозырки ничего нет), а наклонённый верх она протыкала
   g.userData.noOcc = true;
   g.add(cap);
@@ -1386,7 +1388,11 @@ async function main() {
         // шапки (сам набор или его части с userData.hat) падают сверху и садятся на лоб, чуть сдвинуты назад
         for (const o of pr.userData.hat ? [pr] : pr.children) {
           const hat = o.userData.hat; if (!hat) continue;
-          o.position.set(0, top.y + hat.y + (1 - ease) * 0.9, top.z + hat.z);
+          // front — насколько околыш выступает вперёд от центра шапки: шапка не уходит за лоб и брови,
+          // иначе грим лица (он ближе к камере) рисуется поверх околыша и козырька
+          let hz = top.z + hat.z;
+          if (hat.front) { let fz = -1e9; for (const i of BROW_PTS) fz = Math.max(fz, loc(i).z); hz = Math.max(hz, fz + 0.02 - hat.front); }
+          o.position.set(0, top.y + hat.y + (1 - ease) * 0.9, hz);
           o.rotation.set(hat.rx, 0, hat.rz);
         }
         if (pr.userData.mustache) {
