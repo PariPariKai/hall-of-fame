@@ -10,6 +10,7 @@ const FACE_OBJ = 'https://cdn.jsdelivr.net/gh/google-ai-edge/mediapipe@v0.10.26/
 
 const qs = new URLSearchParams(location.search);
 const DEBUG = qs.has('debug');
+const HOVER = qs.get('debug') === 'hover';   // панель только при наведении мыши (для OBS)
 const MIRROR = qs.has('mirror') && qs.get('mirror') !== '0';
 
 // ---------- точки лица (индексы MediaPipe Face Mesh) ----------
@@ -243,8 +244,15 @@ async function main() {
   // Режим: ?rotate=0|90|180|270 или auto (по умолчанию). В авто угол находится по лицу и запоминается.
   const ROT_KEY = 'masks.rotate', ROT_MODE_KEY = 'masks.rotateMode';
   const ROTS = ['0', '90', '180', '270'];
-  let rotMode = ROTS.includes(qs.get('rotate')) ? qs.get('rotate') : (qs.get('rotate') === 'auto' ? 'auto' : (localStorage.getItem(ROT_MODE_KEY) || 'auto'));
+  // Поворот и кадр из ссылки применяются один раз, когда ссылка новая (вставили свежую из панели).
+  // Потом правки из панели (в OBS — через «Взаимодействовать») живут в памяти этого браузера и ссылкой не сбрасываются.
+  const URL_KEYS = ['rotate', 'zoom', 'aspect', 'fx', 'fy', 'follow'];
+  const urlSig = URL_KEYS.map(k => k + '=' + (qs.get(k) ?? '')).join('&');
+  const urlApply = URL_KEYS.some(k => qs.has(k)) && localStorage.getItem('masks.urlSeen') !== urlSig;
+  localStorage.setItem('masks.urlSeen', urlSig);
+  let rotMode = urlApply ? (qs.get('rotate') || 'auto') : (localStorage.getItem(ROT_MODE_KEY) || 'auto');
   if (!ROTS.includes(rotMode)) rotMode = 'auto';
+  if (urlApply) localStorage.setItem(ROT_MODE_KEY, rotMode);
   const saved = localStorage.getItem(ROT_KEY);
   let rotDeg = rotMode !== 'auto' ? +rotMode : (ROTS.includes(saved) ? +saved : 0);
   let rotKnown = rotMode !== 'auto' || ROTS.includes(saved);
@@ -335,16 +343,20 @@ async function main() {
   // Хранится в localStorage этого браузера; для OBS всё уходит в ссылку (см. панель ?debug).
   const VIEW_KEY = 'masks.view';
   const ASPECTS = { cam: 0, '1:1': 1, '4:5': 4 / 5, '3:4': 3 / 4, '9:16': 9 / 16, '16:9': 16 / 9, '4:3': 4 / 3 };
-  const view = Object.assign({ zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false },
-    (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; } catch (e) { return {}; } })());
-  if (qs.has('zoom')) view.zoom = +qs.get('zoom') || 1;
-  if (qs.has('aspect')) view.aspect = qs.get('aspect');
-  if (qs.has('fx')) view.x = +qs.get('fx');
-  if (qs.has('fy')) view.y = +qs.get('fy');
-  if (qs.has('follow')) view.follow = qs.get('follow') !== '0';
+  const VIEW_DEF = { zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false };
+  const view = Object.assign({}, VIEW_DEF,
+    urlApply ? {} : (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; } catch (e) { return {}; } })());
+  if (urlApply) {
+    if (qs.has('zoom')) view.zoom = +qs.get('zoom') || 1;
+    if (qs.has('aspect')) view.aspect = qs.get('aspect');
+    if (qs.has('fx')) view.x = +qs.get('fx');
+    if (qs.has('fy')) view.y = +qs.get('fy');
+    if (qs.has('follow')) view.follow = qs.get('follow') !== '0';
+  }
   if (!(view.aspect in ASPECTS)) view.aspect = 'cam';
   view.zoom = Math.min(4, Math.max(1, view.zoom || 1));
   const saveView = () => localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  if (urlApply) saveView();
   let outW = 0, outH = 0, camC = null, followT = null;
 
   function applyCrop(dt) {
@@ -366,14 +378,16 @@ async function main() {
     camera.top = -(camC[1] - h / 2); camera.bottom = -(camC[1] + h / 2);
     camera.updateProjectionMatrix();
   }
-  // ссылка для OBS с текущими настройками (без отладки)
+  // ссылка для OBS с текущими настройками; панель в ней появляется только при наведении мыши
+  // (в OBS — в окне «Взаимодействовать»), на стриме её не видно
   function obsUrl() {
     const p = new URLSearchParams();
+    p.set('debug', 'hover');
     for (const k of ['cam', 'fps', 'res', 'mirror']) if (qs.has(k)) p.set(k, qs.get(k));
-    if (rotMode !== 'auto') p.set('rotate', rotMode);
+    p.set('rotate', rotMode);
     if (view.zoom > 1.001) p.set('zoom', view.zoom.toFixed(2));
     if (view.aspect !== 'cam') p.set('aspect', view.aspect);
-    if (!view.follow && view.zoom > 1.001) { p.set('fx', view.x.toFixed(3)); p.set('fy', view.y.toFixed(3)); }
+    if (!view.follow && (view.zoom > 1.001 || view.aspect !== 'cam')) { p.set('fx', view.x.toFixed(3)); p.set('fy', view.y.toFixed(3)); }
     if (view.follow) p.set('follow', '1');
     const s = p.toString();
     return location.origin + location.pathname + (s ? '?' + s : '');
@@ -592,7 +606,18 @@ const hud = {
   url(u) { if (this.$url) this.$url.value = u; },
   size(w, h) { this.w = w; this.h = h; const s = this.el.querySelector("#hud-size"); if (s) s.textContent = `${w} × ${h}`; },
   async build(onCam, onRot, rotMode, fr) {
-    const el = this.el; el.hidden = false;
+    const el = this.el; el.hidden = !HOVER ? false : true;
+    if (HOVER) {
+      // В OBS мышь попадает на страницу только в окне «Взаимодействовать»: там панель и появляется.
+      // Без мыши 4 секунды (и не над панелью) она прячется, на стриме её нет.
+      let t = 0, over = false;
+      const hideLater = ms => { clearTimeout(t); t = setTimeout(() => { if (!over && !(document.activeElement?.tagName === 'SELECT' && el.contains(document.activeElement))) el.hidden = true; else hideLater(1500); }, ms); };
+      const show = () => { el.hidden = false; hideLater(4000); };
+      addEventListener('mousemove', show); addEventListener('pointerdown', show); addEventListener('keydown', show);
+      el.addEventListener('mouseenter', () => { over = true; });
+      el.addEventListener('mouseleave', () => { over = false; hideLater(2500); });
+      document.addEventListener('mouseleave', () => { over = false; hideLater(800); });
+    }
     const v = fr.view;
     const aspectNames = { cam: 'Как у камеры', '1:1': '1:1', '4:5': '4:5', '3:4': '3:4', '9:16': '9:16', '16:9': '16:9', '4:3': '4:3' };
     el.innerHTML = `
