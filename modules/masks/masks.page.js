@@ -351,7 +351,7 @@ async function main() {
     const ar = ASPECTS[view.aspect] || W / H;
     const w0 = W / H > ar ? H * ar : W, h0 = W / H > ar ? H : W / ar;
     const w = Math.max(16, Math.round(w0 / view.zoom)), h = Math.max(16, Math.round(h0 / view.zoom));
-    if (w !== outW || h !== outH) { outW = w; outH = h; renderer.setSize(w, h, false); }
+    if (w !== outW || h !== outH) { outW = w; outH = h; renderer.setSize(w, h, false); hud.size(w, h); }
     let tx = view.x * W, ty = view.y * H;
     if (view.follow && pts && presence > 0.5) {
       // лицо чуть выше центра кадра; мелкие движения головы кадр не двигают
@@ -590,6 +590,7 @@ const hud = {
     this.$stat.textContent = `${Math.round(fps)} к/с · трекинг ${detMs.toFixed(1)} мс · ${st === 'ok' ? 'лицо найдено' : 'лица нет'} · ${extra}${left ? ` · снимется через ${left} с` : ''}`;
   },
   url(u) { if (this.$url) this.$url.value = u; },
+  size(w, h) { this.w = w; this.h = h; const s = this.el.querySelector("#hud-size"); if (s) s.textContent = `${w} × ${h}`; },
   async build(onCam, onRot, rotMode, fr) {
     const el = this.el; el.hidden = false;
     const v = fr.view;
@@ -612,10 +613,12 @@ const hud = {
       <div class="hud__group">
         <div class="hud__title">Ссылка для OBS</div>
         <div class="hud__row"><input id="hud-url" readonly><button id="hud-copy">Копировать</button></div>
+        <div class="hud__line">Размер источника: <b id="hud-size"></b></div>
       </div>
       <div class="hud__stat" id="hud-stat"></div>`;
     this.$stat = el.querySelector('#hud-stat');
     this.$url = el.querySelector('#hud-url');
+    if (this.w) this.size(this.w, this.h);
     const rotSel = el.querySelector('#hud-rot');
     rotSel.onchange = () => onRot(rotSel.value);
     const $ = id => el.querySelector('#hud-' + id);
