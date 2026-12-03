@@ -5,6 +5,9 @@
     { "id": "ball", "title": "Надутый", "on": true, "durationSec": 300 },
     { "id": "squish", "title": "Сплющенный", "on": true, "durationSec": 300 },
     { "id": "stretch", "title": "Вытянутый", "on": true, "durationSec": 300 },
-    { "id": "mouth", "title": "Большой рот", "on": true, "durationSec": 300 }
+    { "id": "mouth", "title": "Большой рот", "on": true, "durationSec": 300 },
+    { "id": "tiny", "title": "Крошка", "on": true, "durationSec": 300 },
+    { "id": "santa", "title": "Санта", "on": true, "durationSec": 300 },
+    { "id": "dog", "title": "Пёсик", "on": true, "durationSec": 300 }
   ]
 }

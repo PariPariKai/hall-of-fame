@@ -34,6 +34,10 @@ const MASKS = {
   squish:  { title: 'Сплющенный', face: { mode: 2, k: 0.65, rx: 1.7,  ry: 1.9 } },
   stretch: { title: 'Вытянутый',  face: { mode: 2, k: -0.5, rx: 1.6, ry: 2.0 } },
   mouth:   { title: 'Большой рот', mouthWarp: 0.62 },
+  tiny:    { title: 'Крошка',     face: { mode: 1, k: -0.45, rx: 1.6, ry: 1.45 } },
+  // 3D на голове: props — набор предметов (строится в buildProps)
+  santa:   { title: 'Санта', props: 'santa' },
+  dog:     { title: 'Пёсик', props: 'dog' },
 };
 
 // ---------- сообщения и отладка ----------
@@ -134,6 +138,77 @@ function paintClown(uv, S = 1024) {
   });
   g.globalCompositeOperation = 'source-over';
   return c;
+}
+
+// ---------- 3D-предметы на голову ----------
+// Единица длины — ширина лица (от уха до уха), X — к уху, Y — вверх, Z — на камеру.
+// Пушистость: вершины сдвигаются по нормали шумом от координаты (одинаковые точки на шве сдвигаются одинаково).
+function fluffy(geo, amp) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const f = 0.6 * Math.sin(x * 31 + 1.3) * Math.sin(y * 29 + 0.7) * Math.sin(z * 37 + 2.1)
+            + 0.4 * Math.sin(x * 83) * Math.sin(y * 79 + 1) * Math.sin(z * 89 + 3);
+    p.setXYZ(i, x + n.getX(i) * f * amp, y + n.getY(i) * f * amp, z + n.getZ(i) * f * amp);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const furMat = color => new THREE.MeshStandardMaterial({ color, roughness: 1 });
+
+function buildSanta() {
+  const g = new THREE.Group();
+  // колпак: конус, кончик заваливается вбок, вниз и назад
+  const cone = new THREE.CylinderGeometry(0.06, 0.5, 1.2, 48, 28, true).translate(0, 0.6, 0);
+  const p = cone.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), t = y / 1.2;
+    p.setXYZ(i, p.getX(i) + 0.6 * t * t, y - 0.38 * t * t * t, p.getZ(i) * 1.15 - 0.15 * t);
+  }
+  cone.computeVertexNormals();
+  g.add(new THREE.Mesh(cone, new THREE.MeshPhysicalMaterial({
+    color: 0xa30f1d, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xff7585), sheenRoughness: 0.45, side: THREE.DoubleSide,
+  })));
+  // белая опушка и помпон
+  const brim = fluffy(new THREE.TorusGeometry(0.5, 0.085, 28, 96).rotateX(Math.PI / 2).scale(1, 1, 1.15), 0.022);
+  g.add(new THREE.Mesh(brim, furMat(0xf3f0ea)));
+  const pom = new THREE.Mesh(fluffy(new THREE.SphereGeometry(0.14, 32, 24), 0.03), furMat(0xf3f0ea));
+  pom.position.set(0.6, 0.82, -0.15);
+  g.add(pom);
+  return g;
+}
+
+function buildDog() {
+  const g = new THREE.Group(), brown = furMat(0x7b4b2a), pink = furMat(0xd8998c);
+  // висячие уши: ось вращения сверху, чтобы болтались
+  g.userData.ears = [-1, 1].map(side => {
+    const pivot = new THREE.Group();
+    // ухо — сплюснутая капля: уже у основания, шире к низу
+    const geo = fluffy(new THREE.SphereGeometry(1, 32, 24), 0.04);
+    const ep = geo.attributes.position;
+    for (let i = 0; i < ep.count; i++) { const k = 0.75 - 0.35 * ep.getY(i); ep.setX(i, ep.getX(i) * k); ep.setZ(i, ep.getZ(i) * k); }
+    geo.computeVertexNormals();
+    const ear = new THREE.Mesh(geo, brown);
+    ear.scale.set(0.22, 0.42, 0.08); ear.position.set(0, -0.36, 0);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), pink);
+    inner.scale.set(0.1, 0.26, 0.03); inner.position.set(-side * 0.02, -0.38, -0.05);   // светлая изнанка видна при повороте
+    pivot.add(ear, inner);
+    pivot.userData.side = side;
+    g.add(pivot);
+    return pivot;
+  });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28),
+    new THREE.MeshPhysicalMaterial({ color: 0x141414, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }));
+  nose.scale.set(0.15, 0.1, 0.1);
+  g.userData.nose = nose; g.add(nose);
+  // язык: ось у нижней губы, вываливается, когда открыт рот
+  const tongue = new THREE.Group();
+  const tm = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24),
+    new THREE.MeshPhysicalMaterial({ color: 0xf0788a, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 }));
+  tm.scale.set(0.16, 0.22, 0.045); tm.position.set(0, -0.19, 0);
+  tongue.add(tm);
+  g.userData.tongue = tongue; g.add(tongue);
+  return g;
 }
 
 // ---------- шейдеры ----------
@@ -339,6 +414,21 @@ async function main() {
     new THREE.MeshPhysicalMaterial({ color: 0xd3122a, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, depthTest: false }));
   nose.renderOrder = 2; nose.visible = false;
   scene.add(nose);
+
+  // 3D на голове. Невидимая «голова» (эллипсоид) пишет только глубину: задняя часть шапки и ушей прячется за головой
+  const headG = new THREE.Group(); headG.visible = false; scene.add(headG);
+  const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
+  headG.add(occluder);
+  const props = { santa: buildSanta(), dog: buildDog() };
+  for (const g of Object.values(props)) {
+    g.visible = false; headG.add(g);
+    g.traverse(o => { if (o.material) { o.material.transparent = true; o.material.depthWrite = true; } });
+  }
+  const hX = new THREE.Vector3(), hY = new THREE.Vector3(), hZ = new THREE.Vector3(), hMid = new THREE.Vector3();
+  const hM = new THREE.Matrix4(), L = new THREE.Vector3(), prevMid = new THREE.Vector3();
+  let earAng = 0, earVel = 0, tongueOut = 0;
+  const setOpacity = (g, v) => g.traverse(o => { if (o.material) o.material.opacity = v; });
 
   // ---------- состояние масок ----------
   let cur = MASKS[qs.get('mask')] ? qs.get('mask') : 'none';
@@ -586,6 +676,58 @@ async function main() {
         nose.scale.set(r * an * pop, r * 0.93 * an * pop, r * 0.95 * an * pop);
         nose.material.opacity = Math.min(1, an * 2);
       }
+      // 3D на голове
+      const pr = m.props && props[m.props], ap = a * turn;
+      headG.visible = !!pr && ap > 0.001;
+      if (headG.visible) {
+        // оси головы по ушам и линии лба-подбородка
+        hX.copy(A).normalize();
+        hY.copy(B).addScaledVector(hX, -B.dot(hX)).normalize();
+        hZ.crossVectors(hX, hY);
+        if (hZ.z < 0) { hX.negate(); hZ.negate(); }
+        hMid.set((pts[P_EAR_A * 3] + pts[P_EAR_B * 3]) / 2, (pts[P_EAR_A * 3 + 1] + pts[P_EAR_B * 3 + 1]) / 2, (pts[P_EAR_A * 3 + 2] + pts[P_EAR_B * 3 + 2]) / 2);
+        headG.position.copy(hMid);
+        headG.quaternion.setFromRotationMatrix(hM.makeBasis(hX, hY, hZ));
+        headG.scale.setScalar(faceW);
+        // точка лица в осях головы
+        const loc = i => { pt(i).sub(hMid); return L.set(V.dot(hX), V.dot(hY), V.dot(hZ)).divideScalar(faceW); };
+        for (const [id, g] of Object.entries(props)) g.visible = g === pr;
+        const ease = 1 - Math.pow(1 - Math.min(1, ap), 3);
+        setOpacity(pr, Math.min(1, ap * 2));
+        const top = loc(P_FOREHEAD).clone();
+        if (m.props === 'santa') {
+          // шапка падает сверху и садится на лоб, чуть сдвинута назад
+          pr.position.set(0, top.y + 0.04 + (1 - ease) * 0.9, top.z - 0.6);
+          pr.rotation.set(-0.18, 0, -0.06);
+        } else if (m.props === 'dog') {
+          const sd = Math.max(dt, 1 / 120);
+          // уши висят вниз даже при наклоне головы и качаются от движения
+          const roll = Math.atan2(hX.y, hX.x);
+          const vx = (hMid.x - prevMid.x) / faceW / sd;
+          const acc = -earAng * 60 - earVel * 7 + THREE.MathUtils.clamp(-vx, -6, 6) * 4;
+          earVel += acc * sd; earAng = THREE.MathUtils.clamp(earAng + earVel * sd, -0.7, 0.7);
+          for (const e of pr.userData.ears) {
+            const s = e.userData.side;
+            e.position.set(s * 0.4, top.y + 0.1, top.z - 0.38);
+            e.rotation.set(0.1, s * 0.35, s * 0.5 * ease - roll * 0.8 + earAng);
+            e.scale.setScalar(ease);
+          }
+          const nl = loc(P_NOSE);
+          pr.userData.nose.position.set(nl.x, nl.y + 0.01, nl.z + 0.04);
+          pr.userData.nose.scale.set(0.15 * ease, 0.1 * ease, 0.1 * ease);
+          // открыт рот: отношение просвета губ к ширине рта
+          const gap = Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]);
+          const mwid = Math.hypot(pts[P_MOUTH_A * 3] - pts[P_MOUTH_B * 3], pts[P_MOUTH_A * 3 + 1] - pts[P_MOUTH_B * 3 + 1]) || 1;
+          const tWant = THREE.MathUtils.smoothstep(DEBUG && window.masks.testMouth != null ? window.masks.testMouth : gap / mwid, 0.18, 0.42);
+          tongueOut += (tWant - tongueOut) * Math.min(1, sd * 12);
+          const ll = loc(14), tg = pr.userData.tongue;
+          tg.position.set(ll.x, ll.y + 0.05, ll.z + 0.02);
+          tg.rotation.set(0.35 * tongueOut, 0, Math.sin(now / 160) * 0.12 * tongueOut);
+          tg.scale.set(0.7 + 0.3 * tongueOut, tongueOut, 1);
+          tg.visible = tongueOut > 0.02;
+        }
+        prevMid.copy(hMid);
+      }
       // точка сетки -> координаты текстуры камеры (0..1)
       const toUv = (i, out) => {
         const x = pts[i * 3] / W, y = -pts[i * 3 + 1] / H;
@@ -622,7 +764,7 @@ async function main() {
           bgU.fr.value.set(r, r);
         }
       }
-    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; }
+    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; headG.visible = false; }
 
     applyCrop(dt);
     renderer.render(scene, camera);
@@ -643,7 +785,7 @@ async function main() {
   // ---------- клавиши и панель отладки ----------
   addEventListener('keydown', e => {
     if (e.target.closest?.('input')) return;
-    const byKey = { 0: 'none', 1: 'clown', 2: 'eyes', 3: 'ball', 4: 'squish', 5: 'stretch', 6: 'mouth' };
+    const byKey = { 0: 'none', 1: 'clown', 2: 'eyes', 3: 'ball', 4: 'squish', 5: 'stretch', 6: 'mouth', 7: 'tiny', 8: 'santa', 9: 'dog' };
     if (byKey[e.key]) set(byKey[e.key]);
   });
 
