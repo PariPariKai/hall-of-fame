@@ -42,8 +42,8 @@ const MASKS = {
   cat:     { title: 'Котик', props: 'cat' },
   // faceOcc: лицо закрывает предмет (волосы афро не лезут на лоб и щёки)
   afro:    { title: 'Афро', props: 'afro', faceOcc: true },
-  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, props: 'beret' },
-  sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailorcap' },
+  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, props: 'sadclown' },
+  sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailor' },
   // глаза навыкате и лицо вширь (at: 'mouth' — центр деформации у рта)
   wow:     { title: 'Удивлёныш', warp: 0.6, face: { mode: 2, k: 0.42, rx: 1.6, ry: 1.25, at: 'mouth' } },
 };
@@ -182,26 +182,26 @@ function painter(uv, S = 1024) {
   return { c, g, P, avg, dist, norm, scaled, path, soft, up, side, eyes, base, cut };
 }
 
-// грим «Грустный клоун»: белое лицо, чёрные капли вокруг глаз, тёмные губы
+// грим «Грустный клоун»: белое лицо и губы, чёрные капли вокруг глаз (рот прячут усы)
 function paintSadClown(uv) {
   const h = painter(uv), { g, soft } = h;
   h.base('rgba(245, 242, 237, 0.96)');
   for (const { at } of h.eyes) {
     soft(3, () => {
       g.fillStyle = 'rgba(16, 14, 18, 0.97)';
-      const top = at(1.75, 0), r = at(0.05, 0.8), bot = at(-1.05, 0), l = at(0.05, -0.8);
+      const top = at(2.0, 0), r = at(0.1, 0.82), bot = at(-1.05, 0), l = at(0.1, -0.82);
       g.beginPath(); g.moveTo(...top);
-      g.quadraticCurveTo(...at(1.05, 0.78), ...r); g.quadraticCurveTo(...at(-0.8, 0.62), ...bot);
-      g.quadraticCurveTo(...at(-0.8, -0.62), ...l); g.quadraticCurveTo(...at(1.05, -0.78), ...top);
+      g.quadraticCurveTo(...at(1.75, 0.85), ...r); g.quadraticCurveTo(...at(-0.8, 0.62), ...bot);
+      g.quadraticCurveTo(...at(-0.8, -0.62), ...l); g.quadraticCurveTo(...at(1.75, -0.85), ...top);
       g.fill();
     });
   }
-  soft(2, () => { g.fillStyle = 'rgba(140, 22, 34, 0.85)'; h.path(h.scaled(LIPS_OUT, 1.04, 1.1)); g.fill(); });
+  soft(3, () => { g.fillStyle = 'rgba(248, 246, 242, 0.98)'; h.path(h.scaled(LIPS_OUT, 1.15, 1.3)); g.fill(); });
   h.cut();
   return h.c;
 }
 
-// грим «Клоун-матрос»: белый верх, голубая борода, белое пятно вокруг рта, высокие чёрные брови
+// грим «Клоун-матрос»: белый верх, голубая борода, белые губы, высокие серые брови и точки под глазами
 function paintSailor(uv) {
   const h = painter(uv), { g, P, soft, up } = h;
   h.base('rgba(246, 244, 240, 0.96)');
@@ -217,13 +217,12 @@ function paintSailor(uv) {
     g.lineTo(...down(R0, 1024)); g.lineTo(...down(L0, 1024)); g.closePath(); g.fill();
     g.restore();
   });
-  soft(4, () => { g.fillStyle = 'rgba(248, 246, 242, 0.98)'; h.path(h.scaled(LIPS_OUT, 1.5, 2.1)); g.fill(); });
-  soft(1.5, () => { g.fillStyle = 'rgba(190, 70, 80, 0.75)'; h.path(h.scaled(LIPS_OUT, 1.0, 1.05)); g.fill(); });
+  soft(2.5, () => { g.fillStyle = 'rgba(250, 248, 245, 0.98)'; h.path(h.scaled(LIPS_OUT, 1.12, 1.25)); g.fill(); });
   for (const { at, w } of h.eyes) {
     soft(1.5, () => {
-      g.strokeStyle = 'rgba(20, 18, 22, 0.92)'; g.lineWidth = w * 0.11; g.lineCap = 'round';
+      g.strokeStyle = 'rgba(70, 78, 92, 0.92)'; g.lineWidth = w * 0.13; g.lineCap = 'round';
       g.beginPath(); g.moveTo(...at(1.25, -0.45)); g.quadraticCurveTo(...at(1.75, 0), ...at(1.25, 0.45)); g.stroke();
-      g.fillStyle = 'rgba(20, 18, 22, 0.9)';
+      g.fillStyle = 'rgba(70, 78, 92, 0.9)';
       const d = at(-0.95, 0); g.beginPath(); g.arc(d[0], d[1], w * 0.09, 0, Math.PI * 2); g.fill();
     });
   }
@@ -333,34 +332,150 @@ function buildDog() {
   return g;
 }
 
-// Берет грустного клоуна: бордовая шапка, красная лента, чёрный лакированный козырёк
-function buildBeret() {
+// Шерсть, мех, пряди на текстуре: дуги или штрихи случайных оттенков (h, s, l — диапазоны)
+function paintFuzz({ W = 256, H = 128, base, h, sl, l, n = 4000, seed = 3, strands = false }) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = ([a, b]) => a + rnd() * (b - a);
+  for (let k = 0; k < n; k++) {
+    const x = rnd() * W, y = rnd() * H;
+    g.strokeStyle = `hsla(${pick(h)}, ${pick(sl)}%, ${pick(l)}%, ${0.5 + rnd() * 0.45})`;
+    g.beginPath();
+    if (strands) {
+      // прямые пряди вдоль X (по длине усов)
+      const len = 18 + rnd() * 50, a = (rnd() - 0.5) * 0.25;
+      g.lineWidth = 0.8 + rnd() * 1.4;
+      g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    } else {
+      const r = 2 + rnd() * 5, a0 = rnd() * Math.PI * 2;
+      g.lineWidth = 1.2 + rnd() * 1.6;
+      g.arc(x, y, r, a0, a0 + Math.PI * (1.1 + rnd() * 1.3));
+    }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// Фуражка грустного клоуна: пухлая коричневая тулья шире околыша, красный кант и околыш,
+// чёрный лакированный козырёк спереди, золотая пуговица сбоку
+function buildPeakCap() {
   const g = new THREE.Group();
-  const cloth = new THREE.MeshPhysicalMaterial({ color: 0x5b1d24, roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0xa04050), sheenRoughness: 0.5, side: THREE.DoubleSide });
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.66, 56, 28, 0, Math.PI * 2, 0, Math.PI * 0.62), cloth);
-  crown.scale.set(1, 0.5, 1.1); crown.position.y = 0.08;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.11, 56, 1, true).scale(1, 1, 1.15),
-    new THREE.MeshStandardMaterial({ color: 0xc0262e, roughness: 0.8, side: THREE.DoubleSide }));
-  band.position.y = 0.03;
-  const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.018, 56, 1, false, -Math.PI * 0.42, Math.PI * 0.84),
-    new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }));
-  visor.position.set(0, -0.01, 0.02); visor.rotation.x = 0.28;
-  g.add(crown, band, visor);
-  g.userData.hat = { y: 0.0, z: -0.56, rx: -0.2, rz: 0.14 };
+  const cloth = new THREE.MeshPhysicalMaterial({ color: 0x4a2a22, roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0x8a5a48), sheenRoughness: 0.5, side: THREE.DoubleSide });
+  const red = new THREE.MeshStandardMaterial({ color: 0xc0262e, roughness: 0.75, side: THREE.DoubleSide });
+  const crown = new THREE.Mesh(fluffy(new THREE.SphereGeometry(0.7, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.55), 0.005), cloth);
+  crown.scale.set(1.05, 0.42, 1.12); crown.position.y = 0.1;
+  // низ тульи (от края до околыша), чтобы снизу не было видно пустоты
+  const under = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.73, 64).rotateX(Math.PI / 2).scale(1, 1, 1.1), cloth);
+  under.position.y = 0.054;
+  const piping = new THREE.Mesh(new THREE.TorusGeometry(0.725, 0.014, 10, 96).rotateX(Math.PI / 2).scale(1, 1, 1.1), red);
+  piping.position.y = 0.054;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.13, 64, 1, true).scale(1, 1, 1.15), red);
+  band.position.y = -0.008;
+  // козырёк: полумесяц от низа околыша, спереди шире и опущен
+  const y0 = -0.07, SEG = 48, vis = [], idx = [], rim = [];
+  for (let i = 0; i <= SEG; i++) {
+    const a = -1.25 + 2.5 * i / SEG, nx = Math.sin(a), nz = Math.cos(a);
+    const w = 0.21 * Math.pow(Math.max(0, Math.cos(a * 1.2)), 0.7);
+    const ix = 0.52 * nx, iz = 0.52 * 1.15 * nz;
+    vis.push(ix, y0, iz, ix + nx * w, y0 - w * 0.5, iz + nz * w);
+    rim.push(new THREE.Vector3(ix + nx * w, y0 - w * 0.5, iz + nz * w));
+    if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  }
+  const vg = new THREE.BufferGeometry();
+  vg.setAttribute('position', new THREE.Float32BufferAttribute(vis, 3)); vg.setIndex(idx); vg.computeVertexNormals();
+  const lacq = new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
+  const visor = new THREE.Mesh(vg, lacq);
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 64, 0.013, 8), lacq);
+  const button = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 14),
+    new THREE.MeshPhysicalMaterial({ color: 0xd4a640, metalness: 1, roughness: 0.3 }));
+  button.position.set(0.52 * Math.sin(1.05), -0.03, 0.52 * 1.15 * Math.cos(1.05) + 0.01);
+  g.add(crown, under, piping, band, visor, edge, button);
+  g.userData.hat = { y: -0.06, z: -0.56, rx: -0.12, rz: 0.12 };
   return g;
 }
 
-// Шапка клоуна-матроса: белая пухлая, синяя лента
-function buildSailorCap() {
+// Огромные рыжие усы: трубка по кривой, толстая под носом, кончики тонкие и чуть вверх; пряди на текстуре и торчащие волоски
+function buildMustache() {
   const g = new THREE.Group();
-  const crown = new THREE.Mesh(fluffy(new THREE.SphereGeometry(0.64, 56, 28, 0, Math.PI * 2, 0, Math.PI * 0.6), 0.006),
-    new THREE.MeshStandardMaterial({ color: 0xefebe3, roughness: 0.95, side: THREE.DoubleSide }));
-  crown.scale.set(1, 0.45, 1.1); crown.position.y = 0.13;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.16, 56, 1, true).scale(1, 1, 1.15),
-    new THREE.MeshStandardMaterial({ color: 0x1f43a8, roughness: 0.7, side: THREE.DoubleSide }));
-  band.position.y = 0.05;
-  g.add(crown, band);
-  g.userData.hat = { y: 0.01, z: -0.58, rx: -0.12, rz: -0.07 };
+  const curve = new THREE.CatmullRomCurve3([
+    [-1.1, 0.14, -0.3], [-0.65, 0.01, -0.16], [-0.28, -0.04, -0.03], [0, -0.01, 0.02],
+    [0.28, -0.04, -0.03], [0.65, 0.01, -0.16], [1.1, 0.14, -0.3],
+  ].map(p => new THREE.Vector3(...p)));
+  const TUB = 160, RAD = 16;
+  const R = t => 0.004 + 0.115 * Math.pow(1 - Math.abs(2 * t - 1), 1.15);
+  const geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false);
+  const p = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= TUB; i++) {
+    const t = i / TUB, r = R(t);
+    curve.getPointAt(t, c);
+    for (let j = 0; j <= RAD; j++) {
+      const k = i * (RAD + 1) + j;
+      v.fromBufferAttribute(p, k).sub(c);
+      v.y *= 0.85;
+      p.setXYZ(k, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
+    }
+  }
+  geo.computeVertexNormals();
+  const tex = paintFuzz({ W: 1024, H: 128, base: '#b8601c', h: [24, 36], sl: [70, 90], l: [32, 62], n: 7000, seed: 13, strands: true });
+  tex.repeat.set(1, 2);
+  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })));
+  // волоски, торчащие из усов (особенно к кончикам)
+  let seed = 21; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const hair = [], tg = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let n = 0; n < 900; n++) {
+    const t = rnd(), r = R(t), a = rnd() * Math.PI * 2;
+    curve.getPointAt(t, c); curve.getTangentAt(t, tg);
+    q.set(0, Math.cos(a), Math.sin(a)).multiplyScalar(r * 0.95);
+    const sx = c.x + q.x, sy = c.y + q.y * 0.85, sz = c.z + q.z;
+    const len = 0.04 + rnd() * 0.09, dir = t < 0.5 ? -1 : 1;
+    hair.push(sx, sy, sz, sx + tg.x * len * dir + (rnd() - 0.5) * 0.03, sy + tg.y * len * dir + (rnd() - 0.5) * 0.04, sz + tg.z * len * dir);
+  }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hair, 3));
+  g.add(new THREE.LineSegments(hg, new THREE.LineBasicMaterial({ color: 0xd9822e })));
+  return g;
+}
+
+function buildSadClown() {
+  const g = new THREE.Group();
+  const mustache = buildMustache();
+  g.add(buildPeakCap(), mustache);
+  g.userData.mustache = mustache;
+  return g;
+}
+
+// Бескозырка клоуна-матроса: плоский белый верх, синяя лента, на верху оранжевый помпон на нитке.
+// Помпон катается по верху, когда голова наклоняется (физика в кадре, см. frame)
+function buildSailor() {
+  const g = new THREE.Group();
+  const cap = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xf1eee8, roughness: 0.9, side: THREE.DoubleSide });
+  const TOP = 0.24;
+  // пухлый верх: профиль от ленты наружу и вверх, плоская макушка
+  const prof = [[0.52, 0.06], [0.56, 0.1], [0.63, 0.14], [0.68, 0.175], [0.68, 0.205], [0.64, 0.228], [0.55, 0.237], [0.3, TOP], [0, TOP]]
+    .map(([x, y]) => new THREE.Vector2(x, y));
+  const crown = new THREE.Mesh(new THREE.LatheGeometry(prof, 72).scale(1, 1, 1.12), white);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.13, 64, 1, true).scale(1, 1, 1.15),
+    new THREE.MeshStandardMaterial({ color: 0x1f3f9e, roughness: 0.7, side: THREE.DoubleSide }));
+  band.position.y = 0.02;
+  const PR = 0.23;
+  // яркий оранжевый даже в тени: текстура слегка светится сама
+  const pomTex = paintFuzz({ base: '#f28c1c', h: [26, 40], sl: [88, 100], l: [50, 72], n: 5000, seed: 17 });
+  const pom = new THREE.Mesh(fluffy(new THREE.SphereGeometry(PR, 40, 28), 0.035), new THREE.MeshStandardMaterial({
+    map: pomTex, emissiveMap: pomTex, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 1,
+  }));
+  pom.position.y = TOP + PR * 0.92;
+  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 6).rotateZ(Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xd06a10, roughness: 1 }));
+  string.position.y = TOP + 0.006;
+  cap.add(crown, band, pom, string);
+  cap.userData.hat = { y: 0.0, z: -0.56, rx: 0.16, rz: -0.07 };
+  g.add(cap);
+  // помпон: положение по верху шапки (x, z), скорость; длина нитки
+  g.userData.pom = { mesh: pom, string, top: TOP, r: PR, len: 0.3, x: 0, z: 0, vx: 0, vz: 0 };
   return g;
 }
 
@@ -436,28 +551,12 @@ function buildCat() {
 }
 
 // Афро: большой пушистый шар из кудрей за головой и над ней
-function paintAfro(W = 1024, H = 512) {
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#2b1a10'; g.fillRect(0, 0, W, H);
-  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 16000; k++) {
-    const x = rnd() * W, y = rnd() * H, r = 2 + rnd() * 5, a0 = rnd() * Math.PI * 2;
-    g.strokeStyle = `hsla(${20 + rnd() * 10}, ${30 + rnd() * 20}%, ${8 + rnd() * 26}%, ${0.55 + rnd() * 0.4})`;
-    g.lineWidth = 1.2 + rnd() * 1.6;
-    g.beginPath(); g.arc(x, y, r, a0, a0 + Math.PI * (1.1 + rnd() * 1.3)); g.stroke();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.wrapS = THREE.RepeatWrapping;
-  return tex;
-}
-
 function buildAfro() {
   // облако из сотен кудрявых комков по поверхности эллипсоида: силуэт неровный, как у настоящих кудрей
   const g = new THREE.Group();
   const puff = fluffy(new THREE.SphereGeometry(1, 16, 12), 0.12);
   const N = 900;
-  const im = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ map: paintAfro(256, 128), roughness: 1 }), N);
+  const im = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ map: paintFuzz({ base: '#2b1a10', h: [20, 30], sl: [30, 50], l: [8, 34], n: 16000 }), roughness: 1 }), N);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
   let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < N; i++) {
@@ -559,13 +658,24 @@ async function openSource() {
     }
     const img = new Image(); img.crossOrigin = 'anonymous';
     await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('картинка не загрузилась: ' + src)); img.src = src; });
+    // ?srcpad=1.5 — поля вокруг картинки (место над головой для шапок); портрет прижат к низу
+    let out = img;
+    const pad = +qs.get('srcpad');
+    if (pad > 1) {
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = Math.round(img.naturalWidth * pad); c.height = Math.round(img.naturalHeight * pad);
+      x.fillStyle = '#3a3634'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, (c.width - img.naturalWidth) / 2, c.height - img.naturalHeight);
+      out = c;
+    }
     // ?srcrot=90 — изобразить камеру, повешенную боком (для проверки авто-поворота)
     const sr = +qs.get('srcrot');
-    if (!sr) return img;
+    if (!sr) return out;
+    const w = out.naturalWidth || out.width, h = out.naturalHeight || out.height;
     const c = document.createElement('canvas'), x = c.getContext('2d');
-    [c.width, c.height] = sr % 180 ? [img.naturalHeight, img.naturalWidth] : [img.naturalWidth, img.naturalHeight];
+    [c.width, c.height] = sr % 180 ? [h, w] : [w, h];
     x.translate(c.width / 2, c.height / 2); x.rotate(sr * Math.PI / 180);
-    x.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    x.drawImage(out, -w / 2, -h / 2);
     return c;
   }
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
@@ -702,7 +812,7 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), beret: buildBeret(), sailorcap: buildSailorCap() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
   for (const g of Object.values(props)) {
     g.visible = false; headG.add(g);
@@ -710,6 +820,8 @@ async function main() {
   }
   const hX = new THREE.Vector3(), hY = new THREE.Vector3(), hZ = new THREE.Vector3(), hMid = new THREE.Vector3();
   const hM = new THREE.Matrix4(), L = new THREE.Vector3(), prevMid = new THREE.Vector3();
+  const qInv = new THREE.Quaternion(), qRoll = new THREE.Quaternion(), G3 = new THREE.Vector3();
+  const hv = new THREE.Vector3(), hvPrev = new THREE.Vector3(), ha = new THREE.Vector3();
   let earAng = 0, earVel = 0;
   // полностью проявленный предмет непрозрачный: прозрачные слои рисуются без сортировки и просвечивают друг через друга
   const setOpacity = (g, v) => g.traverse(o => {
@@ -988,12 +1100,50 @@ async function main() {
         const ease = 1 - Math.pow(1 - Math.min(1, ap), 3);
         setOpacity(pr, Math.min(1, ap * 2));
         const top = loc(P_FOREHEAD).clone();
-        const hat = pr.userData.hat;
-        if (hat) {
-          // шапка падает сверху и садится на лоб, чуть сдвинута назад
-          pr.position.set(0, top.y + hat.y + (1 - ease) * 0.9, top.z + hat.z);
-          pr.rotation.set(hat.rx, 0, hat.rz);
-        } else if (m.props === 'cat') {
+        // шапки (сам набор или его части с userData.hat) падают сверху и садятся на лоб, чуть сдвинуты назад
+        for (const o of pr.userData.hat ? [pr] : pr.children) {
+          const hat = o.userData.hat; if (!hat) continue;
+          o.position.set(0, top.y + hat.y + (1 - ease) * 0.9, top.z + hat.z);
+          o.rotation.set(hat.rx, 0, hat.rz);
+        }
+        if (pr.userData.mustache) {
+          // усы под носом, закрывают верхнюю губу и ходят вместе с ней
+          const sn = loc(2).clone(), ul = loc(0);
+          pr.userData.mustache.position.set(sn.x * 0.35 + ul.x * 0.65, sn.y * 0.35 + ul.y * 0.65 - 0.015, Math.max(sn.z, ul.z) + 0.03);
+          pr.userData.mustache.scale.set(ease, ease, ease);
+        }
+        if (pr.userData.pom) {
+          // помпон катается по верху шапки: тянет «вниз» при наклоне головы и по инерции при рывках, держит нитка
+          const pm = pr.userData.pom, sd = Math.min(Math.max(dt, 1 / 120), 1 / 20);
+          qInv.copy(headG.quaternion).invert();
+          G3.set(0, -1, 0).applyQuaternion(qInv);
+          hv.copy(hMid).sub(prevMid).divideScalar(faceW * sd);
+          if (!pm.started) { pm.started = true; hvPrev.copy(hv); }
+          ha.copy(hv).sub(hvPrev).divideScalar(sd).clampLength(0, 60).applyQuaternion(qInv);
+          hvPrev.copy(hv);
+          const ax = G3.x * 30 - ha.x * 0.5 - pm.x * 5 - pm.vx * 2.5;
+          const az = G3.z * 30 - ha.z * 0.5 - pm.z * 5 - pm.vz * 2.5;
+          pm.vx += ax * sd; pm.vz += az * sd;
+          const ox = pm.x, oz = pm.z;
+          pm.x += pm.vx * sd; pm.z += pm.vz * sd;
+          const d = Math.hypot(pm.x, pm.z);
+          if (d > pm.len) {
+            const nx = pm.x / d, nz = pm.z / d, vr = pm.vx * nx + pm.vz * nz;
+            pm.x = nx * pm.len; pm.z = nz * pm.len;
+            if (vr > 0) { pm.vx -= vr * nx; pm.vz -= vr * nz; }
+          }
+          pm.mesh.position.set(pm.x, pm.top + pm.r * 0.92, pm.z);
+          // катится, а не скользит
+          const mx = pm.x - ox, mz = pm.z - oz, ml = Math.hypot(mx, mz);
+          if (ml > 1e-5) pm.mesh.quaternion.premultiply(qRoll.setFromAxisAngle(G3.set(mz / ml, 0, -mx / ml), ml / pm.r));
+          // нитка от центра верха до помпона
+          const sl = Math.hypot(pm.x, pm.z);
+          pm.string.visible = sl > 0.02;
+          pm.string.position.set(pm.x / 2, pm.top + 0.006, pm.z / 2);
+          pm.string.scale.set(Math.max(sl - pm.r * 0.5, 0.001), 1, 1);
+          pm.string.rotation.set(0, Math.atan2(-pm.z, pm.x), 0);
+        }
+        if (m.props === 'cat') {
           // ушки торчат на макушке, чуть врозь; при появлении вырастают
           for (const e of pr.userData.ears) {
             const s = e.userData.side;
