@@ -42,7 +42,8 @@ const MASKS = {
   cat:     { title: 'Котик', props: 'cat' },
   // faceOcc: лицо закрывает предмет (волосы афро не лезут на лоб и щёки)
   afro:    { title: 'Афро', props: 'afro', faceOcc: true },
-  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, props: 'sadclown' },
+  // mouth: 'cover' — рот всегда закрыт гримом (не просвечивает, даже если открыть); noseSize — размер носа
+  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, noseSize: 1.75, mouth: 'cover', props: 'sadclown' },
   sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailor' },
   // глаза навыкате и лицо вширь (at: 'mouth' — центр деформации у рта)
   wow:     { title: 'Удивлёныш', warp: 0.6, face: { mode: 2, k: 0.42, rx: 1.6, ry: 1.25, at: 'mouth' } },
@@ -170,12 +171,12 @@ function painter(uv, S = 1024) {
     return { eye, ec, w, at: (u, sd) => [ec[0] + up[0] * u * w + side[0] * sd * w, ec[1] + up[1] * u * w + side[1] * sd * w] };
   });
   const base = (color, k = 0.95) => soft(16, () => { g.fillStyle = color; path(scaled(OVAL, k)); g.fill(); });
-  const cut = () => {
+  const cut = (mouth = true) => {
     g.globalCompositeOperation = 'destination-out';
     soft(2, () => {
       g.fillStyle = '#000';
       for (const eye of [EYE_A, EYE_B]) { path(scaled(eye, 1.06, 1.15)); g.fill(); }
-      path(scaled(LIPS_IN, 1.0, 1.1)); g.fill();
+      if (mouth) { path(scaled(LIPS_IN, 1.0, 1.1)); g.fill(); }
     });
     g.globalCompositeOperation = 'source-over';
   };
@@ -197,7 +198,7 @@ function paintSadClown(uv) {
     });
   }
   soft(3, () => { g.fillStyle = 'rgba(248, 246, 242, 0.98)'; h.path(h.scaled(LIPS_OUT, 1.15, 1.3)); g.fill(); });
-  h.cut();
+  h.cut(false);
   return h.c;
 }
 
@@ -398,44 +399,52 @@ function buildPeakCap() {
   return g;
 }
 
-// Огромные рыжие усы: трубка по кривой, толстая под носом, кончики тонкие и чуть вверх; пряди на текстуре и торчащие волоски
+// Огромные рыжие усы: два отдельных пучка от носа в стороны, у носа толстые и круглые, к кончикам тонкие и чуть вверх;
+// пряди на текстуре и торчащие волоски
 function buildMustache() {
   const g = new THREE.Group();
-  const curve = new THREE.CatmullRomCurve3([
-    [-1.1, 0.14, -0.3], [-0.65, 0.01, -0.16], [-0.28, -0.04, -0.03], [0, -0.01, 0.02],
-    [0.28, -0.04, -0.03], [0.65, 0.01, -0.16], [1.1, 0.14, -0.3],
-  ].map(p => new THREE.Vector3(...p)));
-  const TUB = 160, RAD = 16;
-  const R = t => 0.004 + 0.115 * Math.pow(1 - Math.abs(2 * t - 1), 1.15);
-  const geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false);
-  const p = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
-  for (let i = 0; i <= TUB; i++) {
-    const t = i / TUB, r = R(t);
-    curve.getPointAt(t, c);
-    for (let j = 0; j <= RAD; j++) {
-      const k = i * (RAD + 1) + j;
-      v.fromBufferAttribute(p, k).sub(c);
-      v.y *= 0.85;
-      p.setXYZ(k, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
-    }
-  }
-  geo.computeVertexNormals();
   const tex = paintFuzz({ W: 1024, H: 128, base: '#b8601c', h: [24, 36], sl: [70, 90], l: [32, 62], n: 7000, seed: 13, strands: true });
   tex.repeat.set(1, 2);
-  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })));
-  // волоски, торчащие из усов (особенно к кончикам)
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+  const hairMat = new THREE.LineBasicMaterial({ color: 0xd9822e });
+  // толщина по длине пучка: t = 0 у носа, 1 на кончике
+  const R = t => 0.006 + 0.13 * Math.pow(1 - t, 1.35) * (0.82 + 0.18 * Math.min(1, t / 0.12));
+  const TUB = 110, RAD = 18;
   let seed = 21; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const hair = [], tg = new THREE.Vector3(), q = new THREE.Vector3();
-  for (let n = 0; n < 900; n++) {
-    const t = rnd(), r = R(t), a = rnd() * Math.PI * 2;
-    curve.getPointAt(t, c); curve.getTangentAt(t, tg);
-    q.set(0, Math.cos(a), Math.sin(a)).multiplyScalar(r * 0.95);
-    const sx = c.x + q.x, sy = c.y + q.y * 0.85, sz = c.z + q.z;
-    const len = 0.04 + rnd() * 0.09, dir = t < 0.5 ? -1 : 1;
-    hair.push(sx, sy, sz, sx + tg.x * len * dir + (rnd() - 0.5) * 0.03, sy + tg.y * len * dir + (rnd() - 0.5) * 0.04, sz + tg.z * len * dir);
+  for (const s of [-1, 1]) {
+    const curve = new THREE.CatmullRomCurve3([
+      [0.07, -0.03, 0.03], [0.3, -0.06, -0.02], [0.68, -0.01, -0.15], [1.12, 0.1, -0.3],
+    ].map(([x, y, z]) => new THREE.Vector3(x * s, y, z)));
+    const geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false);
+    const p = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let i = 0; i <= TUB; i++) {
+      const t = i / TUB, r = R(t);
+      curve.getPointAt(t, c);
+      for (let j = 0; j <= RAD; j++) {
+        const k = i * (RAD + 1) + j;
+        v.fromBufferAttribute(p, k).sub(c);
+        v.y *= 0.88;
+        p.setXYZ(k, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
+      }
+    }
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, mat));
+    // круглый торец у носа
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(R(0), 24, 16), mat);
+    cap.scale.y = 0.88; cap.position.copy(curve.getPointAt(0));
+    g.add(cap);
+    // волоски, торчащие к кончику
+    const hair = [], tg = new THREE.Vector3(), q = new THREE.Vector3();
+    for (let n = 0; n < 500; n++) {
+      const t = Math.pow(rnd(), 0.8), r = R(t), a = rnd() * Math.PI * 2;
+      curve.getPointAt(t, c); curve.getTangentAt(t, tg);
+      q.set(0, Math.cos(a), Math.sin(a)).multiplyScalar(r * 0.95);
+      const sx = c.x + q.x, sy = c.y + q.y * 0.88, sz = c.z + q.z, len = 0.04 + rnd() * 0.09;
+      hair.push(sx, sy, sz, sx + tg.x * len + (rnd() - 0.5) * 0.03, sy + tg.y * len + (rnd() - 0.5) * 0.04, sz + tg.z * len);
+    }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hair, 3));
+    g.add(new THREE.LineSegments(hg, hairMat));
   }
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hair, 3));
-  g.add(new THREE.LineSegments(hg, new THREE.LineBasicMaterial({ color: 0xd9822e })));
   return g;
 }
 
@@ -472,7 +481,9 @@ function buildSailor() {
     new THREE.MeshStandardMaterial({ color: 0xd06a10, roughness: 1 }));
   string.position.y = TOP + 0.006;
   cap.add(crown, band, pom, string);
-  cap.userData.hat = { y: 0.0, z: -0.56, rx: 0.16, rz: -0.07 };
+  cap.userData.hat = { y: 0.04, z: -0.56, rx: 0.16, rz: -0.07 };
+  // невидимая голова тут не нужна (за головой у бескозырки ничего нет), а наклонённый верх она протыкала
+  g.userData.noOcc = true;
   g.add(cap);
   // помпон: положение по верху шапки (x, z), скорость; длина нитки
   g.userData.pom = { mesh: pom, string, top: TOP, r: PR, len: 0.3, x: 0, z: 0, vx: 0, vz: 0 };
@@ -789,6 +800,14 @@ async function main() {
   const hole = new THREE.Mesh(holeGeo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
   hole.frustumCulled = false; hole.renderOrder = 0; hole.visible = false;
   scene.add(hole);
+  // заглушка рта: тот же веер, но на живой глубине и белый, когда рот надо спрятать (mouth: 'cover')
+  const coverPos = new Float32Array((LIPS_IN.length + 1) * 3);
+  const coverGeo = new THREE.BufferGeometry();
+  coverGeo.setAttribute('position', new THREE.BufferAttribute(coverPos, 3).setUsage(THREE.DynamicDrawUsage));
+  coverGeo.setIndex(holeGeo.index);
+  const mouthCover = new THREE.Mesh(coverGeo, new THREE.MeshBasicMaterial({ color: 0xe2dfda, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  mouthCover.frustumCulled = false; mouthCover.renderOrder = 1; mouthCover.visible = false;
+  scene.add(mouthCover);
 
   // лицо как преграда (только глубина, чуть ближе к камере): для масок, где предмет не должен залезать на лицо
   // у сетки лица дырки на месте глаз: добавляем веер по контуру лица от кончика носа, чтобы закрыть и их
@@ -1048,7 +1067,9 @@ async function main() {
       const turn = 1 - THREE.MathUtils.smoothstep(yaw, 74, 88);
 
       // грим
-      face.visible = hole.visible = !!m.paint && a * turn > 0.001;
+      face.visible = !!m.paint && a * turn > 0.001;
+      hole.visible = face.visible && m.mouth !== 'cover';
+      mouthCover.visible = face.visible && m.mouth === 'cover';
       faceOcc.visible = !!m.faceOcc && a * turn > 0.001;
       if (face.visible || faceOcc.visible) {
         pos.set(pts.subarray(0, N_MESH * 3));
@@ -1071,13 +1092,23 @@ async function main() {
         });
         holePos[0] = cx; holePos[1] = cy; holePos[2] = HOLE_Z;
         holeGeo.attributes.position.needsUpdate = true;
+        if (mouthCover.visible) {
+          let cz = 0;
+          LIPS_IN.forEach((li, k) => {
+            coverPos.set([pts[li * 3], pts[li * 3 + 1], pts[li * 3 + 2]], (k + 1) * 3);
+            cz += pts[li * 3 + 2] / LIPS_IN.length;
+          });
+          coverPos.set([cx, cy, cz], 0);
+          coverGeo.attributes.position.needsUpdate = true;
+          mouthCover.material.opacity = a * turn;
+        }
       }
       // нос
       nose.visible = !!m.nose && a * turn > 0.001;
       if (nose.visible) {
-        const r = faceW * 0.1, an = a * turn;
+        const r = faceW * 0.1 * (m.noseSize || 1), an = a * turn;
         const pop = 1 + 0.25 * Math.sin(Math.min(1, a) * Math.PI);    // лёгкий «чпок» при появлении
-        nose.position.copy(pt(P_NOSE)).addScaledVector(n, r * 0.35);
+        nose.position.copy(pt(P_NOSE)).addScaledVector(n, Math.min(r * 0.35, faceW * 0.04));
         nose.scale.set(r * an * pop, r * 0.93 * an * pop, r * 0.95 * an * pop);
         nose.material.opacity = Math.min(1, an * 2);
       }
@@ -1097,6 +1128,7 @@ async function main() {
         // точка лица в осях головы
         const loc = i => { pt(i).sub(hMid); return L.set(V.dot(hX), V.dot(hY), V.dot(hZ)).divideScalar(faceW); };
         for (const [id, g] of Object.entries(props)) g.visible = g === pr;
+        occluder.visible = !pr.userData.noOcc;
         const ease = 1 - Math.pow(1 - Math.min(1, ap), 3);
         setOpacity(pr, Math.min(1, ap * 2));
         const top = loc(P_FOREHEAD).clone();
@@ -1227,7 +1259,7 @@ async function main() {
           bgU.fr.value.set(r, r);
         }
       }
-    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; headG.visible = false; faceOcc.visible = false; }
+    } else { face.visible = hole.visible = nose.visible = mouthCover.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; headG.visible = false; faceOcc.visible = false; }
 
     applyCrop(dt);
     renderer.render(scene, camera);
