@@ -109,7 +109,7 @@ function seedState() {
     groups: GROUP_SEED.map(g => ({ ...g })),
     items: ITEM_SEED.map(([text, rarity, group, kind, target]) => ({
       id: uid(), text, rarity, group, kind, target,
-      weight: 1, active: true, pinned: false, tags: [], note: '', durationSec: 0,
+      weight: 1, active: true, pinned: false, tags: [], note: '', durationSec: 0, mask: '',
       createdAt: now, activatedAt: now, benchedAt: null, rolls: 0, lastRoll: null
     })),
     history: [],
@@ -204,6 +204,7 @@ function normalize(obj) {
     pinned: !!it.pinned,
     pausedByGroup: !!it.pausedByGroup,
     durationSec: Math.max(0, Math.min(86400, Math.round(Number(it.durationSec) || 0))),
+    mask: String(it.mask || '').slice(0, 40),
     tags: Array.isArray(it.tags) ? it.tags.map(String) : [],
     note: String(it.note || ''),
     createdAt: Number(it.createdAt) || now,
@@ -525,6 +526,7 @@ function cardHTML(it) {
     chips.push(`<span class="chip">${KIND_LABEL[it.kind]}</span>`);
   }
   if (it.durationSec) chips.push(`<span class="chip chip--timer" title="таймер на оверлее"><svg class="ic" aria-hidden="true"><use href="#i-timer"></use></svg>${fmtDur(it.durationSec)}</span>`);
+  if (it.mask) chips.push(`<span class="chip chip--mask" title="маска на вебку">Маска: ${esc(maskLabel(it.mask))}</span>`);
   if (it.rolls) chips.push(`<span class="chip" title="сколько раз выпадало">⟳ ${it.rolls}</span>`);
   if (ui.sort === 'age') chips.push(`<span class="chip" title="в базе">${ageLabel(it.createdAt)}</span>`);
   it.tags.forEach(t => chips.push(`<span class="chip">#${esc(t)}</span>`));
@@ -781,6 +783,10 @@ function openEditor(it) {
       <button class="btn btn--sm" id="f-dguess" type="button" hidden></button>
     </div>
     <div class="field-hint" id="f-dhint"></div>
+    <label class="field"><span>Маска на вебку</span>
+      <select id="f-mask"><option value="">— без маски —</option><option value="random"${it.mask === 'random' ? ' selected' : ''}>Случайная</option>${
+        maskCat.concat(it.mask && it.mask !== 'random' && !maskById(it.mask) ? [{ id: it.mask, title: it.mask }] : [])
+          .map(k => `<option value="${esc(k.id)}"${k.id === it.mask ? ' selected' : ''}>${esc(k.title || k.id)}${k.on === false ? ' (выключена)' : ''}</option>`).join('')}</select></label>
     <label class="field"><span>Теги через запятую</span>
       <input type="text" id="f-tags" value="${esc(it.tags.join(', '))}" placeholder="например: голос, физуха, долгое"></label>
     <label class="field"><span>Заметка для себя</span>
@@ -806,6 +812,7 @@ function openEditor(it) {
   const dMin = m.el.querySelector('#f-dmin'), dSec = m.el.querySelector('#f-dsec');
   const dGuess = m.el.querySelector('#f-dguess'), dHint = m.el.querySelector('#f-dhint');
   const kindSel = m.el.querySelector('#f-kind'), textEl = m.el.querySelector('#f-text');
+  const maskSel = m.el.querySelector('#f-mask');
   const readDur = () => Math.max(0, Math.round((Number(dMin.value) || 0) * 60 + (Number(dSec.value) || 0)));
   function refreshTimer() {
     const cur = readDur(), guess = guessDuration(textEl.value);
@@ -815,10 +822,14 @@ function openEditor(it) {
     dHint.textContent = onOverlay
       ? (cur ? `На оверлее модификаторов с таймером ${fmtDur(cur)}, потом сама исчезнет.` : 'На оверлее модификаторов без таймера — висит, пока не снимешь.')
       : 'Без таймера и не модификатор — на оверлей не попадает.';
+    const mk = maskSel.value;
+    if (mk) dHint.textContent = `Маска «${maskLabel(mk)}» на вебке ${cur ? fmtDur(cur) : 'на время по умолчанию для маски (' + (mk === 'random' ? 'у каждой своё' : fmtDur(maskDur(mk))) + ')'}`
+      + ', плашка на оверлее с таймером. Новая маска сменяет прошлую.';
   }
   dGuess.onclick = () => { const g = guessDuration(textEl.value); dMin.value = Math.floor(g / 60) || ''; dSec.value = g % 60 || ''; refreshTimer(); };
   [dMin, dSec, textEl].forEach(el => el.addEventListener('input', refreshTimer));
   kindSel.addEventListener('change', refreshTimer);
+  maskSel.addEventListener('change', refreshTimer);
   refreshTimer();
   grpSel.onchange = () => {
     if (grpSel.value !== '__new') return;
@@ -861,6 +872,7 @@ function openEditor(it) {
     it.tags = m.el.querySelector('#f-tags').value.split(',').map(s => s.trim()).filter(Boolean);
     it.note = m.el.querySelector('#f-note').value.trim();
     it.durationSec = Math.min(86400, readDur());
+    it.mask = maskSel.value;
     it.pinned = m.el.querySelector('#f-pinned').checked;
     setActive(it, m.el.querySelector('#f-active').checked);
     if (isNew) state.items.push(it);
@@ -875,7 +887,7 @@ function newCard() {
   openEditor({
     id: uid(), text: '', rarity: ui.rarityFilter || 'common', group: null,
     kind: 'chaos', target: 'streamer', weight: 1, active: true, pinned: false,
-    tags: [], note: '', durationSec: 0, createdAt: now, activatedAt: now, benchedAt: null, rolls: 0, lastRoll: null
+    tags: [], note: '', durationSec: 0, mask: '', createdAt: now, activatedAt: now, benchedAt: null, rolls: 0, lastRoll: null
   });
 }
 
@@ -1452,7 +1464,27 @@ function guessDuration(text) {
   return 0;
 }
 
-function showsOnOverlay(it) { return it.kind === 'mod' || it.durationSec > 0; }
+// ============================================================
+// МАСКИ НА ВЕБКУ (masks.html в OBS). Каталог — data/masks.json, у карточки поле mask: '' | 'random' | id маски.
+// Выпала карточка с маской — маска уходит в тот же список модификаторов (поля mask/maskTitle),
+// masks.html его слушает и надевает маску на время таймера. Новая маска сменяет прошлую.
+// ============================================================
+let maskCat = [];
+fetch('data/masks.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+  .then(d => { if (d && Array.isArray(d.masks)) maskCat = d.masks.filter(m => m && m.id); }).catch(() => {});
+const maskById = id => maskCat.find(m => m.id === id);
+const maskLabel = id => id === 'random' ? 'случайная' : ((maskById(id) || {}).title || id);
+const maskDur = id => ((maskById(id) || {}).durationSec) || 300;
+// случайная — из включённых в каталоге, по возможности не та, что надета сейчас
+function pickMask(mask, avoid) {
+  if (mask !== 'random') return { id: mask, title: maskLabel(mask) };
+  const on = maskCat.filter(m => m.on !== false);
+  const pool = on.length > 1 ? on.filter(m => m.id !== avoid) : on;
+  const m = pool[Math.floor(Math.random() * pool.length)];
+  return m ? { id: m.id, title: m.title || m.id } : null;
+}
+
+function showsOnOverlay(it) { return it.kind === 'mod' || it.durationSec > 0 || !!it.mask; }
 
 // Модификатор без таймера сам уходит через settings.modHideMin минут после выпадения.
 // Считаем от startedAt, а не от сохранённого hideAt — так настройка действует и на уже висящие.
@@ -1518,15 +1550,19 @@ function modsPublish(mods) {
 function announceMod(it) {
   if (!showsOnOverlay(it)) return;
   const r = rarity(it.rarity), g = group(it.group), now = Date.now();
-  const mod = {
-    id: uid(), cardId: it.id, text: it.text, kind: it.kind, kindLabel: KIND_LABEL[it.kind],
-    group: g ? g.name : '', rarity: r.name, color: r.color, target: TARGET_LABEL[it.target],
-    durationSec: it.durationSec || 0, startedAt: now, endsAt: it.durationSec ? now + it.durationSec * 1000 : null
-  };
   modsAdopt(modsReadLocal());
+  const mk = it.mask ? pickMask(it.mask, (modsBox.mods.find(m => m.mask) || {}).mask) : null;
+  const dur = it.durationSec || (mk ? maskDur(mk.id) : 0);
+  const mod = {
+    id: uid(), cardId: it.id, text: it.mask === 'random' && mk ? `${it.text}: ${mk.title}` : it.text,
+    kind: it.kind, kindLabel: KIND_LABEL[it.kind],
+    group: g ? g.name : '', rarity: r.name, color: r.color, target: TARGET_LABEL[it.target],
+    durationSec: dur, startedAt: now, endsAt: dur ? now + dur * 1000 : null,
+    mask: mk ? mk.id : '', maskTitle: mk ? mk.title : ''
+  };
   // новый модификатор сменяет прошлый (на оверлее всегда одна плашка модификатора);
-  // карточки с таймером других типов висят рядом. Та же карточка ещё раз — таймер заново.
-  modsPublish([mod, ...modsBox.mods.filter(m => m.cardId !== it.id && !(it.kind === 'mod' && m.kind === 'mod'))]);
+  // новая маска сменяет прошлую; карточки с таймером других типов висят рядом. Та же карточка ещё раз — таймер заново.
+  modsPublish([mod, ...modsBox.mods.filter(m => m.cardId !== it.id && !(it.kind === 'mod' && m.kind === 'mod') && !(mk && m.mask))]);
 }
 function modsRemove(id) { modsPublish(modsBox.mods.filter(m => m.id !== id)); }
 function modsAddTime(id, sec) {

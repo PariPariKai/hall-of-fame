@@ -647,7 +647,8 @@ function cleanMod(m) {
   return {id: str(m.id, 40), cardId: str(m.cardId, 40), text: str(m.text, 300), kind: str(m.kind, 20), kindLabel: str(m.kindLabel, 40),
     group: str(m.group, 60), rarity: str(m.rarity, 40), color: /^#[0-9a-f]{3,8}$/i.test(m.color || '') ? m.color : '#FAC775',
     target: str(m.target, 30), durationSec: Math.max(0, Math.min(86400, Math.round(Number(m.durationSec) || 0))),
-    startedAt: t(m.startedAt), endsAt: t(m.endsAt), hideAt: t(m.hideAt)};
+    startedAt: t(m.startedAt), endsAt: t(m.endsAt), hideAt: t(m.hideAt),
+    mask: /^[a-z0-9_-]{1,40}$/i.test(m.mask || '') ? m.mask : '', maskTitle: str(m.maskTitle, 60)};
 }
 function modsBroadcast() {
   const data = `data: ${JSON.stringify(mods)}\n\n`;

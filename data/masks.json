@@ -1,0 +1,6 @@
+{
+  "masks": [
+    { "id": "clown", "title": "Клоун", "on": true, "durationSec": 300 },
+    { "id": "eyes", "title": "Глазастик", "on": true, "durationSec": 300 }
+  ]
+}

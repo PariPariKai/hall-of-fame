@@ -331,6 +331,36 @@ async function main() {
   window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU }) };
   if (qs.get('time')) set(cur, +qs.get('time'));
 
+  // ---------- маски с хаос-рулетки ----------
+  // cards.html кладёт выпавшую карточку в список модификаторов (тот же, что у mods.html), у карточки с маской есть поле mask.
+  // Список приходит тремя путями: BroadcastChannel и localStorage (рулетка в том же браузере) и мост (рулетка в Brave, маски в OBS).
+  // Надета самая свежая живая маска из списка; сняли карточку или вышел таймер — маска уходит.
+  // ?bridge=http://127.0.0.1:PORT — другой порт моста, ?bridge=0 — без моста.
+  const BRIDGE = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(qs.get('bridge') || '') ? qs.get('bridge') : 'http://127.0.0.1:3777';
+  let modsBox = { mods: [], updatedAt: 0 }, fromRoulette = '';
+  function applyRoulette() {
+    const now = Date.now();
+    const live = modsBox.mods.filter(m => m.mask && MASKS[m.mask] && (m.endsAt ? m.endsAt > now : !(m.hideAt && m.hideAt <= now)))
+      .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0];
+    if (live) {
+      const key = live.id + ':' + (live.endsAt || 0);
+      if (key !== fromRoulette) { fromRoulette = key; set(live.mask, live.endsAt ? (live.endsAt - now) / 1000 : 0); }
+    } else if (fromRoulette) { fromRoulette = ''; set('none'); }
+  }
+  function adoptMods(box) {
+    if (!box || !Array.isArray(box.mods) || (box.updatedAt || 0) <= (modsBox.updatedAt || 0)) return;
+    modsBox = { mods: box.mods, updatedAt: box.updatedAt };
+    applyRoulette();
+  }
+  try { adoptMods(JSON.parse(localStorage.getItem('ppk_mods_v1'))); } catch (e) {}
+  try { new BroadcastChannel('ppk-mods').onmessage = e => adoptMods(e.data); } catch (e) {}
+  addEventListener('storage', e => { if (e.key === 'ppk_mods_v1') try { adoptMods(JSON.parse(e.newValue)); } catch (err) {} });
+  if (qs.get('bridge') !== '0' && typeof EventSource !== 'undefined') {
+    const es = new EventSource(BRIDGE + '/api/mods/events');
+    es.onmessage = e => { try { adoptMods(JSON.parse(e.data)); } catch (err) {} };
+  }
+  setInterval(applyRoulette, 1000);
+
   // ---------- кадр ----------
   const filt = new OneEuro(478 * 3);
   const raw = new Float32Array(478 * 3);
