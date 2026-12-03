@@ -28,13 +28,14 @@ const MASKS = {
   none:  { title: 'Без маски' },
   clown: { title: 'Клоун', paint: 'clown', nose: true },
   eyes:  { title: 'Глазастик', warp: 0.55 },
-  // деформации всего лица: mode 1 — шар (центр увеличен), mode 2 — сжатие по высоте (k > 0) или вытягивание (k < 0);
+  // деформации всего лица: mode 1 — шар (центр увеличен), mode 2 — сжатие по высоте (k > 0) или вытягивание (k < 0),
+  // mode 3 — черты лица (глаза, нос, рот) уменьшены в 1 + k раз, контур лица на месте;
   // rx, ry — размер области в половинах ширины и высоты лица
   ball:    { title: 'Надутый',    face: { mode: 1, k: 0.58, rx: 1.5, ry: 1.35 } },
   squish:  { title: 'Сплющенный', face: { mode: 2, k: 0.65, rx: 1.7,  ry: 1.9 } },
   stretch: { title: 'Вытянутый',  face: { mode: 2, k: -0.5, rx: 1.6, ry: 2.0 } },
   mouth:   { title: 'Большой рот', mouthWarp: 0.62 },
-  tiny:    { title: 'Крошка',     face: { mode: 1, k: -0.45, rx: 1.6, ry: 1.45 } },
+  tiny:    { title: 'Крошка',     face: { mode: 3, k: 0.58, rx: 1.0, ry: 0.86 } },
   // 3D на голове: props — набор предметов (строится в buildProps)
   santa:   { title: 'Санта', props: 'santa' },
   dog:     { title: 'Пёсик', props: 'dog' },
@@ -228,7 +229,13 @@ vec2 faceWarp(vec2 uv){
   if (d2 >= 1.0) return uv;
   float w = 1.0 - d2;
   if (fmode < 1.5) q *= 1.0 - fk * w;
-  else { w *= w; q.y *= 1.0 + fk * w; q.x *= 1.0 - 0.5 * fk * w; }
+  else if (fmode < 2.5) { w *= w; q.y *= 1.0 + fk * w; q.x *= 1.0 - 0.5 * fk * w; }
+  else {
+    // середина (глаза, нос, рот) уменьшена целиком в 1 + fk раз, кожа вокруг растянута, контур лица на месте.
+    // fk не больше 0.9 (при 0.3 в smoothstep), иначе кожа рвётся полосами
+    float s = smoothstep(0.3, 1.0, sqrt(d2));
+    q *= 1.0 + fk * (1.0 - s);
+  }
   return fc + (q.x * fr.x * fu + q.y * fr.y * fv) / size;
 }
 vec2 bulge(vec2 uv, vec2 c, float r, float k){
@@ -753,7 +760,12 @@ async function main() {
         const across = px(eb.clone().sub(ea)), along = px(top.clone().sub(bot));
         const halfH = along.length() / 2, halfW = Math.max(across.length() / 2, halfH * 0.7);
         bgU.fu.value.copy(across).normalize();
-        if (fw) {
+        if (fw && fw.mode === 3) {
+          // центр черт лица: среднее глаз и рта (около носа)
+          const e1 = toUv(33, new THREE.Vector2()), e2 = toUv(263, new THREE.Vector2()), mo = toUv(13, new THREE.Vector2());
+          bgU.fc.value.copy(e1).add(e2).add(mo).multiplyScalar(1 / 3);
+          bgU.fr.value.set(halfW * fw.rx, halfH * fw.ry);
+        } else if (fw) {
           bgU.fc.value.copy(top).add(bot).multiplyScalar(0.5);
           bgU.fr.value.set(halfW * fw.rx, halfH * fw.ry);
         } else {
