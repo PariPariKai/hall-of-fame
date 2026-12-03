@@ -43,7 +43,7 @@ const MASKS = {
   // faceOcc: лицо закрывает предмет (волосы афро не лезут на лоб и щёки)
   afro:    { title: 'Афро', props: 'afro', faceOcc: true },
   // mouth: 'cover' — рот всегда закрыт гримом (не просвечивает, даже если открыть); noseSize — размер носа
-  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, noseSize: 1.75, mouth: 'cover', props: 'sadclown' },
+  sadclown: { title: 'Грустный клоун', paint: 'sad', nose: true, noseSize: 1.75, props: 'sadclown' },
   sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailor' },
   // глаза навыкате и лицо вширь (at: 'mouth' — центр деформации у рта)
   wow:     { title: 'Удивлёныш', warp: 0.6, face: { mode: 2, k: 0.42, rx: 1.6, ry: 1.25, at: 'mouth' } },
@@ -183,7 +183,7 @@ function painter(uv, S = 1024) {
   return { c, g, P, avg, dist, norm, scaled, path, soft, up, side, eyes, base, cut };
 }
 
-// грим «Грустный клоун»: белое лицо и губы, чёрные капли вокруг глаз (рот прячут усы)
+// грим «Грустный клоун»: белое лицо и губы, чёрные капли вокруг глаз (верхнюю губу прячут усы, открытый рот виден под ними)
 function paintSadClown(uv) {
   const h = painter(uv), { g, soft } = h;
   h.base('rgba(245, 242, 237, 0.96)');
@@ -198,7 +198,7 @@ function paintSadClown(uv) {
     });
   }
   soft(3, () => { g.fillStyle = 'rgba(248, 246, 242, 0.98)'; h.path(h.scaled(LIPS_OUT, 1.15, 1.3)); g.fill(); });
-  h.cut(false);
+  h.cut();
   return h.c;
 }
 
@@ -367,13 +367,28 @@ function buildPeakCap() {
   const g = new THREE.Group();
   const cloth = new THREE.MeshPhysicalMaterial({ color: 0x4a2a22, roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0x8a5a48), sheenRoughness: 0.5, side: THREE.DoubleSide });
   const red = new THREE.MeshStandardMaterial({ color: 0xc0262e, roughness: 0.75, side: THREE.DoubleSide });
-  const crown = new THREE.Mesh(fluffy(new THREE.SphereGeometry(0.7, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.55), 0.005), cloth);
-  crown.scale.set(1.05, 0.42, 1.12); crown.position.y = 0.1;
-  // низ тульи (от края до околыша), чтобы снизу не было видно пустоты
-  const under = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.73, 64).rotateX(Math.PI / 2).scale(1, 1, 1.1), cloth);
-  under.position.y = 0.054;
-  const piping = new THREE.Mesh(new THREE.TorusGeometry(0.725, 0.014, 10, 96).rotateX(Math.PI / 2).scale(1, 1, 1.1), red);
-  piping.position.y = 0.054;
+  // тулья «аэродром»: широкая мягкая подушка, края осели по бокам, вмятины и волны — старая мятая кепка
+  const crumple = v => {
+    const th = Math.atan2(v.z, v.x), rr = Math.hypot(v.x, v.z), edge = THREE.MathUtils.smoothstep(rr, 0.35, 0.8);
+    const k = 1 + (0.05 * Math.sin(4 * th + 1.3) + 0.03 * Math.sin(7 * th + 0.4)) * edge;
+    v.x *= k; v.z *= k * 1.12;
+    v.y += (0.035 * Math.sin(3 * th + 0.7) + 0.02 * Math.sin(5 * th + 2.1)) * edge
+      - 0.07 * edge * edge * Math.cos(th) ** 2 - 0.05 * edge * edge * Math.max(0, -Math.sin(th))
+      - 0.03 * Math.exp(-((v.x - 0.25) ** 2 + (v.z + 0.1) ** 2) * 12) * (v.y > 0.25 ? 1 : 0);   // вмятина сверху
+    v.z += 0.07 * edge;   // тулья выдаётся вперёд над козырьком
+    return v;
+  };
+  const prof = [[0.5, 0.06], [0.66, 0.04], [0.78, 0.06], [0.84, 0.12], [0.83, 0.2], [0.72, 0.3], [0.48, 0.37], [0.22, 0.4], [0, 0.405]]
+    .map(([x, y]) => new THREE.Vector2(x, y));
+  const cg = new THREE.LatheGeometry(prof, 96);
+  const cp = cg.attributes.position, tv = new THREE.Vector3();
+  for (let i = 0; i < cp.count; i++) { crumple(tv.fromBufferAttribute(cp, i)); cp.setXYZ(i, tv.x, tv.y, tv.z); }
+  cg.computeVertexNormals();
+  const crown = new THREE.Mesh(fluffy(cg, 0.005), cloth);
+  // красный кант по шву тульи (по смятому краю)
+  const seam = [];
+  for (let i = 0; i < 96; i++) { const a = i / 96 * Math.PI * 2; seam.push(crumple(new THREE.Vector3(Math.cos(a) * 0.84, 0.12, Math.sin(a) * 0.84))); }
+  const piping = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seam, true), 192, 0.014, 8, true), red);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.13, 64, 1, true).scale(1, 1, 1.15), red);
   band.position.y = -0.008;
   // козырёк: полумесяц от низа околыша, спереди шире и опущен
@@ -394,7 +409,7 @@ function buildPeakCap() {
   const button = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 14),
     new THREE.MeshPhysicalMaterial({ color: 0xd4a640, metalness: 1, roughness: 0.3 }));
   button.position.set(0.52 * Math.sin(1.05), -0.03, 0.52 * 1.15 * Math.cos(1.05) + 0.01);
-  g.add(crown, under, piping, band, visor, edge, button);
+  g.add(crown, piping, band, visor, edge, button);
   g.userData.hat = { y: -0.06, z: -0.56, rx: -0.12, rz: 0.12 };
   return g;
 }
@@ -798,7 +813,8 @@ async function main() {
   holeGeo.setAttribute('position', new THREE.BufferAttribute(holePos, 3).setUsage(THREE.DynamicDrawUsage));
   holeGeo.setIndex(LIPS_IN.flatMap((_, k) => [0, k + 1, (k + 1) % LIPS_IN.length + 1]));
   const hole = new THREE.Mesh(holeGeo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
-  hole.frustumCulled = false; hole.renderOrder = 0; hole.visible = false;
+  // renderOrder 0.5: дырка идёт после непрозрачных 3D-предметов, поэтому вырезает только грим, а усы поверх рта не режет
+  hole.frustumCulled = false; hole.renderOrder = 0.5; hole.visible = false;
   scene.add(hole);
   // заглушка рта: тот же веер, но на живой глубине и белый, когда рот надо спрятать (mouth: 'cover')
   const coverPos = new Float32Array((LIPS_IN.length + 1) * 3);
@@ -1153,8 +1169,8 @@ async function main() {
           if (!pm.started) { pm.started = true; hvPrev.copy(hv); }
           ha.copy(hv).sub(hvPrev).divideScalar(sd).clampLength(0, 60).applyQuaternion(qInv);
           hvPrev.copy(hv);
-          const ax = G3.x * 30 - ha.x * 0.5 - pm.x * 5 - pm.vx * 2.5;
-          const az = G3.z * 30 - ha.z * 0.5 - pm.z * 5 - pm.vz * 2.5;
+          const ax = G3.x * 80 - ha.x * 1.2 - pm.x * 3 - pm.vx * 1.4;
+          const az = G3.z * 80 - ha.z * 1.2 - pm.z * 3 - pm.vz * 1.4;
           pm.vx += ax * sd; pm.vz += az * sd;
           const ox = pm.x, oz = pm.z;
           pm.x += pm.vx * sd; pm.z += pm.vz * sd;
