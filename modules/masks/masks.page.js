@@ -166,7 +166,9 @@ void main(){
 async function openCamera(deviceId) {
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.autoplay = true;
-  const constraints = { audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } };
+  // ?fps=30 — если 60 к/с тяжело для ПК; ?res=720 — 1280×720
+  const fps = +qs.get('fps') || 60, hd = qs.get('res') === '720';
+  const constraints = { audio: false, video: { width: { ideal: hd ? 1280 : 1920 }, height: { ideal: hd ? 720 : 1080 }, frameRate: { ideal: fps } } };
   if (deviceId) constraints.video.deviceId = { exact: deviceId };
   video.srcObject = await navigator.mediaDevices.getUserMedia(constraints);
   await video.play();
@@ -201,6 +203,14 @@ async function openSource() {
   }
   return video;
 }
+// что камера реально отдаёт: «1920×1080 @ 60»
+function camMode() {
+  const tr = source_?.srcObject?.getVideoTracks?.()[0];
+  if (!tr) return 'картинка';
+  const s = tr.getSettings();
+  return `камера ${s.width}×${s.height} @ ${Math.round(s.frameRate || 0)}`;
+}
+let source_ = null;
 const srcSize = el => el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight]
   : el instanceof HTMLImageElement ? [el.naturalWidth, el.naturalHeight] : [el.width, el.height];
 
@@ -214,7 +224,8 @@ async function main() {
   });
 
   say('Включаю камеру…');
-  const source = await openSource();
+  const source = source_ = await openSource();
+  if (DEBUG) { const tr = source.srcObject?.getVideoTracks?.()[0]; if (tr) console.log('Камера:', tr.label, tr.getSettings(), tr.getCapabilities?.()); }
   say('');
 
   // ---------- поворот кадра ----------
@@ -438,7 +449,7 @@ async function main() {
     } else { face.visible = nose.visible = false; bgU.strength.value = 0; }
 
     renderer.render(scene, camera);
-    hud.stat(fps, detMs, st, `поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}`);
+    hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}`);
   }
 
   // кадр по приходу нового кадра камеры, иначе по экрану

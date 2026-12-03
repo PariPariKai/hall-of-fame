@@ -13,6 +13,7 @@
     masks.html?mask=clown   — сразу включить маску (clown, eyes)
     masks.html?mirror       — зеркально
     masks.html?cam=Logitech — камера по части названия
+    masks.html?fps=30       — 30 к/с вместо 60 (если тяжело); ?res=720 — 1280×720
     masks.html?rotate=270   — повернуть кадр (0, 90, 180, 270); по умолчанию auto: угол по лицу, запоминается
     masks.html?src=URL      — картинка или видео вместо камеры (для тестов)
   Управление из кода: window.masks.set('clown', 300) — маска на 300 с; window.masks.set('none').
@@ -25,8 +26,8 @@
 <div class="hud" id="hud" hidden></div>
 
 <script>
-const VERSION = '2026-12-03.2';
+const VERSION = '2026-12-03.3';
 </script>
-<script type="module" src="modules/masks/masks.page.js?v=2"></script>
+<script type="module" src="modules/masks/masks.page.js?v=3"></script>
 </body>
 </html>
