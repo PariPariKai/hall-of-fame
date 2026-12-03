@@ -1,10 +1,12 @@
 // Вебка с масками (masks.html). Прототип: трекинг MediaPipe Face Landmarker + рендер three.js.
 // План и этапы: docs/MASKS.md
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
-import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
+import { FaceLandmarker, ImageSegmenter, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
 
 const MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
 const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+// отделение человека от фона (без гринскрина): маска «где человек», грузится, только когда фон меняют
+const MP_SEG = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 // Каноническая сетка лица MediaPipe: треугольники и UV-раскладка (по ней рисуется грим)
 const FACE_OBJ = 'https://cdn.jsdelivr.net/gh/google-ai-edge/mediapipe@v0.10.26/mediapipe/modules/face_geometry/data/canonical_face_model.obj';
 
@@ -47,8 +49,9 @@ const MASKS = {
   sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailor' },
   // глаза навыкате и лицо вширь (at: 'mouth' — центр деформации у рта)
   wow:     { title: 'Удивлёныш', warp: 0.6, face: { mode: 2, k: 0.42, rx: 1.6, ry: 1.25, at: 'mouth' } },
-  // голова в летучем пиксельном кубе с щупальцами; открыл рот широко — плюётся огненным шаром
-  ghost:   { title: 'Плакса-куб', props: 'ghost' },
+  // голова в летучем пиксельном кубе с щупальцами; открыл рот широко — плюётся огненным шаром.
+  // bg — свой фон маски (поверх выбранного в панели): cave — огненная пещера
+  ghost:   { title: 'Плакса-куб', props: 'ghost', bg: 'cave' },
 };
 
 // ---------- сообщения и отладка ----------
@@ -732,12 +735,53 @@ vec2 bulge(vec2 uv, vec2 c, float r, float k){
   if (d < 1.0) uv = c + (uv - c) * (1.0 - k * (1.0 - d * d));
   return uv;
 }
+// Замена фона: seg — маска «где человек» (0..1), фон двух слоёв: выбранный в панели (gMode) и фон маски (mMode, проявляется на mMix).
+// Режимы: 0 — как есть, 1 — размытие, 2 — прозрачный (в OBS видно сцену), 3 — картинка, 4 — огненная пещера
+uniform sampler2D seg; uniform float hasSeg; uniform sampler2D blurTex; uniform sampler2D bgImg; uniform vec2 imgScale;
+uniform float gMode; uniform float mMode; uniform float mMix; uniform float time;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// пиксельная пещера: тёмно-красный камень блоками, снизу светится лава, вверх летят искры
+vec3 cave(vec2 uv){
+  float B = size.y / 54.0;
+  vec2 px = floor(uv * size / B);
+  vec3 col = mix(vec3(0.17, 0.04, 0.04), vec3(0.33, 0.09, 0.07), hash(px));
+  col *= 0.7 + 0.55 * hash(floor(px / 5.0) + 3.7);
+  col *= 0.75 + 0.25 * step(0.5, hash(floor(px / vec2(9.0, 3.0)) + 9.1));
+  float rows = size.y / B, y = px.y / rows;
+  float flick = 0.85 + 0.15 * sin(time * 3.1 + px.x * 0.37) * sin(time * 1.7 + px.x * 0.11);
+  col += vec3(1.0, 0.42, 0.08) * exp(-y * 4.0) * 0.75 * flick;
+  col *= 0.55 + 0.45 * (1.0 - y);
+  if (y < 0.07) col = mix(vec3(0.95, 0.38, 0.05), vec3(1.0, 0.78, 0.2), hash(px + floor(time * 3.0)) * (0.6 + 0.4 * flick));
+  for (int k = 0; k < 2; k++) {
+    float cs = 9.0 + float(k) * 4.0;
+    vec2 q = px - vec2(floor(sin(time * 0.7 + px.y * 0.05) * 1.5), floor(time * (7.0 + float(k) * 5.0)));
+    vec2 cell = floor(q / cs);
+    vec2 ep = cell * cs + floor(vec2(hash(cell + 1.3), hash(cell + 7.9)) * cs);
+    if (q == ep && hash(cell + float(k) * 4.4) > 0.55) col = mix(vec3(1.0, 0.55, 0.1), vec3(1.0, 0.9, 0.45), hash(cell + 2.2));
+  }
+  return col;
+}
+// цвет и непрозрачность фона в режиме mode
+vec4 bgOf(float mode, vec3 c, vec2 uv){
+  if (mode < 0.5) return vec4(c, 1.0);
+  if (mode < 1.5) return vec4(texture2D(blurTex, uv).rgb, 1.0);
+  if (mode < 2.5) return vec4(0.0);
+  if (mode < 3.5) return vec4(texture2D(bgImg, (vUv - 0.5) * imgScale + 0.5).rgb, 1.0);
+  return vec4(cave(vUv), 1.0);
+}
 void main(){
   vec2 uv = vUv;
   if (mirror > 0.5) uv.x = 1.0 - uv.x;
   if (fmode > 0.5 && abs(fk) > 0.001) uv = faceWarp(uv);
   if (strength > 0.001) { uv = bulge(uv, eye0, eyeR, strength); uv = bulge(uv, eye1, eyeR, strength); }
-  gl_FragColor = vec4(texture2D(cam, uv).rgb, 1.0);
+  vec3 c = texture2D(cam, uv).rgb;
+  if ((gMode < 0.5 && mMix < 0.001) || hasSeg < 0.5) { gl_FragColor = vec4(c, 1.0); return; }
+  float p = smoothstep(0.35, 0.75, texture2D(seg, vec2(uv.x, 1.0 - uv.y)).r);
+  vec4 b = bgOf(gMode, c, uv);
+  if (mMix > 0.001) b = mix(b, bgOf(mMode, c, uv), mMix);
+  // всё с учётом прозрачности (premultiplied): человек поверх фона
+  float a = p + b.a * (1.0 - p);
+  gl_FragColor = vec4(c * p + b.rgb * b.a * (1.0 - p), a);
 }`;
 // Грим: текстура по UV лица, свет и тени берутся с камеры.
 // Участки, которые смотрят от камеры (дальняя щека при повороте головы), плавно гаснут.
@@ -848,7 +892,7 @@ async function main() {
   const ROTS = ['0', '90', '180', '270'];
   // Поворот и кадр из ссылки применяются один раз, когда ссылка новая (вставили свежую из панели).
   // Потом правки из панели (в OBS — через «Взаимодействовать») живут в памяти этого браузера и ссылкой не сбрасываются.
-  const URL_KEYS = ['rotate', 'zoom', 'aspect', 'fx', 'fy', 'follow'];
+  const URL_KEYS = ['rotate', 'zoom', 'aspect', 'fx', 'fy', 'follow', 'bg'];
   const urlSig = URL_KEYS.map(k => k + '=' + (qs.get(k) ?? '')).join('&');
   const urlApply = URL_KEYS.some(k => qs.has(k)) && localStorage.getItem('masks.urlSeen') !== urlSig;
   localStorage.setItem('masks.urlSeen', urlSig);
@@ -879,11 +923,76 @@ async function main() {
     eye0: { value: new THREE.Vector2() }, eye1: { value: new THREE.Vector2() }, eyeR: { value: 1 }, strength: { value: 0 },
     fc: { value: new THREE.Vector2() }, fu: { value: new THREE.Vector2(1, 0) }, fr: { value: new THREE.Vector2(1, 1) },
     fmode: { value: 0 }, fk: { value: 0 },
+    seg: { value: null }, hasSeg: { value: 0 }, blurTex: { value: null }, bgImg: { value: null }, imgScale: { value: new THREE.Vector2(1, 1) },
+    gMode: { value: 0 }, mMode: { value: 0 }, mMix: { value: 0 }, time: { value: 0 },
   };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({ uniforms: bgU, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false }));
   bg.renderOrder = -1;
   scene.add(bg);
+
+  // ---------- замена фона ----------
+  // Модель отделения человека грузится при первой смене фона. Кадр для неё уменьшен (до 512 по длинной стороне),
+  // маска сглаживается во времени (не мерцает) и идёт в шейдер фона текстурой.
+  const BG_MODES = { none: 0, blur: 1, clear: 2, image: 3, cave: 4 };
+  let segmenter = null, segLoading = false, segMs = 0, segTs = 0;
+  const segCanvas = document.createElement('canvas'), sctx = segCanvas.getContext('2d', { alpha: false });
+  let segAcc = null, segBytes = null, segTex = null;
+  function loadSegmenter() {
+    if (segmenter || segLoading) return;
+    segLoading = true;
+    ImageSegmenter.createFromOptions(files, {
+      baseOptions: { modelAssetPath: MP_SEG, delegate: 'GPU' },
+      runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false,
+    }).then(s => { segmenter = s; }).catch(e => { console.error('фон: модель не загрузилась', e); }).finally(() => { segLoading = false; });
+  }
+  function segment(now) {
+    const k = 512 / Math.max(W, H), sw = Math.round(W * k), sh = Math.round(H * k);
+    if (segCanvas.width !== sw || segCanvas.height !== sh) { segCanvas.width = sw; segCanvas.height = sh; }
+    sctx.drawImage(frameCanvas, 0, 0, sw, sh);
+    const t0 = performance.now();
+    try {
+      segmenter.segmentForVideo(segCanvas, (segTs = Math.max(now, segTs + 1)), res => {
+        const m = res.confidenceMasks?.[0]; if (!m) return;
+        const f = m.getAsFloat32Array(), mw = m.width, mh = m.height;
+        if (!segTex || segTex.image.width !== mw || segTex.image.height !== mh) {
+          segAcc = Float32Array.from(f); segBytes = new Uint8Array(mw * mh);
+          segTex?.dispose();
+          segTex = new THREE.DataTexture(segBytes, mw, mh, THREE.RedFormat, THREE.UnsignedByteType);
+          segTex.minFilter = segTex.magFilter = THREE.LinearFilter; segTex.unpackAlignment = 1;
+          bgU.seg.value = segTex;
+        }
+        for (let i = 0; i < f.length; i++) { segAcc[i] += (f[i] - segAcc[i]) * 0.6; segBytes[i] = segAcc[i] * 255; }
+        segTex.needsUpdate = true; bgU.hasSeg.value = 1;
+      });
+    } catch (e) { return; }
+    segMs += (performance.now() - t0 - segMs) * 0.1;
+  }
+  // размытый фон: кадр в маленьком холсте с размытием, растянутый обратно (дёшево и гладко)
+  const blurCanvas = document.createElement('canvas'), bctx = blurCanvas.getContext('2d', { alpha: false });
+  let blurTex = null;
+  function blurFrame() {
+    const bw = 240, bh = Math.max(8, Math.round(240 * H / W));
+    if (blurCanvas.width !== bw || blurCanvas.height !== bh) {
+      blurCanvas.width = bw; blurCanvas.height = bh;
+      blurTex?.dispose(); blurTex = new THREE.CanvasTexture(blurCanvas); blurTex.minFilter = THREE.LinearFilter; blurTex.generateMipmaps = false;
+      bgU.blurTex.value = blurTex;
+    }
+    bctx.filter = 'blur(5px)';
+    bctx.drawImage(frameCanvas, -12, -12, bw + 24, bh + 24);
+    blurTex.needsUpdate = true;
+  }
+  // картинка фоном: ?bg=https://... ; заполняет кадр с обрезкой краёв
+  let bgImgUrl = '', bgImgAspect = 1;
+  function useBgImage(url) {
+    if (url === bgImgUrl) return;
+    bgImgUrl = url;
+    new THREE.TextureLoader().setCrossOrigin('anonymous').load(url, t => {
+      bgU.bgImg.value?.dispose(); bgU.bgImg.value = t;   // без colorSpace, как и кадр камеры: шейдер отдаёт цвета как есть
+      bgImgAspect = t.image.width / t.image.height;
+    }, undefined, () => console.error('фон: картинка не загрузилась', url));
+  }
+  const bgModeOf = v => /^https?:\/\//.test(v || '') ? 'image' : (v in BG_MODES ? v : 'none');
 
   // сетка лица под грим
   const pos = new Float32Array(N_MESH * 3);
@@ -1027,10 +1136,12 @@ async function main() {
   // Хранится в localStorage этого браузера; для OBS всё уходит в ссылку (см. панель ?debug).
   const VIEW_KEY = 'masks.view';
   const ASPECTS = { cam: 0, '1:1': 1, '4:5': 4 / 5, '3:4': 3 / 4, '9:16': 9 / 16, '16:9': 16 / 9, '4:3': 4 / 3 };
-  const VIEW_DEF = { zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false };
+  // bg — фон: none, blur, clear (прозрачный) или ссылка на картинку
+  const VIEW_DEF = { zoom: 1, aspect: 'cam', x: 0.5, y: 0.5, follow: false, bg: 'none' };
   const view = Object.assign({}, VIEW_DEF,
     urlApply ? {} : (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; } catch (e) { return {}; } })());
   if (urlApply) {
+    if (qs.has('bg')) view.bg = qs.get('bg');
     if (qs.has('zoom')) view.zoom = +qs.get('zoom') || 1;
     if (qs.has('aspect')) view.aspect = qs.get('aspect');
     if (qs.has('fx')) view.x = +qs.get('fx');
@@ -1073,6 +1184,7 @@ async function main() {
     if (view.aspect !== 'cam') p.set('aspect', view.aspect);
     if (!view.follow && (view.zoom > 1.001 || view.aspect !== 'cam')) { p.set('fx', view.x.toFixed(3)); p.set('fy', view.y.toFixed(3)); }
     if (view.follow) p.set('follow', '1');
+    if (view.bg && view.bg !== 'none') p.set('bg', view.bg);
     const s = p.toString();
     return location.origin + location.pathname + (s ? '?' + s : '');
   }
@@ -1177,6 +1289,23 @@ async function main() {
     if (cur !== want) { fade -= dt / 0.25; if (fade <= 0) { fade = 0; cur = want; } }
     else fade = Math.min(1, fade + dt / 0.35);
     const m = MASKS[cur], a = fade * presence;
+
+    // фон: выбранный в панели + свой фон маски (проявляется вместе с маской, лицо для него не нужно)
+    const gMode = bgModeOf(view.bg), mMode = m.bg ? bgModeOf(m.bg) : 'none';
+    const mMix = mMode !== 'none' ? fade : 0;
+    bgU.gMode.value = BG_MODES[gMode]; bgU.mMode.value = BG_MODES[mMode]; bgU.mMix.value = mMix;
+    bgU.time.value = now / 1000;
+    if (gMode !== 'none' || mMix > 0) {
+      loadSegmenter();
+      if (segmenter) segment(now);
+      if (gMode === 'blur' || (mMode === 'blur' && mMix > 0)) blurFrame();
+      const url = gMode === 'image' ? view.bg : mMode === 'image' ? m.bg : '';
+      if (url) useBgImage(url);
+      if (bgU.bgImg.value) {
+        const fa = W / H;
+        bgU.imgScale.value.set(fa > bgImgAspect ? 1 : fa / bgImgAspect, fa > bgImgAspect ? bgImgAspect / fa : 1);
+      }
+    }
 
     if (pts) {
       // куда смотрит лицо: нормаль и угол поворота от камеры (0° — анфас, 90° — профиль)
@@ -1457,7 +1586,7 @@ async function main() {
 
     applyCrop(dt);
     renderer.render(scene, camera);
-    hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}`);
+    hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
   }
 
   // кадр по приходу нового кадра камеры, иначе по экрану
@@ -1536,6 +1665,8 @@ const hud = {
       <div class="hud__head"><span class="hud__title">Маски</span><button id="hud-more">Настройки</button><button id="hud-fold">Свернуть</button></div>
       <div class="hud__row hud__masks">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
         <button data-timed="clown">Клоун на 10 с</button></div>
+      <div class="hud__line hud__bgline">Фон ${chips('bg', [['none', 'Как есть'], ['blur', 'Размытие'], ['clear', 'Прозрачный']]
+        .concat(/^https?:/.test(v.bg) ? [[v.bg, 'Картинка']] : []), v.bg || 'none')}</div>
       <div class="hud__group">
         <div class="hud__title">Камера</div>
         <div id="hud-cams"></div>
@@ -1603,6 +1734,7 @@ const hud = {
       pick(group, b.dataset.chip);
       if (group === 'rot') onRot(b.dataset.chip);
       else if (group === 'aspect') { v.aspect = b.dataset.chip; fr.onChange(); }
+      else if (group === 'bg') { v.bg = b.dataset.chip; fr.onChange(); }
       else if (group === 'cam') onCam(b.dataset.chip);
     });
     try {

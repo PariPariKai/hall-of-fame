@@ -39,7 +39,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .hud__head .hud__title { margin-right: auto; }
 .hud__masks button { padding: 3px 8px; font-size: 12px; }
 .hud--nomore .hud__group { display: none; }
-.hud--fold .hud__masks, .hud--fold .hud__group, .hud--fold .hud__stat, .hud--fold #hud-more { display: none; }
+.hud--fold .hud__masks, .hud--fold .hud__bgline, .hud--fold .hud__group, .hud--fold .hud__stat, .hud--fold #hud-more { display: none; }
 /* В OBS (debug=hover): панель по центру кадра, не шире 76%, чтобы её не съела обрезка краёв */
 .hud--obs {
   left: 50%; top: 50%;
