@@ -659,8 +659,9 @@ const hud = {
 main().catch(err => {
   console.error(err);
   const t = String(err?.name || '') + ' ' + String(err?.message || err);
-  if (/NotAllowed|Permission|nocam/i.test(t)) say('Нет доступа к камере. В OBS: запустить OBS с параметром --enable-media-stream. В браузере: разрешить камеру для страницы.');
-  else if (/NotReadable|TrackStart|Could not start/i.test(t)) say('Камера занята другой программой. Выключи источник камеры в OBS или закрой программу, которая её держит.');
-  else if (/NotFound|Overconstrained/i.test(t)) say('Камера не найдена.');
+  const tech = ` (${t.trim()})`;
+  if (/NotAllowed|Permission|nocam/i.test(t)) say('Нет доступа к камере. В OBS: запустить OBS с параметром --enable-media-stream. В браузере: разрешить камеру для страницы.' + tech);
+  else if (/NotReadable|TrackStart|Could not start/i.test(t)) say('Камера занята другой программой. Выключи источник камеры в OBS или закрой программу, которая её держит.' + tech);
+  else if (/NotFound|Overconstrained/i.test(t)) say('Камера не найдена.' + tech);
   else say('Не загрузилось: ' + (err?.message || err));
 });
