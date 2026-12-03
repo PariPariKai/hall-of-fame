@@ -617,37 +617,51 @@ function ghostSkinTex(seed, n = PIX) {
   paintGhostSkin(cv.getContext('2d'), seed, n);
   return pixTex(cv);
 }
-function drawGhostFace(g, lvl) {
+// передняя грань: пиксельная кожа и дорожки слёз; глаза и рот — живые, вырезаны из камеры (ghostPatch)
+function drawGhostFace(g) {
   paintGhostSkin(g, 7);
-  const px = (c, ...cells) => { g.fillStyle = c; for (const [x, y, w = 1, h = 1] of cells) g.fillRect(x, y, w, h); };
-  const D = '#2a292d', T = '#a19d98', R = '#d02830', M = '#4a1216';
-  // слёзы: дорожки из-под глаз
-  px(T, [4, 8, 1, 3], [3, 11, 1, 2], [11, 8, 1, 2], [12, 10, 1, 3]);
-  if (lvl === 0) {
-    // закрытые грустные глаза: щёлочки с опущенными наружу уголками, маленький рот
-    px(D, [3, 6, 3], [10, 6, 3], [2, 7], [13, 7]);
-    px(D, [6, 12, 4]);
-  } else if (lvl === 1) {
-    px(D, [3, 5, 3, 2], [10, 5, 3, 2]);
-    px(D, [6, 11, 4, 2]);
-  } else {
-    // глаза открыты, красные зрачки, рот нараспашку
-    px(D, [3, 4, 3, 3], [10, 4, 3, 3]);
-    px(R, [4, 5], [11, 5]);
-    px(D, [5, 10, 6, 4]);
-    px(M, [6, 11, 4, 2]);
-  }
+  g.fillStyle = '#a19d98';
+  for (const [x, y, w, h] of [[4, 8, 1, 2], [3, 10, 1, 3], [11, 8, 1, 2], [12, 10, 1, 3]]) g.fillRect(x, y, w, h);
+}
+// Живые глаза и рот на кубе: кусок кадра камеры вокруг глаза (рта) натянут на плашку на грани куба.
+// camUv — откуда в кадре брать (считается каждый кадр по точкам лица), uv — для мягкого овального края,
+// к краю картинка уходит в цвет куба
+const PATCH_VERT = `
+attribute vec2 camUv; varying vec2 vCam; varying vec2 vUv;
+void main(){ vCam = camUv; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const PATCH_FRAG = `
+uniform sampler2D cam; uniform float alpha; uniform float soft;
+varying vec2 vCam; varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(cam, vCam).rgb;
+  float r = length((vUv - 0.5) * 2.0);
+  c = mix(c * 1.08, vec3(0.89, 0.88, 0.86), smoothstep(soft, 0.95, r));
+  gl_FragColor = vec4(c, alpha * (1.0 - smoothstep(0.82, 1.0, r)));
+}`;
+function ghostPatch(soft) {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.setAttribute('camUv', new THREE.BufferAttribute(new Float32Array(8), 2).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { cam: { value: null }, alpha: { value: 0 }, soft: { value: soft } },
+    vertexShader: PATCH_VERT, fragmentShader: PATCH_FRAG, transparent: true, depthWrite: false,
+  }));
+  m.material.userData.soft = true;   // прозрачность своя, setOpacity не трогает
+  m.renderOrder = 2;
+  return m;
 }
 function buildGhost() {
   const g = new THREE.Group();
   const S = GHOST_S;
   const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = PIX;
-  drawGhostFace(faceCv.getContext('2d'), 0);
+  drawGhostFace(faceCv.getContext('2d'));
   const faceTex = pixTex(faceCv);
   const mat = map => new THREE.MeshStandardMaterial({ map, roughness: 1 });
   // грани BoxGeometry: +x, -x, +y, -y, +z (к камере, лицо), -z
   const cube = new THREE.Mesh(new THREE.BoxGeometry(S, S, S), [3, 4, 5, 6, 0, 8].map(s => s ? mat(ghostSkinTex(s)) : mat(faceTex)));
   g.add(cube);
+  // живые глаза (слева и справа на экране) и рот; ширина плашки на кубе, высота по пропорции куска кадра
+  const eyes = [-1, 1].map(side => { const p = ghostPatch(0.5); p.position.set(side * 0.24 * S, 0.13 * S, S / 2 + 0.004); p.userData.w = 0.34 * S; cube.add(p); return p; });
+  const mouth = ghostPatch(0.55); mouth.position.set(0, -0.21 * S, S / 2 + 0.004); mouth.userData.w = 0.5 * S; cube.add(mouth);
   // щупальца: 3×3 под дном, разной длины, из кубиков
   const segTex = ghostSkinTex(9, 4), segMat = mat(segTex);
   const SEG = 0.22, seg = new THREE.BoxGeometry(0.2, SEG, 0.2).translate(0, -SEG / 2, 0);
@@ -666,7 +680,7 @@ function buildGhost() {
     k++;
   }
   g.userData.noOcc = true;
-  g.userData.ghost = { cube, S, faceCv, faceCtx: faceCv.getContext('2d'), faceTex, lvl: 0, tentacles, sw: 0, sv: 0, armed: true, lastShot: 0 };
+  g.userData.ghost = { cube, S, eyes, mouth, lvl: 0, tentacles, sw: 0, sv: 0, armed: true, lastShot: 0 };
   return g;
 }
 // огненный шар из кубиков (плюётся Плакса-куб)
@@ -937,7 +951,8 @@ async function main() {
   headG.add(occluder);
   const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
-  const mats = o => !o.material ? [] : Array.isArray(o.material) ? o.material : [o.material];
+  // материалы предмета; «мягкие» (живые глаза и рот Плаксы-куба) со своей прозрачностью пропускаем
+  const mats = o => (!o.material ? [] : Array.isArray(o.material) ? o.material : [o.material]).filter(mt => !mt.userData.soft);
   for (const g of Object.values(props)) {
     g.visible = false; headG.add(g);
     g.traverse(o => mats(o).forEach(mt => { mt.transparent = true; mt.depthWrite = true; }));
@@ -1329,14 +1344,37 @@ async function main() {
           // window.masks._mouth = 0.2 — проверка без камеры (рот «открыт»)
           const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
           const lvl = mo > (gh.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (gh.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
-          if (lvl !== gh.lvl) { gh.lvl = lvl; drawGhostFace(gh.faceCtx, lvl); gh.faceTex.needsUpdate = true; }
+          gh.lvl = lvl;
           if (lvl === 0) gh.armed = true;
+          // живые глаза и рот: кусок кадра вокруг них, в осях лица (наклон головы не перекашивает)
+          const ux = hX.x, uy = hX.y, ul2 = Math.hypot(ux, uy) || 1, vx2 = hY.x, vy2 = hY.y, vl2 = Math.hypot(vx2, vy2) || 1;
+          const setPatch = (p, cx, cy, hw, hh) => {
+            const a = p.geometry.attributes.camUv, P = p.geometry.attributes.position;
+            for (let i = 0; i < 4; i++) {
+              const sx = P.getX(i) * 2, sy = P.getY(i) * 2;
+              const X = cx + (ux / ul2) * sx * hw + (vx2 / vl2) * sy * hh, Y = cy + (uy / ul2) * sx * hw + (vy2 / vl2) * sy * hh;
+              a.setXY(i, MIRROR ? 1 - X / W : X / W, 1 + Y / H);
+            }
+            a.needsUpdate = true;
+            p.scale.set(p.userData.w, p.userData.w * hh / hw, 1);
+            p.material.uniforms.cam.value = camTex;
+            p.material.uniforms.alpha.value = Math.min(1, ap * 2);
+          };
+          const mid = (i, j, out) => out.set((pts[i * 3] + pts[j * 3]) / 2, (pts[i * 3 + 1] + pts[j * 3 + 1]) / 2, 0);
+          const dist = (i, j) => Math.hypot(pts[i * 3] - pts[j * 3], pts[i * 3 + 1] - pts[j * 3 + 1]);
+          // глаз A (33–133) и глаз B (263–362): какой левее на экране, тот на левой плашке
+          const eA = mid(33, 133, new THREE.Vector3()), eB = mid(263, 362, new THREE.Vector3());
+          const [eL, eR, wL, wR] = eA.x < eB.x ? [eA, eB, dist(33, 133), dist(263, 362)] : [eB, eA, dist(263, 362), dist(33, 133)];
+          setPatch(gh.eyes[0], eL.x, eL.y, wL * 0.95, wL * 0.62);
+          setPatch(gh.eyes[1], eR.x, eR.y, wR * 0.95, wR * 0.62);
+          const mw = dist(61, 291), mc = mid(0, 17, new THREE.Vector3());
+          setPatch(gh.mouth, mc.x, mc.y, mw * 0.72, Math.max(mw * 0.32, dist(0, 17) * 0.68));
           // широко открыл рот — огненный шар летит в зрителя
           if (lvl === 2 && gh.armed && ease > 0.9 && t - gh.lastShot > 0.5 && fireballs.length < 4) {
             gh.armed = false; gh.lastShot = t;
             const fb = buildFireball();
             pr.updateWorldMatrix(true, false);
-            gh.cube.localToWorld(fb.position.set(0, -0.25 * gh.S, gh.S / 2 + 0.05));
+            gh.cube.localToWorld(fb.position.set(0, -0.21 * gh.S, gh.S / 2 + 0.05));
             fb.userData.v = hZ.clone().multiplyScalar(faceW * 1.6).add(FB_V.set(0, -faceW * 0.25, 0));
             fb.userData.t = 0; fb.userData.size = faceW;
             fb.renderOrder = 3;
