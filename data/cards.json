@@ -2042,6 +2042,25 @@
    "benchedAt": null,
    "rolls": 1,
    "lastRoll": 1796157391448
+  },
+  {
+   "id": "cmx7fq24p1s91",
+   "text": "Картавость",
+   "rarity": "uncommon",
+   "group": "g-mod",
+   "kind": "chaos",
+   "target": "streamer",
+   "weight": 1,
+   "active": true,
+   "pinned": false,
+   "tags": [],
+   "note": "",
+   "durationSec": 300,
+   "createdAt": 1796295100489,
+   "activatedAt": 1796295100489,
+   "benchedAt": null,
+   "rolls": 0,
+   "lastRoll": null
   }
  ],
  "history": [
@@ -2751,5 +2770,5 @@
   "modHideMin": 60
  },
  "lastBackup": null,
- "savedAt": 1796242226370
+ "savedAt": 1796295118921
 }
