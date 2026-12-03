@@ -276,8 +276,7 @@ function buildCard(it) {
       <div class="pcard__back-bg" style="${cover ? `background-image:${cssUrl(cover)}` : `background:${color}`}"></div>
       <div class="pcard__back-body">
         <div class="pcard__back-title">${esc(it.title)}</div>
-        ${meta.length ? `<div class="pcard__meta">${esc(meta.join(' · '))}</div>` : ''}
-        <div class="pcard__genres">${tags.join('')}</div>
+        <div class="pcard__genres">${meta.length ? `<span class="pcard__meta">${esc(meta.join(' · '))}</span>` : ''}${tags.join('')}</div>
         ${progressHtml(prog, false)}
         ${it.quip ? `<p class="pcard__quip">${esc(it.quip)}</p>` : '<div class="pcard__spacer"></div>'}
         ${it.notes ? `<p class="pcard__verdict"><span>Вердикт стримера</span>${esc(it.notes)}</p>` : ''}
