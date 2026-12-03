@@ -13,6 +13,7 @@
     { "id": "afro", "title": "Афро", "on": true, "durationSec": 300 },
     { "id": "sadclown", "title": "Грустный клоун", "on": true, "durationSec": 300 },
     { "id": "sailor", "title": "Клоун-матрос", "on": true, "durationSec": 300 },
-    { "id": "wow", "title": "Удивлёныш", "on": true, "durationSec": 300 }
+    { "id": "wow", "title": "Удивлёныш", "on": true, "durationSec": 300 },
+    { "id": "ghost", "title": "Плакса-куб", "on": true, "durationSec": 300 }
   ]
 }

@@ -24,6 +24,9 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .hud {
   position: fixed; left: 12px; top: 12px;
   display: flex; flex-direction: column; gap: 8px;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+  overflow: auto; box-sizing: border-box;
   padding: 10px 12px;
   border-radius: 10px;
   background: rgba(10, 10, 14, .8);
@@ -31,11 +34,17 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   font: 13px/1.4 system-ui, "Segoe UI", sans-serif;
 }
 .hud[hidden] { display: none; }
+/* шапка панели: «Настройки» прячет камеру, кадр и ссылку, «Свернуть» оставляет одну шапку */
+.hud__head { display: flex; gap: 6px; align-items: center; }
+.hud__head .hud__title { margin-right: auto; }
+.hud__masks button { padding: 3px 8px; font-size: 12px; }
+.hud--nomore .hud__group { display: none; }
+.hud--fold .hud__masks, .hud--fold .hud__group, .hud--fold .hud__stat, .hud--fold #hud-more { display: none; }
 /* В OBS (debug=hover): панель по центру кадра, не шире 76%, чтобы её не съела обрезка краёв */
 .hud--obs {
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  max-width: 76vw; max-height: 76vh;
+  max-width: min(440px, 76vw); max-height: 76vh;
   overflow: auto;
   box-sizing: border-box;
 }

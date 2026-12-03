@@ -47,6 +47,8 @@ const MASKS = {
   sailor:  { title: 'Клоун-матрос', paint: 'sailor', props: 'sailor' },
   // глаза навыкате и лицо вширь (at: 'mouth' — центр деформации у рта)
   wow:     { title: 'Удивлёныш', warp: 0.6, face: { mode: 2, k: 0.42, rx: 1.6, ry: 1.25, at: 'mouth' } },
+  // голова в летучем пиксельном кубе с щупальцами; открыл рот широко — плюётся огненным шаром
+  ghost:   { title: 'Плакса-куб', props: 'ghost' },
 };
 
 // ---------- сообщения и отладка ----------
@@ -596,6 +598,95 @@ function buildAfro() {
   return g;
 }
 
+// Плакса-куб: голова внутри большого пиксельного куба (16×16 пикселей на грань), снизу щупальца из кубиков.
+// Лицо на передней грани плачет с закрытыми глазами; рот куба повторяет рот стримера (уровни 0..2), на 2 глаза открываются
+const PIX = 16, GHOST_S = 1.8;
+const pixRng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function pixTex(cv) {
+  const t = new THREE.CanvasTexture(cv);
+  t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function paintGhostSkin(g, seed, n = PIX) {
+  const rnd = pixRng(seed), tones = ['#eceae6', '#e2dfda', '#f5f3f0', '#d5d1cb', '#e8e5e0', '#ddd9d3'];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = tones[Math.floor(rnd() * tones.length)]; g.fillRect(x, y, 1, 1); }
+}
+// n — пикселей на грань (у кубиков щупалец 4, как у куба на ту же ширину)
+function ghostSkinTex(seed, n = PIX) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = n;
+  paintGhostSkin(cv.getContext('2d'), seed, n);
+  return pixTex(cv);
+}
+function drawGhostFace(g, lvl) {
+  paintGhostSkin(g, 7);
+  const px = (c, ...cells) => { g.fillStyle = c; for (const [x, y, w = 1, h = 1] of cells) g.fillRect(x, y, w, h); };
+  const D = '#2a292d', T = '#a19d98', R = '#d02830', M = '#4a1216';
+  // слёзы: дорожки из-под глаз
+  px(T, [4, 8, 1, 3], [3, 11, 1, 2], [11, 8, 1, 2], [12, 10, 1, 3]);
+  if (lvl === 0) {
+    // закрытые грустные глаза: щёлочки с опущенными наружу уголками, маленький рот
+    px(D, [3, 6, 3], [10, 6, 3], [2, 7], [13, 7]);
+    px(D, [6, 12, 4]);
+  } else if (lvl === 1) {
+    px(D, [3, 5, 3, 2], [10, 5, 3, 2]);
+    px(D, [6, 11, 4, 2]);
+  } else {
+    // глаза открыты, красные зрачки, рот нараспашку
+    px(D, [3, 4, 3, 3], [10, 4, 3, 3]);
+    px(R, [4, 5], [11, 5]);
+    px(D, [5, 10, 6, 4]);
+    px(M, [6, 11, 4, 2]);
+  }
+}
+function buildGhost() {
+  const g = new THREE.Group();
+  const S = GHOST_S;
+  const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = PIX;
+  drawGhostFace(faceCv.getContext('2d'), 0);
+  const faceTex = pixTex(faceCv);
+  const mat = map => new THREE.MeshStandardMaterial({ map, roughness: 1 });
+  // грани BoxGeometry: +x, -x, +y, -y, +z (к камере, лицо), -z
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(S, S, S), [3, 4, 5, 6, 0, 8].map(s => s ? mat(ghostSkinTex(s)) : mat(faceTex)));
+  g.add(cube);
+  // щупальца: 3×3 под дном, разной длины, из кубиков
+  const segTex = ghostSkinTex(9, 4), segMat = mat(segTex);
+  const SEG = 0.22, seg = new THREE.BoxGeometry(0.2, SEG, 0.2).translate(0, -SEG / 2, 0);
+  const lens = [3, 5, 3, 4, 6, 4, 2, 4, 3];
+  const tentacles = [];
+  let k = 0;
+  for (const z of [-0.5, 0, 0.5]) for (const x of [-0.5, 0, 0.5]) {
+    const root = new THREE.Group(); root.position.set(x * S * 0.75, -S / 2, z * S * 0.75);
+    let parent = root; const segs = [];
+    for (let i = 0; i < lens[k]; i++) {
+      const s = new THREE.Group(); if (i) s.position.y = -SEG * 0.92;
+      s.add(new THREE.Mesh(seg, segMat)); parent.add(s); parent = s; segs.push(s);
+    }
+    g.add(root);
+    tentacles.push({ root, segs, ph: k * 1.7 + x * 2 });
+    k++;
+  }
+  g.userData.noOcc = true;
+  g.userData.ghost = { cube, S, faceCv, faceCtx: faceCv.getContext('2d'), faceTex, lvl: 0, tentacles, sw: 0, sv: 0, armed: true, lastShot: 0 };
+  return g;
+}
+// огненный шар из кубиков (плюётся Плакса-куб)
+function buildFireball() {
+  const g = new THREE.Group();
+  const cols = [0xfff07a, 0xffc23a, 0xff8a1e, 0xe84a16, 0xb82612];
+  const mats = cols.map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true }));
+  const box = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  const rnd = pixRng(Math.floor(Math.random() * 1e6) + 1);
+  for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) {
+    const d = x * x + y * y + z * z;
+    if (d > 5 || (d > 3 && rnd() < 0.35)) continue;
+    const m = new THREE.Mesh(box, mats[Math.min(4, Math.floor(Math.sqrt(d) * 1.6 + rnd() * 1.4))]);
+    m.position.set(x * 0.2, y * 0.2, z * 0.2);
+    g.add(m);
+  }
+  g.userData.mats = mats;
+  return g;
+}
+
 // ---------- шейдеры ----------
 // Фон: картинка камеры, с деформацией «большие глаза»
 const BG_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -844,24 +935,27 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
+  const mats = o => !o.material ? [] : Array.isArray(o.material) ? o.material : [o.material];
   for (const g of Object.values(props)) {
     g.visible = false; headG.add(g);
-    g.traverse(o => { if (o.material) { o.material.transparent = true; o.material.depthWrite = true; } });
+    g.traverse(o => mats(o).forEach(mt => { mt.transparent = true; mt.depthWrite = true; }));
   }
+  // огненные шары Плаксы-куба летят в мире (не вместе с головой)
+  const fireballs = [];
+  const FB_V = new THREE.Vector3();
   const hX = new THREE.Vector3(), hY = new THREE.Vector3(), hZ = new THREE.Vector3(), hMid = new THREE.Vector3();
   const hM = new THREE.Matrix4(), L = new THREE.Vector3(), prevMid = new THREE.Vector3();
   const qInv = new THREE.Quaternion(), qRoll = new THREE.Quaternion(), G3 = new THREE.Vector3();
   const hv = new THREE.Vector3(), hvPrev = new THREE.Vector3(), ha = new THREE.Vector3();
   let earAng = 0, earVel = 0;
   // полностью проявленный предмет непрозрачный: прозрачные слои рисуются без сортировки и просвечивают друг через друга
-  const setOpacity = (g, v) => g.traverse(o => {
-    if (!o.material) return;
-    o.material.opacity = v;
+  const setOpacity = (g, v) => g.traverse(o => mats(o).forEach(mt => {
+    mt.opacity = v;
     const tr = v < 0.999;
-    if (o.material.transparent !== tr) { o.material.transparent = tr; o.material.needsUpdate = true; }
-  });
+    if (mt.transparent !== tr) { mt.transparent = tr; mt.needsUpdate = true; }
+  }));
 
   // ---------- состояние масок ----------
   let cur = MASKS[qs.get('mask')] ? qs.get('mask') : 'none';
@@ -873,7 +967,7 @@ async function main() {
     if (name !== 'none' && sec > 0) { offAt = Date.now() + sec * 1000; offTimer = setTimeout(() => set('none'), sec * 1000); }
     hud.sync();
   }
-  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU }) };
+  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs }) };
   if (qs.get('time')) set(cur, +qs.get('time'));
 
   // ---------- маски с хаос-рулетки ----------
@@ -1224,6 +1318,42 @@ async function main() {
           const nl = loc(P_NOSE);
           pr.userData.nose.position.set(nl.x, nl.y + 0.01, nl.z + 0.04);
           pr.userData.nose.scale.set(0.15 * ease, 0.1 * ease, 0.1 * ease);
+        } else if (m.props === 'ghost') {
+          const gh = pr.userData.ghost, t = now / 1000, sd = Math.max(dt, 1 / 120);
+          // куб вокруг головы: передняя грань чуть перед носом, верх выше макушки; слегка покачивается в воздухе
+          const nl = loc(P_NOSE).z;
+          pr.position.set(0, top.y - 0.52 + Math.sin(t * 1.7) * 0.015, nl + 0.06 - gh.S / 2);
+          pr.rotation.set(Math.sin(t * 1.3) * 0.02, 0, Math.sin(t * 1.1) * 0.025);
+          pr.scale.setScalar(0.3 + 0.7 * ease);
+          // рот куба по рту стримера
+          // window.masks._mouth = 0.2 — проверка без камеры (рот «открыт»)
+          const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
+          const lvl = mo > (gh.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (gh.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
+          if (lvl !== gh.lvl) { gh.lvl = lvl; drawGhostFace(gh.faceCtx, lvl); gh.faceTex.needsUpdate = true; }
+          if (lvl === 0) gh.armed = true;
+          // широко открыл рот — огненный шар летит в зрителя
+          if (lvl === 2 && gh.armed && ease > 0.9 && t - gh.lastShot > 0.5 && fireballs.length < 4) {
+            gh.armed = false; gh.lastShot = t;
+            const fb = buildFireball();
+            pr.updateWorldMatrix(true, false);
+            gh.cube.localToWorld(fb.position.set(0, -0.25 * gh.S, gh.S / 2 + 0.05));
+            fb.userData.v = hZ.clone().multiplyScalar(faceW * 1.6).add(FB_V.set(0, -faceW * 0.25, 0));
+            fb.userData.t = 0; fb.userData.size = faceW;
+            fb.renderOrder = 3;
+            scene.add(fb); fireballs.push(fb);
+          }
+          // щупальца висят вниз при наклоне головы, отстают при движении и шевелятся сами
+          const roll = Math.atan2(hX.y, hX.x);
+          const vx = (hMid.x - prevMid.x) / faceW / sd;
+          gh.sv += (-gh.sw * 40 - gh.sv * 6 + THREE.MathUtils.clamp(-vx, -6, 6) * 5) * sd;
+          gh.sw = THREE.MathUtils.clamp(gh.sw + gh.sv * sd, -0.8, 0.8);
+          for (const tn of gh.tentacles) {
+            tn.root.rotation.set(Math.sin(t * 1.9 + tn.ph) * 0.12, 0, -roll * 0.85 + gh.sw);
+            tn.segs.forEach((s, i) => {
+              if (!i) return;
+              s.rotation.set(Math.sin(t * 2.3 + tn.ph + i * 0.8) * 0.22, 0, Math.sin(t * 1.8 + tn.ph * 1.3 + i * 0.7) * 0.18 + gh.sw * 0.35);
+            });
+          }
         }
         prevMid.copy(hMid);
       }
@@ -1273,6 +1403,19 @@ async function main() {
         }
       }
     } else { face.visible = hole.visible = nose.visible = mouthCover.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; headG.visible = false; faceOcc.visible = false; }
+
+    // огненные шары: летят на зрителя (растут), крутятся, в конце вспыхивают и гаснут
+    for (let i = fireballs.length - 1; i >= 0; i--) {
+      const fb = fireballs[i], u = fb.userData, LIFE = 1.1;
+      u.t += dt;
+      fb.position.addScaledVector(u.v, dt);
+      const k = u.t / LIFE;
+      fb.scale.setScalar(u.size * (0.22 + 1.1 * k * k + (k > 0.8 ? (k - 0.8) * 2.5 : 0)));
+      fb.rotation.set(u.t * 3.1, u.t * 4.3, u.t * 1.7);
+      const op = k > 0.75 ? Math.max(0, 1 - (k - 0.75) / 0.25) : 1;
+      for (const mt of u.mats) mt.opacity = op;
+      if (k >= 1) { scene.remove(fb); u.mats.forEach(mt => mt.dispose()); fb.children[0]?.geometry.dispose(); fireballs.splice(i, 1); }
+    }
 
     applyCrop(dt);
     renderer.render(scene, camera);
@@ -1352,7 +1495,8 @@ const hud = {
     const chips = (group, items, cur) => `<div class="hud__chips" data-group="${group}">${items.map(([val, t]) =>
       `<button data-chip="${val}"${val === cur ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
     el.innerHTML = `
-      <div class="hud__row">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
+      <div class="hud__head"><span class="hud__title">Маски</span><button id="hud-more">Настройки</button><button id="hud-fold">Свернуть</button></div>
+      <div class="hud__row hud__masks">${Object.entries(MASKS).map(([id, m]) => `<button data-mask="${id}">${m.title}</button>`).join('')}
         <button data-timed="clown">Клоун на 10 с</button></div>
       <div class="hud__group">
         <div class="hud__title">Камера</div>
@@ -1384,7 +1528,21 @@ const hud = {
       el.querySelectorAll('.hud__pos').forEach(p => p.hidden = v.follow);
     };
     sync();
-    $('zoom').oninput = () => { v.zoom = +$('zoom').value; sync(); fr.onChange(); };
+    // панель не загораживает кадр: настройки (камера, кадр, ссылка) скрыты, пока не нужны; «Свернуть» (или H) — одна шапка
+    const HUD_KEY = 'masks.hud';
+    let ui = { more: false, fold: false };
+    try { Object.assign(ui, JSON.parse(localStorage.getItem(HUD_KEY))); } catch (e) {}
+    const applyUi = () => {
+      el.classList.toggle('hud--nomore', !ui.more); el.classList.toggle('hud--fold', ui.fold);
+      $('more').classList.toggle('on', ui.more);
+      $('fold').textContent = ui.fold ? 'Развернуть' : 'Свернуть';
+      localStorage.setItem(HUD_KEY, JSON.stringify(ui));
+    };
+    applyUi();
+    $('more').onclick = () => { ui.more = !ui.more; applyUi(); };
+    $('fold').onclick = () => { ui.fold = !ui.fold; applyUi(); };
+    addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'р' || e.key === 'H' || e.key === 'Р') && !e.target.closest?.('input')) { ui.fold = !ui.fold; applyUi(); } });
+    $('zoom').oninput =() => { v.zoom = +$('zoom').value; sync(); fr.onChange(); };
     $('follow').onchange = () => { v.follow = $('follow').checked; sync(); fr.onChange(); };
     $('x').oninput = () => { v.x = +$('x').value; fr.onChange(); };
     $('y').oninput = () => { v.y = +$('y').value; fr.onChange(); };
