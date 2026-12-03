@@ -361,44 +361,41 @@ function paintFuzz({ W = 256, H = 128, base, h, sl, l, n = 4000, seed = 3, stran
   return tex;
 }
 
-// Фуражка грустного клоуна: пухлая коричневая тулья шире околыша, красный кант и околыш,
-// чёрный лакированный козырёк спереди, золотая пуговица сбоку
+// Кепка грустного клоуна: мягкая тёмная тулья съехала вперёд и нависает над козырьком,
+// широкий красный околыш, короткий чёрный лакированный козырёк вниз, металлическая пуговица сбоку
 function buildPeakCap() {
   const g = new THREE.Group();
-  const cloth = new THREE.MeshPhysicalMaterial({ color: 0x4a2a22, roughness: 0.9, sheen: 0.8, sheenColor: new THREE.Color(0x8a5a48), sheenRoughness: 0.5, side: THREE.DoubleSide });
-  const red = new THREE.MeshStandardMaterial({ color: 0xc0262e, roughness: 0.75, side: THREE.DoubleSide });
-  // тулья «аэродром»: широкая мягкая подушка, края осели по бокам, вмятины и волны — старая мятая кепка
+  const cloth = new THREE.MeshPhysicalMaterial({ color: 0x2c2c31, roughness: 0.92, sheen: 0.7, sheenColor: new THREE.Color(0x6a6a74), sheenRoughness: 0.5, side: THREE.DoubleSide });
+  const red = new THREE.MeshStandardMaterial({ color: 0xc8242c, roughness: 0.75, side: THREE.DoubleSide });
+  // тулья: мягкая подушка чуть шире околыша, съехала вперёд и вниз над козырьком, бока осели, мелкие вмятины
   const crumple = v => {
-    const th = Math.atan2(v.z, v.x), rr = Math.hypot(v.x, v.z), edge = THREE.MathUtils.smoothstep(rr, 0.35, 0.8);
-    const k = 1 + (0.05 * Math.sin(4 * th + 1.3) + 0.03 * Math.sin(7 * th + 0.4)) * edge;
+    const th = Math.atan2(v.z, v.x), rr = Math.hypot(v.x, v.z), edge = THREE.MathUtils.smoothstep(rr, 0.3, 0.76);
+    const front = Math.max(0, Math.sin(th));
+    const k = 1 + (0.035 * Math.sin(4 * th + 1.3) + 0.02 * Math.sin(7 * th + 0.4)) * edge;
     v.x *= k; v.z *= k * 1.12;
-    v.y += (0.035 * Math.sin(3 * th + 0.7) + 0.02 * Math.sin(5 * th + 2.1)) * edge
-      - 0.07 * edge * edge * Math.cos(th) ** 2 - 0.05 * edge * edge * Math.max(0, -Math.sin(th))
-      - 0.03 * Math.exp(-((v.x - 0.25) ** 2 + (v.z + 0.1) ** 2) * 12) * (v.y > 0.25 ? 1 : 0);   // вмятина сверху
-    v.z += 0.07 * edge;   // тулья выдаётся вперёд над козырьком
+    v.y += (0.022 * Math.sin(3 * th + 0.7) + 0.014 * Math.sin(5 * th + 2.1)) * edge
+      - 0.04 * edge * edge * Math.cos(th) ** 2 - 0.012 * edge * front * front
+      - 0.025 * Math.exp(-((v.x - 0.2) ** 2 + (v.z + 0.1) ** 2) * 12) * (v.y > 0.2 ? 1 : 0);   // вмятина сверху
+    v.z += 0.08 * edge * front * front + 0.02 * edge;   // спереди нависает над козырьком
     return v;
   };
-  const prof = [[0.5, 0.06], [0.66, 0.04], [0.78, 0.06], [0.84, 0.12], [0.83, 0.2], [0.72, 0.3], [0.48, 0.37], [0.22, 0.4], [0, 0.405]]
+  const prof = [[0.5, 0.07], [0.6, 0.075], [0.7, 0.1], [0.76, 0.14], [0.73, 0.21], [0.6, 0.27], [0.36, 0.305], [0, 0.315]]
     .map(([x, y]) => new THREE.Vector2(x, y));
   const cg = new THREE.LatheGeometry(prof, 96);
   const cp = cg.attributes.position, tv = new THREE.Vector3();
   for (let i = 0; i < cp.count; i++) { crumple(tv.fromBufferAttribute(cp, i)); cp.setXYZ(i, tv.x, tv.y, tv.z); }
   cg.computeVertexNormals();
   const crown = new THREE.Mesh(fluffy(cg, 0.005), cloth);
-  // красный кант по шву тульи (по смятому краю)
-  const seam = [];
-  for (let i = 0; i < 96; i++) { const a = i / 96 * Math.PI * 2; seam.push(crumple(new THREE.Vector3(Math.cos(a) * 0.84, 0.12, Math.sin(a) * 0.84))); }
-  const piping = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seam, true), 192, 0.014, 8, true), red);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.13, 64, 1, true).scale(1, 1, 1.15), red);
-  band.position.y = -0.008;
-  // козырёк: полумесяц от низа околыша, спереди шире и опущен
-  const y0 = -0.07, SEG = 48, vis = [], idx = [], rim = [];
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.18, 64, 1, true).scale(1, 1, 1.15), red);
+  band.position.y = -0.02;
+  // козырёк: короткий полумесяц от низа околыша, круто вниз
+  const y0 = -0.108, SEG = 48, vis = [], idx = [], rim = [];
   for (let i = 0; i <= SEG; i++) {
     const a = -1.25 + 2.5 * i / SEG, nx = Math.sin(a), nz = Math.cos(a);
-    const w = 0.21 * Math.pow(Math.max(0, Math.cos(a * 1.2)), 0.7);
+    const w = 0.17 * Math.pow(Math.max(0, Math.cos(a * 1.2)), 0.7);
     const ix = 0.52 * nx, iz = 0.52 * 1.15 * nz;
-    vis.push(ix, y0, iz, ix + nx * w, y0 - w * 0.5, iz + nz * w);
-    rim.push(new THREE.Vector3(ix + nx * w, y0 - w * 0.5, iz + nz * w));
+    vis.push(ix, y0, iz, ix + nx * w, y0 - w * 0.75, iz + nz * w);
+    rim.push(new THREE.Vector3(ix + nx * w, y0 - w * 0.75, iz + nz * w));
     if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
   }
   const vg = new THREE.BufferGeometry();
@@ -407,10 +404,10 @@ function buildPeakCap() {
   const visor = new THREE.Mesh(vg, lacq);
   const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 64, 0.013, 8), lacq);
   const button = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 14),
-    new THREE.MeshPhysicalMaterial({ color: 0xd4a640, metalness: 1, roughness: 0.3 }));
-  button.position.set(0.52 * Math.sin(1.05), -0.03, 0.52 * 1.15 * Math.cos(1.05) + 0.01);
-  g.add(crown, piping, band, visor, edge, button);
-  g.userData.hat = { y: -0.06, z: -0.56, rx: -0.12, rz: 0.12 };
+    new THREE.MeshPhysicalMaterial({ color: 0xc9b27a, metalness: 1, roughness: 0.3 }));
+  button.position.set(0.52 * Math.sin(1.05), -0.075, 0.52 * 1.15 * Math.cos(1.05) + 0.01);
+  g.add(crown, band, visor, edge, button);
+  g.userData.hat = { y: 0.03, z: -0.56, rx: 0.04, rz: 0.1 };
   return g;
 }
 
