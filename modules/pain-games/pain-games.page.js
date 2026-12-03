@@ -232,11 +232,31 @@ async function load() {
     status.hidden = !!state.games.length;
     status.textContent = 'Пул пока пуст. Закажи первую игру за баллы канала.';
     renderSummary(); renderGenres(); render();
+    showFromHash();
   } catch (err) {
     console.warn('Pain pool load failed:', err.message);
     status.textContent = 'Не удалось загрузить пул игр. Обнови страницу чуть позже.';
   }
 }
+// Из поиска в меню: #show=название — прокрутить к игре и перевернуть карточку
+function showFromHash() {
+  const name = (new URLSearchParams(location.hash.slice(1)).get('show') || '').trim().toLocaleLowerCase('ru');
+  if (!name) return;
+  const g = state.games.find(x => x.name.toLocaleLowerCase('ru') === name);
+  if (!g) return;
+  if (!g.card.isConnected) {
+    state.query = ''; state.status = 'all'; state.genre = 'all';
+    document.getElementById('search').value = '';
+    document.querySelectorAll('#status-filters .chip').forEach(c => c.classList.toggle('is-active', c.dataset.status === 'all'));
+    renderGenres(); render();
+  }
+  g.card.classList.add('is-flipped');
+  g.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  g.card.classList.remove('is-flash');
+  void g.card.offsetWidth;
+  g.card.classList.add('is-flash');
+}
+window.addEventListener('hashchange', showFromHash);
 document.getElementById('search').addEventListener('input', e => { state.query = e.target.value.trim().toLocaleLowerCase('ru'); render(); });
 bindChips('status-filters', 'status', 'status');
 bindChips('sort-filters', 'sort', 'sort');

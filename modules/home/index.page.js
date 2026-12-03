@@ -180,15 +180,19 @@ function setupRaffle(config) {
 // Ссылка и обложка, найденные роботом (.github/scripts/orders-meta.mjs), — только если в таблице пусто.
 // У YouTube-заказов без обложки берём превью прямо из ссылки на видео.
 const ORDERS_META = fetch('orders-meta.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+// Смешные подписи для оборота афиши — те же, что на обороте карточек заказов
+const ORDERS_QUIPS = fetch('orders-quips.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 // Часы в Steam по заказанным играм (робот .github/scripts/steam-stats.mjs) — главнее ручных hours_played
 const STEAM_STATS = fetch('steam.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
 let steamGames = {};
 function metaKey(list, title) {
   return list + '|' + String(title || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
 }
-function applyOrdersMeta(items, meta, list) {
+function applyOrdersMeta(items, meta, list, quips) {
   const found = (meta && meta.items) || {};
+  const quip = (quips && quips.items) || {};
   items.forEach(it => {
+    it.quip = quip[metaKey(list, it.title)] || '';
     const m = found[metaKey(list, it.title)];
     if (m && m.found) {
       if (m.appid) it.appid = m.appid;
@@ -472,6 +476,9 @@ function coverFailed(img, cat) {
   img.parentNode.innerHTML = icon(CATS[cat].icon);
 }
 
+// Плашка афиши — карточка с оборотом: спереди обложка и время, сзади наша подпись и ссылка на сайт с подробностями.
+// На компьютере переворачивается при наведении, на телефоне по нажатию. Клик по пустому месту на компьютере
+// ведёт в раздел к этой карточке (orders.js открывает её по #show=название).
 function renderNowItem(it, opts) {
   opts = opts || {};
   const cat = CATS[it._cat];
@@ -481,23 +488,62 @@ function renderNowItem(it, opts) {
   const fmt = FORMAT_LABEL[(it.format || '').toLowerCase()];
   if (fmt) type += ' · ' + fmt;
   const meta = opts.meta != null ? opts.meta : prog.text;
+  const glow = cover ? `<div class="now-item__glow" style="background-image:url('${esc(cover)}')"></div>` : '';
+  const section = `${cat.page}#show=${encodeURIComponent(it.title || '')}`;
+  const text = it.quip ? `<p class="now-item__quip">${esc(it.quip)}</p>`
+    : it.notes ? `<p class="now-item__quip now-item__quip--verdict">${esc(it.notes)}</p>`
+    : '<p class="now-item__quip now-item__quip--none">Подпись ещё пишется.</p>';
   return `
-    <a class="now-item${opts.big ? ' now-item--big' : ''}" href="${cat.page}">
-      ${cover ? `<div class="now-item__glow" style="background-image:url('${esc(cover)}')"></div>` : ''}
-      <div class="now-item__cover pcover">${cover
-        ? `${blurLayer(cover)}<img src="${esc(cover)}" alt="" referrerpolicy="no-referrer" data-alt="${esc(it.alt_cover || '')}" onload="fitCover(this)" onerror="coverFailed(this, '${it._cat}')">`
-        : icon(cat.icon)}</div>
-      <div class="now-item__body">
-        <span class="now-item__type">${esc(type)}</span>
-        <h3 class="now-item__title">${esc(it.title || 'Без названия')}</h3>
-        ${opts.when ? `<div class="now-item__when tz">${esc(opts.when)}</div>` : ''}
-        ${opts.rel ? `<span class="now-item__rel${opts.live ? ' now-item__rel--live' : ''}">${esc(opts.rel)}</span>` : ''}
-        ${it.nick ? `<p class="now-item__by">заказ от <b>${esc(it.nick)}</b></p>` : ''}
-        ${prog.pct != null ? `<div class="now-item__bar"><span style="width:${prog.pct.toFixed(1)}%"></span></div>` : ''}
-        ${meta ? `<p class="now-item__meta${opts.metaTz ? ' tz' : ''}">${esc(meta)}</p>` : ''}
+    <div class="now-item${opts.big ? ' now-item--big' : ''}" tabindex="0" data-section="${esc(section)}" aria-label="${esc(it.title || '')}: перевернуть">
+      <div class="now-item__inner">
+        <div class="now-item__face now-item__front">
+          ${glow}
+          <div class="now-item__cover pcover">${cover
+            ? `${blurLayer(cover)}<img src="${esc(cover)}" alt="" referrerpolicy="no-referrer" data-alt="${esc(it.alt_cover || '')}" onload="fitCover(this)" onerror="coverFailed(this, '${it._cat}')">`
+            : icon(cat.icon)}</div>
+          <div class="now-item__body">
+            <span class="now-item__type">${esc(type)}</span>
+            <h3 class="now-item__title">${esc(it.title || 'Без названия')}</h3>
+            ${opts.when ? `<div class="now-item__when tz">${esc(opts.when)}</div>` : ''}
+            ${opts.rel ? `<span class="now-item__rel${opts.live ? ' now-item__rel--live' : ''}">${esc(opts.rel)}</span>` : ''}
+            ${it.nick ? `<p class="now-item__by">заказ от <b>${esc(it.nick)}</b></p>` : ''}
+            ${prog.pct != null ? `<div class="now-item__bar"><span style="width:${prog.pct.toFixed(1)}%"></span></div>` : ''}
+            ${meta ? `<p class="now-item__meta${opts.metaTz ? ' tz' : ''}">${esc(meta)}</p>` : ''}
+          </div>
+          <span class="now-item__flip" aria-hidden="true">${icon('flip')}</span>
+        </div>
+        <div class="now-item__face now-item__back" aria-hidden="true">
+          ${glow}
+          <div class="now-item__back-body">
+            <span class="now-item__type">${esc(type)}</span>
+            <h3 class="now-item__title">${esc(it.title || 'Без названия')}</h3>
+            ${text}
+            <div class="now-item__links">
+              ${isValidUrl(it.url) ? `<a class="now-item__link now-item__link--main" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(hof.linkLabel(it.url))} ${icon('external')}</a>` : ''}
+              <a class="now-item__link" href="${esc(section)}">В разделе ${CAT_TITLES[it._cat]} →</a>
+            </div>
+          </div>
+        </div>
       </div>
-    </a>`;
+    </div>`;
 }
+// Названия разделов для ссылки «В разделе …»
+const CAT_TITLES = { anime: 'аниме', movies: 'фильмов', series: 'сериалов', games: 'игр' };
+
+// Перевернуть плашку: на телефоне — нажатием, на компьютере — наведением (CSS), клик по пустому месту ведёт в раздел
+const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+document.getElementById('now-list').addEventListener('click', e => {
+  const card = e.target.closest('.now-item');
+  if (!card || e.target.closest('a')) return;
+  if (canHover.matches) location.href = card.dataset.section;
+  else card.classList.toggle('is-flipped');
+});
+document.getElementById('now-list').addEventListener('keydown', e => {
+  const card = e.target.closest && e.target.closest('.now-item');
+  if (!card || e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  card.classList.toggle('is-flipped');
+});
 
 // Кино «сразу после рулетки» — в админке хранится как movie_time = picker_time
 function movieAfterPicker() {
@@ -524,6 +570,7 @@ function renderRitual(now) {
     </div>`;
 }
 
+let lastNowHtml = '';
 function renderNow() {
   const lists = afishaLists;
   if (!lists) return;
@@ -579,7 +626,14 @@ function renderNow() {
     parts.push(`<div class="now__sub">Продолжаем</div>`);
     continuing.slice(0, room).forEach(it => parts.push(renderNowItem(it)));
   }
-  document.getElementById('now-list').innerHTML = parts.join('');
+  // Раз в минуту афиша пересобирается; ничего не поменялось — не трогаем (иначе плашка под мышкой перевернётся заново)
+  const html = parts.join('');
+  const box = document.getElementById('now-list');
+  if (lastNowHtml === html) return;
+  const flipped = [...box.querySelectorAll('.now-item.is-flipped')].map(el => el.dataset.section);
+  lastNowHtml = html;
+  box.innerHTML = html;
+  box.querySelectorAll('.now-item').forEach(el => { if (flipped.includes(el.dataset.section)) el.classList.add('is-flipped'); });
 }
 
 async function loadAll() {
@@ -601,7 +655,7 @@ async function loadAll() {
       .then(async rows => {
         // Как на страницах списков: строка без ника или названия — не заказ (заготовки в таблице)
         const items = rowsToObjects(rows).filter(i => i.nick && i.title);
-        applyOrdersMeta(items, await ORDERS_META, key);
+        applyOrdersMeta(items, await ORDERS_META, key, await ORDERS_QUIPS);
         if (key === 'games') steamGames = ((await STEAM_STATS) || {}).games || {};
         setCounter(key, countText(key, items));
         renderFan(key, items);

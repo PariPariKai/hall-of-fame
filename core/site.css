@@ -1,11 +1,11 @@
 /* =====================================================================
    Общий стиль сайта (образец — страница «Боль»).
-   Подключение: <link rel="stylesheet" href="core/site.css?v=7"> в <head>,
-   первыми строками <body>: <script src="core/core.js?v=1"></script><script src="core/site.js?v=19"></script>.
+   Подключение: <link rel="stylesheet" href="core/site.css?v=11"> в <head>,
+   первыми строками <body>: <script src="core/core.js?v=2"></script><script src="core/site.js?v=22"></script>.
    Своё у страницы — только то, чего здесь нет.
    ===================================================================== */
 @import url("theme.css?v=1"); /* цвета и шрифт — theme.css */
-@import url("nav.css?v=1");   /* верхнее меню — nav.css */
+@import url("nav.css?v=2");   /* верхнее меню — nav.css */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }

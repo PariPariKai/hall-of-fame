@@ -1,6 +1,6 @@
 // ===== core.js — общие функции для всех страниц сайта и OBS-оверлеев =====
 // Подключается первым скриптом страницы, раньше site.js и своего кода страницы:
-//   <script src="core/core.js?v=1"></script>
+//   <script src="core/core.js?v=2"></script>
 // Ничего не рисует и не меняет на странице, только даёт функции.
 //
 // Что здесь есть (всё доступно как hof.имя, самые частые — ещё и просто по имени):
@@ -11,6 +11,7 @@
 //   hof.table(name, {fresh})       — записи раздела data/<name>.json (массив объектов)
 //   hof.kv(data)                   — {items: [{key, value}]} → {key: value}
 //   hof.config({fresh})            — настройки сайта data/config.json как {key: value}
+//   hof.linkLabel(url)             — подпись ссылки по сайту: «Кинопоиск», «Shikimori», «Steam»…
 //   siteData.text / .fetch / .toCSV — data/*.json в виде CSV для страниц, которые ещё читают CSV
 //
 // Правило: функция, которая нужна больше чем одной странице, живёт здесь, а не копируется.
@@ -67,7 +68,20 @@
     return configCache;
   }
 
-  window.hof = { esc, plural, parseCSV, json, table, kv, config };
+  // Подпись ссылки по сайту (кнопки «Кинопоиск ↗», «Shikimori ↗» на карточках, афише и в поиске)
+  const LINK_SITES = [
+    [/shikimori/, 'Shikimori'], [/kinopoisk/, 'Кинопоиск'], [/youtu\.?be/, 'YouTube'], [/steampowered|steamcommunity/, 'Steam'],
+    [/imdb/, 'IMDb'], [/myanimelist/, 'MyAnimeList'], [/anilist/, 'AniList'], [/igdb/, 'IGDB'], [/mydramalist/, 'MyDramaList'],
+    [/doramy|dorama/, 'Дорамы'], [/twitch/, 'Twitch'],
+  ];
+  function linkLabel(url) {
+    let host = '';
+    try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'Ссылка'; }
+    const hit = LINK_SITES.find(([re]) => re.test(host));
+    return hit ? hit[1] : host;
+  }
+
+  window.hof = { esc, plural, parseCSV, json, table, kv, config, linkLabel };
   window.esc = esc;
   window.plural = plural;
   window.parseCSV = parseCSV;

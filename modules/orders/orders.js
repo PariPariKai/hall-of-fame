@@ -171,18 +171,8 @@ function initials(nick) {
   return (clean.length >= 2 ? clean[0] + clean[1] : clean[0] || '?').toUpperCase();
 }
 const fmtNum = n => Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toFixed(1);
-// Подпись ссылки по сайту: «Кинопоиск ↗», «Shikimori ↗»…
-const LINK_SITES = [
-  [/shikimori/, 'Shikimori'], [/kinopoisk/, 'Кинопоиск'], [/youtu\.?be/, 'YouTube'], [/steampowered|steamcommunity/, 'Steam'],
-  [/imdb/, 'IMDb'], [/myanimelist/, 'MyAnimeList'], [/anilist/, 'AniList'], [/igdb/, 'IGDB'], [/mydramalist/, 'MyDramaList'],
-  [/doramy|dorama/, 'Дорамы'], [/twitch/, 'Twitch'],
-];
-function linkLabel(url) {
-  let host = '';
-  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'Ссылка'; }
-  const hit = LINK_SITES.find(([re]) => re.test(host));
-  return hit ? hit[1] : host;
-}
+// Подпись ссылки по сайту: «Кинопоиск ↗», «Shikimori ↗»… (общая, core.js)
+const linkLabel = hof.linkLabel;
 const tag = (tone, html) => `<span class="tag tag--${tone}">${html}</span>`;
 
 function avatarHtml(it) {
@@ -458,6 +448,32 @@ function resetFilters() {
   render();
 }
 
+// ---------- ссылки на карточку ----------
+// С главной (афиша) и из поиска в меню: #show=название — прокрутить к карточке и перевернуть её,
+// #nick=ник — показать заказы этого зрителя.
+function applyHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const show = (p.get('show') || '').trim().toLowerCase(), nick = (p.get('nick') || '').trim();
+  if (nick) {
+    resetFilters();
+    $('search-nick').value = nick;
+    state.nick = nick.toLowerCase();
+    render();
+    $('grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  if (!show) return;
+  const it = state.items.find(x => String(x.key).trim().toLowerCase() === show) || state.items.find(x => x.title.toLowerCase() === show);
+  if (!it) return;
+  if (!it.card.isConnected) resetFilters();
+  it.card.classList.add('is-flipped');
+  it.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  it.card.classList.remove('is-flash');
+  void it.card.offsetWidth;
+  it.card.classList.add('is-flash');
+}
+window.addEventListener('hashchange', applyHash);
+let hashApplied = false;
+
 // ---------- загрузка ----------
 async function load() {
   const status = $('status');
@@ -487,6 +503,7 @@ async function load() {
     renderChips();
     renderNow();
     render();
+    if (!hashApplied) { hashApplied = true; applyHash(); }
   } catch (err) {
     console.error(err);
     if (state.items.length) return; // уже что-то показано — тихо ждём следующей попытки

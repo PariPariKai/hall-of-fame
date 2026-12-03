@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=1"></script><script src="core/site.js?v=20"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=22"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -225,7 +225,10 @@
   // data-nav="off" — страница без меню (оверлеи для OBS), но с иконками.
   const withNav = !me || me.dataset.nav !== 'off';
   const html = sprite + (withNav
-    ? `<nav class="site-nav"><div class="site-nav__inner"><a class="site-nav__brand" href="index.html">${esc(siteProfile.name)}</a><ul class="site-nav__links">${navLinks()}</ul></div></nav>`
+    ? `<nav class="site-nav"><div class="site-nav__inner"><a class="site-nav__brand" href="index.html">${esc(siteProfile.name)}</a>` +
+      `<div class="site-search" role="search"><span class="site-search__icon">${icon('search')}</span>` +
+      `<input class="site-search__input" type="search" placeholder="Фильм, игра или ник" aria-label="Поиск по сайту" autocomplete="off" spellcheck="false">` +
+      `<div class="site-search__results" hidden></div></div><ul class="site-nav__links">${navLinks()}</ul></div></nav>`
     : '');
   if (me && me.parentNode) me.insertAdjacentHTML('afterend', html);
   else document.body.insertAdjacentHTML('afterbegin', html);
@@ -265,6 +268,27 @@
   brand.addEventListener('click', e => { if (held) e.preventDefault(); });
   brand.addEventListener('contextmenu', e => { if (hold || held) e.preventDefault(); });   // на телефоне долгое нажатие не открывает меню ссылки
   brand.addEventListener('dragstart', e => e.preventDefault());
+
+  // Поиск в меню: сам поиск (core/search.js) грузим только когда к полю потянулись — остальным страницам он не мешает
+  const search = nav.querySelector('.site-search');
+  let searchLoad = null;
+  const loadSearch = () => searchLoad || (searchLoad = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'core/search.js?v=1';
+    s.onload = resolve;
+    s.onerror = () => { searchLoad = null; reject(); };
+    document.head.appendChild(s);
+  }).then(() => window.siteSearch.attach(search)).catch(() => { /* не загрузился — попробуем при следующем наведении */ }));
+  search.addEventListener('pointerenter', loadSearch);
+  search.addEventListener('focusin', loadSearch);
+  // «/» на клавиатуре — сразу в поиск (если не печатаешь в другом поле)
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+    e.preventDefault();
+    search.querySelector('input').focus();
+  });
   const closeAll = () => nav.querySelectorAll('.site-nav__dd.is-open').forEach(dd => {
     dd.classList.remove('is-open');
     dd.querySelector('.site-nav__dd-btn').setAttribute('aria-expanded', 'false');

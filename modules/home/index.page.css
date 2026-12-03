@@ -194,20 +194,55 @@ body {
   100% { box-shadow: 0 0 0 10px rgba(255,77,94,0); }
 }
 .now__list { display: flex; flex-direction: column; gap: 12px; }
-.now-item {
+/* Плашка афиши с оборотом (index.page.js → renderNowItem): обе стороны лежат в одной клетке сетки,
+   поэтому плашка высотой с бо́льшую из них. На компьютере переворачивается при наведении, на телефоне — нажатием. */
+.now-item { position: relative; perspective: 1200px; border-radius: 12px; cursor: pointer; outline: none; }
+.now-item__inner { display: grid; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+.now-item__face {
+  grid-area: 1 / 1;
   display: flex;
   gap: 16px;
   padding: 10px;
   border-radius: 12px;
-  text-decoration: none;
   color: #fff;
   position: relative;
   overflow: hidden;
   background: rgba(10,14,26,0.55);
   border: 1px solid rgba(255,255,255,0.06);
-  transition: border-color .18s ease, transform .18s ease;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: border-color .18s ease;
 }
-.now-item:hover { border-color: rgba(var(--gold-rgb),0.45); transform: translateY(-2px); }
+.now-item__back { transform: rotateY(180deg); background: rgba(10,14,26,0.82); }
+.now-item.is-flipped .now-item__inner { transform: rotateY(180deg); }
+.now-item:focus-visible .now-item__face { border-color: rgba(var(--gold-rgb),0.6); }
+@media (hover: hover) and (pointer: fine) {
+  .now-item:hover .now-item__inner { transform: rotateY(180deg); transition-delay: .12s; }
+  .now-item:hover .now-item__face { border-color: rgba(var(--gold-rgb),0.45); }
+}
+@media (prefers-reduced-motion: reduce) { .now-item__inner { transition: none; } }
+.now-item__flip { position: absolute; right: 10px; bottom: 9px; font-size: 14px; color: rgba(255,255,255,0.35); pointer-events: none; }
+.now-item__back-body {
+  position: relative; min-width: 0; flex: 1;
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 4px 6px;
+}
+.now-item__back .now-item__title { -webkit-line-clamp: 1; }
+.now-item__quip {
+  font-size: 14px; line-height: 1.45; font-style: italic; color: #ffe2c4;
+  padding-left: 10px; border-left: 2px solid rgba(var(--gold-rgb),0.5);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.now-item--big .now-item__quip { font-size: 15px; -webkit-line-clamp: 5; }
+.now-item__quip--verdict { font-style: normal; color: rgba(255,255,255,0.85); }
+.now-item__quip--none { font-style: normal; color: rgba(255,255,255,0.45); border-left-color: rgba(255,255,255,0.15); }
+.now-item__links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 2px; }
+.now-item__link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--gold); text-decoration: none; }
+.now-item__link:hover { text-decoration: underline; }
+.now-item__link .ic { font-size: 12px; }
+.now-item__link--main {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(var(--gold-rgb),0.45); background: rgba(var(--gold-rgb),0.1);
+}
+.now-item__link--main:hover { text-decoration: none; background: rgba(var(--gold-rgb),0.2); }
 .now-item__glow {
   position: absolute;
   inset: -20px;

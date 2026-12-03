@@ -1,7 +1,7 @@
 /* =====================================================================
    Верхнее меню сайта (строит core/site.js). Единственное место его стилей.
    Страницы на site.css получают его сами (@import), рулетки без site.css подключают
-   <link rel="stylesheet" href="core/nav.css?v=1"> перед своими стилями и правят у себя только отличия.
+   <link rel="stylesheet" href="core/nav.css?v=2"> перед своими стилями и правят у себя только отличия.
    ===================================================================== */
 .site-nav {
   position: sticky; top: 0; z-index: 100; margin: 0 -20px 28px;
@@ -55,9 +55,54 @@
 }
 .site-nav__links .site-nav__menu a:hover { background: rgba(255,255,255,0.06); color: var(--gold); }
 .site-nav__links .site-nav__menu a.is-active { color: var(--gold); background: rgba(var(--gold-rgb),0.08); }
+/* ----- Поиск в меню (поле рисует site.js, поиск — core/search.js) -----
+   Почти невидим: видна только бледная лупа. При наведении и в фокусе проявляется поле с подсказкой. */
+.site-search { position: relative; flex: 1 1 200px; max-width: 340px; display: flex; align-items: center; }
+.site-search__icon {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%); display: flex;
+  font-size: 15px; color: rgba(255,255,255,0.28); pointer-events: none; transition: color .2s ease;
+}
+.site-search__input {
+  width: 100%; height: 32px; padding: 0 14px 0 34px; margin: 0; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: #fff; outline: none;
+  font: inherit; font-size: 13px; letter-spacing: .3px; -webkit-appearance: none; appearance: none;
+  transition: background .2s ease, border-color .2s ease;
+}
+.site-search__input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.site-search__input::placeholder { color: transparent; transition: color .2s ease; }
+.site-search:hover .site-search__input, .site-search__input:focus { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
+.site-search__input:focus { border-color: rgba(var(--gold-rgb),0.45); }
+.site-search:hover .site-search__input::placeholder, .site-search__input:focus::placeholder { color: rgba(255,255,255,0.4); }
+.site-search:hover .site-search__icon, .site-search:focus-within .site-search__icon { color: var(--gold); }
+.site-search__results {
+  position: absolute; top: calc(100% + 10px); left: 0; width: max(100%, 380px); max-height: 70vh; overflow-y: auto;
+  padding: 6px; background: rgba(20, 25, 40, 0.97); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5); z-index: 130; text-align: left;
+}
+.site-search__results[hidden] { display: none; }
+.site-search__group { padding: 10px 10px 4px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.4); }
+.site-search__item {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px;
+  color: rgba(255,255,255,0.85); text-decoration: none;
+}
+.site-search__item > .ic { flex: 0 0 auto; font-size: 17px; color: rgba(var(--gold-rgb),0.7); }
+.site-search__item.is-active, .site-search__item:hover { background: rgba(255,255,255,0.06); }
+.site-search__item.is-active > .ic { color: var(--gold); }
+.site-search__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.site-search__title { font-size: 14px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-search__title mark { background: none; color: var(--gold); font-weight: 600; }
+.site-search__sub { font-size: 12px; color: rgba(255,255,255,0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-search__empty { padding: 12px 10px; font-size: 13px; color: rgba(255,255,255,0.55); }
 @media (max-width: 720px) {
   .site-nav__inner { padding: 10px 16px; gap: 12px; justify-content: center; }
   .site-nav__brand { display: none; }
+  /* На телефоне поиск — значок-лупа; нажал — поле на всю ширину отдельной строкой */
+  .site-search { flex: 0 0 32px; max-width: none; }
+  .site-search__input { padding: 0 0 0 32px; cursor: pointer; }
+  .site-search:focus-within { flex: 1 1 100%; order: -1; }
+  .site-search:focus-within .site-search__input { padding-right: 14px; cursor: text; }
+  .site-search__icon { left: 9px; color: rgba(255,255,255,0.5); }
+  .site-search__results { width: 100%; }
   .site-nav__links { gap: 14px; justify-content: center; }
   .site-nav__links a, .site-nav__dd-btn { font-size: 12px; letter-spacing: 1px; }
   .site-nav__dd { position: static; }

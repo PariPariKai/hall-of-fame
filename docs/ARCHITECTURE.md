@@ -23,11 +23,12 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 
 | Файл | Что делает |
 |---|---|
-| `core.js` | Общие функции: `esc`, `plural`, `parseCSV`, `hof.json/table/kv/config`, `siteData`. Подключается первым на каждой странице и в каждом оверлее. |
+| `core.js` | Общие функции: `esc`, `plural`, `parseCSV`, `hof.json/table/kv/config/linkLabel`, `siteData`. Подключается первым на каждой странице и в каждом оверлее. |
 | `site.js` | Разделы и профиль (`siteModules`, `siteProfile`), верхнее меню, иконки (`icon()`), сезонная тема, время (`siteTime`). Подключается сразу после `core.js` на страницах с меню. |
 | `theme.css` | Цвета и шрифт сайта. Единственное место, где они заданы. |
 | `site.css` | Общий вид страниц сайта: шапка, фильтры, карточки, метки. Сам подключает `theme.css` и `nav.css`. |
-| `nav.css` | Стили верхнего меню. |
+| `nav.css` | Стили верхнего меню и поиска в нём. |
+| `search.js` | Поиск в меню по заказам, играм «Боли», никам и разделам. `site.js` подгружает его сам при первом наведении на поле. Результат ведёт к карточке: `movies.html#show=название`, `movies.html#nick=ник` (так же работают `anime`, `series`, `games`, `pain-games`). |
 | `gate.css` | Экран входа по коду на страницах стримера. |
 | `github.js` | Чтение и запись файлов репозитория через GitHub API (`siteGit`), вход на страницы стримера (`siteGit.gate`). |
 | `winter.css`, `winter-ice.svg` | Зимняя тема (включается в админке: «Настройки» → «Оформление»). |
@@ -70,12 +71,12 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 
 ```html
 <head>
-  <link rel="stylesheet" href="core/site.css?v=7">            <!-- или theme/nav/gate.css у рулеток -->
+  <link rel="stylesheet" href="core/site.css?v=11">            <!-- или theme/nav/gate.css у рулеток -->
   <link rel="stylesheet" href="modules/hall/hall.page.css?v=1">
   <script> /* настройки страницы (если есть): ссылки на данные, списки */ </script>
 </head>
 <body>
-  <script src="core/core.js?v=1"></script><script src="core/site.js?v=20"></script>
+  <script src="core/core.js?v=2"></script><script src="core/site.js?v=22"></script>
   ... разметка ...
   <script src="modules/hall/hall.page.js?v=1"></script>
 </body>
