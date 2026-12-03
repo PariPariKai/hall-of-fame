@@ -28,6 +28,12 @@ const MASKS = {
   none:  { title: 'Без маски' },
   clown: { title: 'Клоун', paint: 'clown', nose: true },
   eyes:  { title: 'Глазастик', warp: 0.55 },
+  // деформации всего лица: mode 1 — шар (центр увеличен), mode 2 — сжатие по высоте (k > 0) или вытягивание (k < 0);
+  // rx, ry — размер области в половинах ширины и высоты лица
+  ball:    { title: 'Надутый',    face: { mode: 1, k: 0.58, rx: 1.5, ry: 1.35 } },
+  squish:  { title: 'Сплющенный', face: { mode: 2, k: 0.65, rx: 1.7,  ry: 1.9 } },
+  stretch: { title: 'Вытянутый',  face: { mode: 2, k: -0.5, rx: 1.6, ry: 2.0 } },
+  mouth:   { title: 'Большой рот', mouthWarp: 0.62 },
 };
 
 // ---------- сообщения и отладка ----------
@@ -136,7 +142,20 @@ const BG_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projecti
 const BG_FRAG = `
 uniform sampler2D cam; uniform vec2 size; uniform float mirror;
 uniform vec2 eye0; uniform vec2 eye1; uniform float eyeR; uniform float strength;
+uniform vec2 fc; uniform vec2 fu; uniform vec2 fr; uniform float fmode; uniform float fk;
 varying vec2 vUv;
+// Деформация лица в его собственных осях (fu — от уха к уху), поэтому работает и при наклоне головы
+vec2 faceWarp(vec2 uv){
+  vec2 fv = vec2(-fu.y, fu.x);
+  vec2 p = (uv - fc) * size;
+  vec2 q = vec2(dot(p, fu), dot(p, fv)) / fr;
+  float d2 = dot(q, q);
+  if (d2 >= 1.0) return uv;
+  float w = 1.0 - d2;
+  if (fmode < 1.5) q *= 1.0 - fk * w;
+  else { w *= w; q.y *= 1.0 + fk * w; q.x *= 1.0 - 0.5 * fk * w; }
+  return fc + (q.x * fr.x * fu + q.y * fr.y * fv) / size;
+}
 vec2 bulge(vec2 uv, vec2 c, float r, float k){
   float d = length((uv - c) * size) / r;
   if (d < 1.0) uv = c + (uv - c) * (1.0 - k * (1.0 - d * d));
@@ -145,6 +164,7 @@ vec2 bulge(vec2 uv, vec2 c, float r, float k){
 void main(){
   vec2 uv = vUv;
   if (mirror > 0.5) uv.x = 1.0 - uv.x;
+  if (fmode > 0.5 && abs(fk) > 0.001) uv = faceWarp(uv);
   if (strength > 0.001) { uv = bulge(uv, eye0, eyeR, strength); uv = bulge(uv, eye1, eyeR, strength); }
   gl_FragColor = vec4(texture2D(cam, uv).rgb, 1.0);
 }`;
@@ -275,6 +295,8 @@ async function main() {
   const bgU = {
     cam: { value: null }, size: { value: new THREE.Vector2(1, 1) }, mirror: { value: MIRROR ? 1 : 0 },
     eye0: { value: new THREE.Vector2() }, eye1: { value: new THREE.Vector2() }, eyeR: { value: 1 }, strength: { value: 0 },
+    fc: { value: new THREE.Vector2() }, fu: { value: new THREE.Vector2(1, 0) }, fr: { value: new THREE.Vector2(1, 1) },
+    fmode: { value: 0 }, fk: { value: 0 },
   };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({ uniforms: bgU, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false }));
@@ -564,19 +586,43 @@ async function main() {
         nose.scale.set(r * an * pop, r * 0.93 * an * pop, r * 0.95 * an * pop);
         nose.material.opacity = Math.min(1, an * 2);
       }
+      // точка сетки -> координаты текстуры камеры (0..1)
+      const toUv = (i, out) => {
+        const x = pts[i * 3] / W, y = -pts[i * 3 + 1] / H;
+        return out.set(MIRROR ? 1 - x : x, 1 - y);
+      };
       // большие глаза
       const k = (m.warp || 0) * a * turn;
       bgU.strength.value = k;
       if (k > 0.001 && pts.length >= 478 * 3) {
-        const toUv = (i, out) => {
-          const x = pts[i * 3] / W, y = -pts[i * 3 + 1] / H;
-          out.set(MIRROR ? 1 - x : x, 1 - y);
-        };
         toUv(IRIS_A, bgU.eye0.value); toUv(IRIS_B, bgU.eye1.value);
         const ew = Math.hypot(pts[33 * 3] - pts[133 * 3], pts[33 * 3 + 1] - pts[133 * 3 + 1]);
         bgU.eyeR.value = ew * 1.7;
       }
-    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; }
+      // деформация лица или рта
+      const fw = m.face, mw = m.mouthWarp || 0;
+      const fk = (fw ? fw.k : mw) * a * turn;
+      bgU.fmode.value = fw ? fw.mode : mw ? 1 : 0;
+      bgU.fk.value = fk;
+      if (Math.abs(fk) > 0.001) {
+        const ea = toUv(P_EAR_A, new THREE.Vector2()), eb = toUv(P_EAR_B, new THREE.Vector2());
+        const top = toUv(P_FOREHEAD, new THREE.Vector2()), bot = toUv(P_CHIN, new THREE.Vector2());
+        const px = v => v.multiply(bgU.size.value);
+        const across = px(eb.clone().sub(ea)), along = px(top.clone().sub(bot));
+        const halfH = along.length() / 2, halfW = Math.max(across.length() / 2, halfH * 0.7);
+        bgU.fu.value.copy(across).normalize();
+        if (fw) {
+          bgU.fc.value.copy(top).add(bot).multiplyScalar(0.5);
+          bgU.fr.value.set(halfW * fw.rx, halfH * fw.ry);
+        } else {
+          const ma = toUv(P_MOUTH_A, new THREE.Vector2()), mb = toUv(P_MOUTH_B, new THREE.Vector2());
+          const lu = toUv(13, new THREE.Vector2()), ll = toUv(14, new THREE.Vector2());
+          bgU.fc.value.copy(lu).add(ll).multiplyScalar(0.5);
+          const r = Math.max(px(mb.sub(ma)).length() * 0.95, halfW * 0.55);
+          bgU.fr.value.set(r, r);
+        }
+      }
+    } else { face.visible = hole.visible = nose.visible = false; bgU.strength.value = 0; bgU.fk.value = 0; }
 
     applyCrop(dt);
     renderer.render(scene, camera);
@@ -597,7 +643,8 @@ async function main() {
   // ---------- клавиши и панель отладки ----------
   addEventListener('keydown', e => {
     if (e.target.closest?.('input')) return;
-    if (e.key === '1') set('clown'); else if (e.key === '2') set('eyes'); else if (e.key === '0') set('none');
+    const byKey = { 0: 'none', 1: 'clown', 2: 'eyes', 3: 'ball', 4: 'squish', 5: 'stretch', 6: 'mouth' };
+    if (byKey[e.key]) set(byKey[e.key]);
   });
 
   if (DEBUG) await hud.build(async id => {

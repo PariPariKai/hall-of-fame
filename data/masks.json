@@ -1,6 +1,10 @@
 {
   "masks": [
     { "id": "clown", "title": "Клоун", "on": true, "durationSec": 300 },
-    { "id": "eyes", "title": "Глазастик", "on": true, "durationSec": 300 }
+    { "id": "eyes", "title": "Глазастик", "on": true, "durationSec": 300 },
+    { "id": "ball", "title": "Надутый", "on": true, "durationSec": 300 },
+    { "id": "squish", "title": "Сплющенный", "on": true, "durationSec": 300 },
+    { "id": "stretch", "title": "Вытянутый", "on": true, "durationSec": 300 },
+    { "id": "mouth", "title": "Большой рот", "on": true, "durationSec": 300 }
   ]
 }
