@@ -41,6 +41,18 @@ Staging-токен — для тестов: на картинке может б�
 
 Из кода: `window.snap.set('ID')`, `window.snap.set('none')`, список `window.snap.lenses`.
 
+## Своя линза (Lens Studio + Claude)
+
+Lens Studio 5.25+ сам подключает Claude через встроенный MCP-сервер ([инструкция Snap](https://docs.lensstudio.com/build-with-ai/clad/set-up/developer-mode-with-claude-code)).
+
+1. Lens Studio: войти в Snap-аккаунт, создать проект (для лица подойдёт шаблон Face или Distort), сохранить в `HALL OF FAME RULETKA\lenses\<название>` (вне папки files, то есть вне репозитория сайта).
+2. Меню **AI Assistant** > **AI Model Context Protocol (MCP)** > **Configure Server** > **Start Server**. Lens Studio кладёт в папку проекта `.mcp.json` с ключом доступа, наружу он не уходит.
+3. Открыть в Claude новую сессию в папке проекта, разрешить сервер `lens-studio`. Lens Studio при этом должен быть открыт с этим проектом.
+4. Готовую линзу: **Publish Lens** > организация > Lens Folder (в первый раз **+ Create New Lens Folder**) > видимость **Save As Draft** (только Camera Kit, без ручной модерации) > **Submit**.
+5. Lens Folder добавить как Lens Source в [Lens Scheduler](https://my-lenses.snapchat.com/camera-kit/lens-scheduler), линзу — в свою группу. Её ID группы вставить в панель snap.html.
+
+Ограничение: ИИ-инструменты Lens Studio (CLAD) официально рассчитаны на Snapchat и Spectacles, Camera Kit у них в списке «не поддерживается». Сама линза в Camera Kit работать должна, но проверять на snap.html.
+
 ## Как устроено
 
 - SDK `@snap/camera-kit` 1.23.1 грузится с esm.sh в виде `?bundle` (без `?bundle` и с jsdelivr зависимости не сходятся, проверено).
