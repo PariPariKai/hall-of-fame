@@ -66,20 +66,33 @@ const $msg = document.getElementById('msg');
 function say(text) { $msg.textContent = text; $msg.hidden = !text; }
 
 // ---------- сглаживание дрожания: фильтр One Euro на все координаты ----------
+// Скорость берётся двумя способами: своя у каждой точки (как в обычном One Euro) и общая скорость всего лица
+// (сдвиг центра точек между кадрами). Общая почти без шума, поэтому реагирует сразу: при резком движении головы
+// фильтр открывается за пару кадров и маска не отстаёт, а на месте дрожание гасится как раньше.
 class OneEuro {
-  constructor(n, minCutoff = 1.6, beta = 0.015, dCutoff = 1.0) {
-    Object.assign(this, { n, minCutoff, beta, dCutoff });
-    this.x = new Float32Array(n); this.dx = new Float32Array(n); this.ready = false;
+  constructor(n, minCutoff = 1.6, beta = 0.015, dCutoff = 1.0, betaG = 0.04, dCutoffG = 6) {
+    Object.assign(this, { n, minCutoff, beta, dCutoff, betaG, dCutoffG });
+    this.x = new Float32Array(n); this.dx = new Float32Array(n); this.prev = new Float32Array(n);
+    this.g = 0; this.ready = false;
   }
   static alpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
   filter(src, dt) {
-    if (!this.ready || dt <= 0 || dt > 0.5) { this.x.set(src); this.dx.fill(0); this.ready = true; return this.x; }
+    if (!this.ready || dt <= 0 || dt > 0.5) {
+      this.x.set(src); this.prev.set(src); this.dx.fill(0); this.g = 0; this.ready = true; return this.x;
+    }
+    // общая скорость: сдвиг центра лица (x, y), пикс/с
+    let mx = 0, my = 0;
+    for (let i = 0; i < this.n; i += 3) { mx += src[i] - this.prev[i]; my += src[i + 1] - this.prev[i + 1]; }
+    const k = 3 / this.n, gs = Math.hypot(mx * k, my * k) / dt;
+    this.g += OneEuro.alpha(this.dCutoffG, dt) * (gs - this.g);
+    this.prev.set(src);
+    const gCut = this.betaG * this.g;
     const ad = OneEuro.alpha(this.dCutoff, dt);
     for (let i = 0; i < this.n; i++) {
       const d = (src[i] - this.x[i]) / dt;
       const ed = this.dx[i] + ad * (d - this.dx[i]);
       this.dx[i] = ed;
-      const a = OneEuro.alpha(this.minCutoff + this.beta * Math.abs(ed), dt);
+      const a = OneEuro.alpha(this.minCutoff + Math.max(this.beta * Math.abs(ed), gCut), dt);
       this.x[i] += a * (src[i] - this.x[i]);
     }
     return this.x;
