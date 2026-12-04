@@ -11,7 +11,7 @@
   Токен и ID линз хранятся только в этом браузере (localStorage), в репозиторий не попадают.
     snap.html?setup        — панель: токен, группа линз, линза, камера
     snap.html?debug        — панель и журнал шагов и ошибок поверх кадра
-    snap.html?lens=ID      — сразу включить линзу (из группы в настройках)
+    snap.html?lens=ID      — сразу включить линзу (из группы в настройках); иначе последняя выбранная в панели
     snap.html?cam=Logitech — камера по части названия
     snap.html?rotate=90    — повернуть кадр (0, 90, 180, 270); по умолчанию берёт поворот из masks.html
     snap.html?mirror       — зеркально
@@ -113,7 +113,10 @@ function showPanel(note = '') {
     location.search = qs.has('debug') ? '?debug' : qs.has('setup') ? '?setup' : '';
   };
   if ($('f-hide')) $('f-hide').onclick = () => { p.hidden = true; };
-  p.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => set(b.dataset.lens).then(() => showPanel()));
+  // выбранная в панели линза запоминается и включается сама при следующем запуске
+  p.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => set(b.dataset.lens).then(() => {
+    cfg.lens = current; save(); showPanel();
+  }));
 }
 
 // ---------- камера (с поворотом, если камера висит боком, как в masks.html) ----------
@@ -194,7 +197,8 @@ async function main() {
   if (st.width && st.height) await source.setRenderSize(st.width, st.height);
   log('', 'источник:', JSON.stringify(st), 'холст', session.output.live.width + '×' + session.output.live.height);
   say('');
-  await set(lenses.some(l => l.id === cfg.lens) ? cfg.lens : lenses[0].id);
+  // без выбранной линзы — просто камера: первая линза группы может быть не для лица (в демо-группе это белый экран для набора текста)
+  if (lenses.some(l => l.id === cfg.lens)) await set(cfg.lens);
   if (qs.has('setup') || DEBUG) showPanel(`Линз в группе: ${lenses.length}`);
 }
 
