@@ -10,6 +10,7 @@
   Проба Snap Camera Kit: вебка с линзой из Lens Studio, для OBS вместо источника камеры.
   Токен и ID линз хранятся только в этом браузере (localStorage), в репозиторий не попадают.
     snap.html?setup        — панель: токен, группа линз, линза, камера
+    snap.html?debug        — панель и журнал шагов и ошибок поверх кадра
     snap.html?lens=ID      — сразу включить линзу (из группы в настройках)
     snap.html?cam=Logitech — камера по части названия
     snap.html?rotate=90    — повернуть кадр (0, 90, 180, 270); по умолчанию берёт поворот из masks.html
@@ -39,18 +40,48 @@
     border-radius: 7px; padding: 5px 10px; cursor: pointer; }
   .panel button.on { background: #e0b040; border-color: #e0b040; color: #141414; }
   .panel .note { color: #9a9aa8; }
+  /* ?debug: журнал шагов и ошибок, по центру (OBS обрезает края) */
+  .log { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); width: min(900px, 76vw); max-height: 34vh;
+    overflow: auto; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, .78);
+    color: #cfe; font: 12px/1.35 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  .log[hidden] { display: none; }
+  .log .e { color: #ff8a8a; } .log .w { color: #ffd27a; }
 </style>
 </head>
 <body>
 <div id="out"></div>
 <div class="msg" id="msg">Загружаю Camera Kit…</div>
 <div class="panel" id="panel" hidden></div>
+<div class="log" id="log" hidden></div>
 
 <script type="module">
 const SDK = 'https://esm.sh/@snap/camera-kit@1.23.1?bundle'; // ?bundle: без него зависимости с esm.sh не сходятся
 const qs = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
+const DEBUG = qs.has('debug');
+// журнал для ?debug: свои шаги плюс всё, что SDK пишет в консоль
+const logBox = $('log');
+function log(kind, ...a) {
+  if (!DEBUG) return;
+  logBox.hidden = false;
+  const line = document.createElement('div');
+  line.className = kind;
+  line.textContent = new Date().toISOString().slice(11, 23) + ' ' + a.map(v => v instanceof Error ? v.message
+    : typeof v === 'object' ? (() => { try { return JSON.stringify(v); } catch { return String(v); } })() : String(v)).join(' ');
+  logBox.append(line);
+  while (logBox.childElementCount > 200) logBox.firstChild.remove();
+  logBox.scrollTop = logBox.scrollHeight;
+}
+if (DEBUG) {
+  for (const [m, k] of [['log', ''], ['info', ''], ['warn', 'w'], ['error', 'e']]) {
+    const orig = console[m].bind(console);
+    console[m] = (...a) => { orig(...a); log(k, ...a); };
+  }
+  addEventListener('error', e => log('e', 'window error:', e.message, e.filename + ':' + e.lineno));
+  addEventListener('unhandledrejection', e => log('e', 'promise:', e.reason?.message || e.reason));
+  log('', navigator.userAgent);
+}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // настройки живут только в этом браузере (в OBS — в его собственном хранилище)
@@ -79,7 +110,7 @@ function showPanel(note = '') {
     ${note ? `<div class="note">${esc(note)}</div>` : ''}`;
   $('f-go').onclick = () => {
     cfg.token = $('f-token').value.trim(); cfg.group = $('f-group').value.trim(); save();
-    location.search = qs.has('setup') ? '?setup' : '';
+    location.search = qs.has('debug') ? '?debug' : qs.has('setup') ? '?setup' : '';
   };
   if ($('f-hide')) $('f-hide').onclick = () => { p.hidden = true; };
   p.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => set(b.dataset.lens).then(() => showPanel()));
@@ -100,6 +131,8 @@ async function openCamera() {
     }
   }
   const rot = +(qs.get('rotate') ?? localStorage.getItem('masks.rotate') ?? 0) % 360;
+  const tr = stream.getVideoTracks()[0];
+  log('', 'камера:', tr.label, tr.getSettings().width + '×' + tr.getSettings().height, '@', Math.round(tr.getSettings().frameRate || 0), 'поворот:', rot);
   if (!rot) return stream;
   // повёрнутый кадр рисуем на холст и отдаём Camera Kit как поток
   const v = document.createElement('video');
@@ -121,7 +154,9 @@ async function set(id) {
   if (!session) return;
   if (!id || id === 'none') { await session.removeLens(); current = ''; return; }
   const lens = lenses.find(l => l.id === id) || await kit.lensRepository.loadLens(id, cfg.group);
-  await session.applyLens(lens);
+  log('', 'включаю линзу:', lens.name, lens.id);
+  const ok = await session.applyLens(lens);
+  log('', 'линза включена:', ok, 'холст', session.output.live.width + '×' + session.output.live.height);
   current = id;
 }
 window.snap = { set, get lenses() { return lenses.map(l => ({ id: l.id, name: l.name })); } };
@@ -134,17 +169,18 @@ async function main() {
   }
   const { bootstrapCameraKit, createMediaStreamSource, Transform2D } = await import(SDK);
   say('Подключаюсь к Snap…');
-  kit = await bootstrapCameraKit({ apiToken: cfg.token });
+  kit = await bootstrapCameraKit(DEBUG ? { apiToken: cfg.token, logger: 'console' } : { apiToken: cfg.token });
   // сначала линзы: неверный токен или группа видны сразу, даже без камеры
   const got = await kit.lensRepository.loadLensGroups([cfg.group]);
   lenses = got.lenses;
+  log('', 'линзы группы:', lenses.map(l => l.name + ' [' + l.id + ']').join(', ') || 'нет');
   if (!lenses.length) {
     const err = (got.errors || []).map(e => String(e.message || e)).join(' ');
     throw new Error(/\[16\]|\[7\]/.test(err) ? 'Snap не принял токен. Нужен Staging Web API Token.'
       : err ? 'Группа линз не загрузилась: ' + err : 'В этой группе пока нет линз.');
   }
   session = await kit.createSession();
-  session.events.addEventListener('error', e => { console.error(e.detail); say('Линза упала и выключена: ' + (e.detail?.error?.message || '')); });
+  session.events.addEventListener('error', e => { console.error('ошибка сессии:', e.detail?.error?.name, e.detail?.error?.message, e.detail?.lens?.name); say('Линза упала и выключена: ' + (e.detail?.error?.message || '')); });
   $('out').append(session.output.live);
 
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Камера недоступна в этом браузере. В OBS нужен параметр --enable-media-stream.');
@@ -156,9 +192,10 @@ async function main() {
   // размер кадра менять можно только после play()
   const st = stream.getVideoTracks()[0].getSettings();
   if (st.width && st.height) await source.setRenderSize(st.width, st.height);
+  log('', 'источник:', JSON.stringify(st), 'холст', session.output.live.width + '×' + session.output.live.height);
   say('');
   await set(lenses.some(l => l.id === cfg.lens) ? cfg.lens : lenses[0].id);
-  if (qs.has('setup')) showPanel(`Линз в группе: ${lenses.length}`);
+  if (qs.has('setup') || DEBUG) showPanel(`Линз в группе: ${lenses.length}`);
 }
 
 main().catch(e => {
