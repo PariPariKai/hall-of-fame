@@ -15,6 +15,7 @@
     snap.html?cam=Logitech — камера по части названия
     snap.html?rotate=90    — повернуть кадр (0, 90, 180, 270); по умолчанию берёт поворот из masks.html
     snap.html?mirror       — зеркально
+    snap.html?fps=30&res=720 — легче для ПК (по умолчанию 1920×1080 @ 60)
   Управление из кода: window.snap.set('ID линзы'), window.snap.set('none').
   Инструкция: docs/SNAP.md
 -->
@@ -121,8 +122,9 @@ function showPanel(note = '') {
 
 // ---------- камера (с поворотом, если камера висит боком, как в masks.html) ----------
 async function openCamera() {
-  const fps = +qs.get('fps') || 30;
-  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: fps } };
+  // как в masks.html: 1920×1080 @ 60; ?fps=30 и ?res=720, если тяжело
+  const fps = +qs.get('fps') || 60, hd = qs.get('res') === '720';
+  const base = { width: { ideal: hd ? 1280 : 1920 }, height: { ideal: hd ? 720 : 1080 }, frameRate: { ideal: fps } };
   let stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: base });
   const want = (qs.get('cam') || '').toLowerCase();
   if (want) {
