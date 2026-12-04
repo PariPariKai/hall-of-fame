@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Snap-линзы — вебка</title>
+<meta name="robots" content="noindex,nofollow">
+<!--
+  Проба Snap Camera Kit: вебка с линзой из Lens Studio, для OBS вместо источника камеры.
+  Токен и ID линз хранятся только в этом браузере (localStorage), в репозиторий не попадают.
+    snap.html?setup        — панель: токен, группа линз, линза, камера
+    snap.html?lens=ID      — сразу включить линзу (из группы в настройках)
+    snap.html?cam=Logitech — камера по части названия
+    snap.html?rotate=90    — повернуть кадр (0, 90, 180, 270); по умолчанию берёт поворот из masks.html
+    snap.html?mirror       — зеркально
+  Управление из кода: window.snap.set('ID линзы'), window.snap.set('none').
+  Инструкция: docs/SNAP.md
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #out { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #out canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  .msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 640px;
+    padding: 18px 24px; border-radius: 12px; background: rgba(10, 10, 14, .85); color: #fff;
+    font: 600 20px/1.45 system-ui, "Segoe UI", sans-serif; text-align: center; white-space: pre-line; }
+  .msg[hidden] { display: none; }
+  .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(460px, 80vw); max-height: 80vh; overflow: auto; box-sizing: border-box;
+    padding: 14px 16px; border-radius: 12px; background: rgba(10, 10, 14, .9); color: #eee;
+    font: 13px/1.4 system-ui, "Segoe UI", sans-serif; display: flex; flex-direction: column; gap: 8px; }
+  .panel[hidden] { display: none; }
+  .panel b { color: #e0b040; font-size: 14px; }
+  .panel label { display: flex; flex-direction: column; gap: 3px; color: #9a9aa8; }
+  .panel input { font: 12px/1.3 ui-monospace, Consolas, monospace; color: #ddd; background: #1a1a20;
+    border: 1px solid #3a3a46; border-radius: 7px; padding: 6px 8px; }
+  .panel .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .panel button { font: inherit; color: #eee; background: #26262e; border: 1px solid #3a3a46;
+    border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+  .panel button.on { background: #e0b040; border-color: #e0b040; color: #141414; }
+  .panel .note { color: #9a9aa8; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<div class="msg" id="msg">Загружаю Camera Kit…</div>
+<div class="panel" id="panel" hidden></div>
+
+<script type="module">
+const SDK = 'https://esm.sh/@snap/camera-kit@1.23.1?bundle'; // ?bundle: без него зависимости с esm.sh не сходятся
+const qs = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// настройки живут только в этом браузере (в OBS — в его собственном хранилище)
+const KEY = 'snap.cfg';
+const cfg = Object.assign({ token: '', group: '', lens: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+if (qs.get('lens')) cfg.lens = qs.get('lens');
+const save = () => localStorage.setItem(KEY, JSON.stringify(cfg));
+
+let kit = null, session = null, lenses = [], current = '';
+
+function showPanel(note = '') {
+  const p = $('panel');
+  p.hidden = false;
+  p.innerHTML = `
+    <b>Snap-линзы: настройка</b>
+    <label>API-токен (Staging Web из Snap, в ссылку и репозиторий не попадает)
+      <input id="f-token" type="password" autocomplete="off" value="${esc(cfg.token)}"></label>
+    <label>Lens Group ID
+      <input id="f-group" autocomplete="off" value="${esc(cfg.group)}"></label>
+    <div class="row"><button id="f-go">Сохранить и запустить</button>
+      ${session ? '<button id="f-hide">Скрыть панель</button>' : ''}</div>
+    ${lenses.length ? `<div class="note">Линзы группы:</div><div class="row">
+      <button data-lens="none" class="${current ? '' : 'on'}">Без линзы</button>
+      ${lenses.map(l => `<button data-lens="${esc(l.id)}" class="${l.id === current ? 'on' : ''}">${esc(l.name || l.id)}</button>`).join('')}
+    </div>` : ''}
+    ${note ? `<div class="note">${esc(note)}</div>` : ''}`;
+  $('f-go').onclick = () => {
+    cfg.token = $('f-token').value.trim(); cfg.group = $('f-group').value.trim(); save();
+    location.search = qs.has('setup') ? '?setup' : '';
+  };
+  if ($('f-hide')) $('f-hide').onclick = () => { p.hidden = true; };
+  p.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => set(b.dataset.lens).then(() => showPanel()));
+}
+
+// ---------- камера (с поворотом, если камера висит боком, как в masks.html) ----------
+async function openCamera() {
+  const fps = +qs.get('fps') || 30;
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: fps } };
+  let stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: base });
+  const want = (qs.get('cam') || '').toLowerCase();
+  if (want) {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const hit = cams.find(d => d.label.toLowerCase().includes(want));
+    if (hit) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, deviceId: { exact: hit.deviceId } } });
+    }
+  }
+  const rot = +(qs.get('rotate') ?? localStorage.getItem('masks.rotate') ?? 0) % 360;
+  if (!rot) return stream;
+  // повёрнутый кадр рисуем на холст и отдаём Camera Kit как поток
+  const v = document.createElement('video');
+  Object.assign(v, { muted: true, playsInline: true, srcObject: stream });
+  await v.play();
+  const c = document.createElement('canvas'), x = c.getContext('2d', { alpha: false });
+  const w = v.videoWidth, h = v.videoHeight;
+  [c.width, c.height] = rot % 180 ? [h, w] : [w, h];
+  const draw = () => {
+    x.setTransform(1, 0, 0, 1, c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180);
+    x.drawImage(v, -w / 2, -h / 2);
+    v.requestVideoFrameCallback(draw);
+  };
+  v.requestVideoFrameCallback(draw);
+  return c.captureStream(fps);
+}
+
+async function set(id) {
+  if (!session) return;
+  if (!id || id === 'none') { await session.removeLens(); current = ''; return; }
+  const lens = lenses.find(l => l.id === id) || await kit.lensRepository.loadLens(id, cfg.group);
+  await session.applyLens(lens);
+  current = id;
+}
+window.snap = { set, get lenses() { return lenses.map(l => ({ id: l.id, name: l.name })); } };
+
+async function main() {
+  if (!cfg.token || !cfg.group) {
+    say('');
+    showPanel('Нужен API-токен и ID группы линз. Как их получить: docs/SNAP.md');
+    return;
+  }
+  const { bootstrapCameraKit, createMediaStreamSource, Transform2D } = await import(SDK);
+  say('Подключаюсь к Snap…');
+  kit = await bootstrapCameraKit({ apiToken: cfg.token });
+  // сначала линзы: неверный токен или группа видны сразу, даже без камеры
+  const got = await kit.lensRepository.loadLensGroups([cfg.group]);
+  lenses = got.lenses;
+  if (!lenses.length) {
+    const err = (got.errors || []).map(e => String(e.message || e)).join(' ');
+    throw new Error(/\[16\]|\[7\]/.test(err) ? 'Snap не принял токен. Нужен Staging Web API Token.'
+      : err ? 'Группа линз не загрузилась: ' + err : 'В этой группе пока нет линз.');
+  }
+  session = await kit.createSession();
+  session.events.addEventListener('error', e => { console.error(e.detail); say('Линза упала и выключена: ' + (e.detail?.error?.message || '')); });
+  $('out').append(session.output.live);
+
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Камера недоступна в этом браузере. В OBS нужен параметр --enable-media-stream.');
+  say('Включаю камеру…');
+  const stream = await openCamera();
+  const source = createMediaStreamSource(stream, { cameraType: 'user', ...(qs.has('mirror') ? { transform: Transform2D.MirrorX } : {}) });
+  await session.setSource(source);
+  await session.play();
+  // размер кадра менять можно только после play()
+  const st = stream.getVideoTracks()[0].getSettings();
+  if (st.width && st.height) await source.setRenderSize(st.width, st.height);
+  say('');
+  await set(lenses.some(l => l.id === cfg.lens) ? cfg.lens : lenses[0].id);
+  if (qs.has('setup')) showPanel(`Линз в группе: ${lenses.length}`);
+}
+
+main().catch(e => {
+  console.error(e);
+  say('');
+  showPanel('Проверь токен и ID группы. Ошибка: ' + (e?.message || e));
+});
+</script>
+</body>
+</html>

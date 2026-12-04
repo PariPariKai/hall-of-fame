@@ -1,0 +1,51 @@
+# Snap-линзы на вебке (проба Camera Kit)
+
+`snap.html` показывает вебку с линзой из Lens Studio через Snap Camera Kit Web SDK.
+В OBS это браузерный источник вместо камеры, как `masks.html`. Сейчас это проба: сравнить со своими масками по качеству, задержке и нагрузке.
+
+Ссылка для OBS: `https://pariparikai.github.io/hall-of-fame/snap.html`
+
+Токен и ID группы вводятся на самой странице и хранятся только в браузере, где её открыли (в OBS — в его собственном хранилище). В ссылку и в репозиторий они не попадают.
+
+## Что нужно от Snap (делает стример сам)
+
+1. Войти в Snap-аккаунт на https://my-lenses.snapchat.com/ (тот же, что в Lens Studio).
+2. Включить Camera Kit для организации: https://my-lenses.snapchat.com/camera-kit. Организацию после включения поменять нельзя.
+3. Во вкладке Apps раздела Camera Kit создать проект. На его странице будут App ID, Group ID и API-токены. Нужен **Staging** токен для **Web**.
+4. Lens Scheduler: https://my-lenses.snapchat.com/camera-kit/lens-scheduler. Здесь группы линз и их ID. Для первой пробы подойдёт готовая группа с тестовыми линзами Snap, если она есть в списке.
+5. Своя линза: собрать в Lens Studio и загрузить в свою группу (подробно: [Upload Lenses](https://developers.snap.com/camera-kit/ar-content/upload-lenses)).
+
+Staging-токен — для тестов: на картинке может быть надпись Snap о тестовом режиме, у запросов лимиты. Для эфира без пометок нужен Production-токен, его Snap выдаёт после проверки приложения.
+
+## Запуск
+
+1. Открыть `snap.html?setup` в браузере или в OBS через «Взаимодействовать».
+2. Вставить токен и Lens Group ID, нажать «Сохранить и запустить».
+3. Внизу панели появятся кнопки линз группы. «Скрыть панель» убирает её с кадра.
+4. В OBS после настройки ссылка без `?setup`: линза включится сама (последняя выбранная, иначе первая в группе).
+
+Параметры ссылки:
+
+| Параметр | Что делает |
+|---|---|
+| `?setup` | панель настройки и кнопки линз |
+| `?lens=ID` | включить конкретную линзу группы |
+| `?cam=Logitech` | камера по части названия |
+| `?rotate=90` | повернуть кадр (0, 90, 180, 270). Без параметра берётся поворот, найденный в `masks.html` |
+| `?mirror` | зеркально |
+| `?fps=60` | частота камеры (по умолчанию 30) |
+
+Из кода: `window.snap.set('ID')`, `window.snap.set('none')`, список `window.snap.lenses`.
+
+## Как устроено
+
+- SDK `@snap/camera-kit` 1.23.1 грузится с esm.sh в виде `?bundle` (без `?bundle` и с jsdelivr зависимости не сходятся, проверено).
+- Порядок: токен → группа линз (ошибка токена видна сразу, даже без камеры) → сессия → камера → линза.
+- Камера висит боком: кадр поворачивается на холсте и уходит в Camera Kit потоком `captureStream`.
+- Ошибка внутри линзы: Snap сам выключает линзу, страница пишет об этом.
+- Не подключено: хаос-рулетка, баллы, донаты. Сначала проба качества.
+
+Источники: [Setting up accounts](https://developers.snap.com/camera-kit/getting-started/setting-up-accounts),
+[Web configuration](https://developers.snap.com/camera-kit/integrate-sdk/web/web-configuration),
+[Camera Kit Web for beginners](https://developers.snap.com/camera-kit/integrate-sdk/web/guides/camera-kit-web-for-beginners),
+[npm @snap/camera-kit](https://npmjs.com/package/@snap/camera-kit).
