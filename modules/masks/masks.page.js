@@ -54,6 +54,9 @@ const MASKS = {
   // голова в летучем пиксельном кубе с щупальцами; открыл рот широко — плюётся огненным шаром.
   // bg — свой фон маски (поверх выбранного в панели): cave — огненная пещера
   ghost:   { title: 'Плакса-куб', props: 'ghost', bg: 'cave' },
+  // зелёный грим со швами, тесак в макушке, мухи вокруг головы, крюк на цепи у плеча:
+  // открыл рот широко — крюк летит в зрителя и возвращается
+  butcher: { title: 'Мясник', paint: 'butcher', props: 'butcher' },
 };
 
 // ---------- сообщения и отладка ----------
@@ -234,6 +237,94 @@ function paintSailor(uv) {
       const d = at(-0.95, 0); g.beginPath(); g.arc(d[0], d[1], w * 0.09, 0, Math.PI * 2); g.fill();
     });
   }
+  h.cut();
+  return h.c;
+}
+
+// грим «Мясник»: серо-зелёная кожа пятнами, тёмные круги у глаз, шрам со швами через глаз,
+// зашитые уголки рта, шов поперёк лба и струйки крови со лба
+function paintButcher(uv) {
+  const h = painter(uv), { g, P, avg, norm, soft, up } = h;
+  const w = (h.eyes[0].w + h.eyes[1].w) / 2, rnd = pixRng(29);
+  const faceC = avg(OVAL.map(P));
+  h.base('rgba(126, 154, 100, 0.9)');
+  // пятна: темнее, желтее, синяки; только внутри лица
+  const ov = h.scaled(OVAL, 0.93), xs = ov.map(p => p[0]), ys = ov.map(p => p[1]);
+  h.path(ov);
+  const spots = [];
+  while (spots.length < 46) {
+    const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), y = Math.min(...ys) + rnd() * (Math.max(...ys) - Math.min(...ys));
+    if (g.isPointInPath(x, y)) spots.push([x, y, w * (0.12 + rnd() * 0.4), rnd()]);
+  }
+  g.save(); h.path(ov); g.clip();
+  soft(9, () => {
+    for (const [x, y, r, k] of spots) {
+      g.fillStyle = k < 0.45 ? 'rgba(78, 104, 62, 0.4)' : k < 0.8 ? 'rgba(168, 166, 84, 0.32)' : 'rgba(104, 70, 88, 0.32)';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  });
+  g.restore();
+  // тёмные круги у глаз
+  for (const { ec } of h.eyes) {
+    const rg = g.createRadialGradient(ec[0], ec[1], w * 0.3, ec[0], ec[1], w * 1.05);
+    rg.addColorStop(0, 'rgba(52, 34, 46, 0.8)'); rg.addColorStop(1, 'rgba(52, 34, 46, 0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(ec[0], ec[1], w * 1.05, 0, Math.PI * 2); g.fill();
+  }
+  // губы тёмные
+  soft(2.5, () => { g.fillStyle = 'rgba(70, 50, 60, 0.85)'; h.path(h.scaled(LIPS_OUT, 1.05, 1.1)); g.fill(); });
+  // шов: красный разрез и поперёк него чёрные стежки
+  const curve = (a, c, b, n = 24) => Array.from({ length: n + 1 }, (_, k) => {
+    const t = k / n, u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+  });
+  const stitch = pts => {
+    soft(1.2, () => {
+      g.lineCap = g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(112, 24, 30, 0.92)'; g.lineWidth = w * 0.075;
+      g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(...p) : g.moveTo(...p)); g.stroke();
+      g.strokeStyle = 'rgba(22, 18, 16, 0.95)'; g.lineWidth = w * 0.045;
+      let acc = w * 0.12;
+      for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1], b = pts[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        acc += d;
+        if (acc < w * 0.27) continue;
+        acc = 0;
+        const n = norm([-(b[1] - a[1]), b[0] - a[0]]), L = w * 0.17, tl = norm([b[0] - a[0], b[1] - a[1]]);
+        g.beginPath();
+        g.moveTo(b[0] - n[0] * L - tl[0] * L * 0.25, b[1] - n[1] * L - tl[1] * L * 0.25);
+        g.lineTo(b[0] + n[0] * L + tl[0] * L * 0.25, b[1] + n[1] * L + tl[1] * L * 0.25);
+        g.stroke();
+      }
+    });
+  };
+  // шрам сверху вниз через глаз A (сам глаз потом вырезается, шрам прерывается на нём)
+  const ea = h.eyes[0];
+  stitch(curve(ea.at(2.4, -0.55), ea.at(0.1, 0.2), ea.at(-2.3, 0.6)));
+  // зашитые уголки рта: от уголка наружу и чуть вверх
+  const mc = avg([P(13), P(14)]);
+  for (const i of [P_MOUTH_A, P_MOUTH_B]) {
+    const m = P(i), d = norm([m[0] - mc[0], m[1] - mc[1]]), d2 = norm([d[0] + up[0] * 0.45, d[1] + up[1] * 0.45]);
+    stitch(curve([m[0] + d[0] * w * 0.05, m[1] + d[1] * w * 0.05], [m[0] + d[0] * w * 0.7, m[1] + d[1] * w * 0.7],
+      [m[0] + d2[0] * w * 1.35, m[1] + d2[1] * w * 1.35], 14));
+  }
+  // шов поперёк лба
+  const fh = [103, 67, 109, 10, 338, 297].map(i => { const p = P(i); return [faceC[0] + (p[0] - faceC[0]) * 0.8, faceC[1] + (p[1] - faceC[1]) * 0.8]; });
+  stitch(fh.flatMap((p, k) => k ? curve(fh[k - 1], [(fh[k - 1][0] + p[0]) / 2, (fh[k - 1][1] + p[1]) / 2], p, 6).slice(1) : [p]));
+  // кровь стекает со лба (со стороны тесака)
+  soft(1.5, () => {
+    g.fillStyle = g.strokeStyle = 'rgba(128, 10, 18, 0.93)'; g.lineCap = 'round';
+    // струйка: тонкая сверху, к низу толще, на конце капля; чуть виляет
+    for (const [i, len, wd] of [[109, 1.3, 0.09], [67, 1.9, 0.08], [103, 0.8, 0.07]]) {
+      const p = P(i), s = [faceC[0] + (p[0] - faceC[0]) * 0.93, faceC[1] + (p[1] - faceC[1]) * 0.93];
+      const at = k => [s[0] - up[0] * w * len * k + Math.sin(k * 7 + i) * w * 0.04, s[1] - up[1] * w * len * k];
+      for (let k = 0; k < 8; k++) {
+        g.lineWidth = w * wd * (0.35 + 0.65 * k / 7);
+        g.beginPath(); g.moveTo(...at(k / 8)); g.lineTo(...at((k + 1) / 8)); g.stroke();
+      }
+      const e = at(1);
+      g.beginPath(); g.ellipse(e[0], e[1] - up[1] * w * wd * 0.3, w * wd * 0.85, w * wd * 1.1, 0, 0, Math.PI * 2); g.fill();
+    }
+  });
   h.cut();
   return h.c;
 }
@@ -706,6 +797,137 @@ function buildFireball() {
   return g;
 }
 
+// Мясник: тесак в макушке, ржавый крюк на цепи у плеча, мухи вокруг головы.
+// Лезвие тесака: снизу дугой по макушке (будто вошло в голову), у дуги кровь
+const CLV = { x0: -0.225, x1: 0.24, y0: -0.11, y1: 0.125 };
+function paintCleaver() {
+  const W = 256, H = 152, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), rnd = pixRng(41);
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, '#7f8388'); grd.addColorStop(0.5, '#b3b7bc'); grd.addColorStop(1, '#dde0e3');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 160; k++) {
+    const x = rnd() * W, y = rnd() * H, l = 6 + rnd() * 30, a = (rnd() - 0.5) * 0.4;
+    g.strokeStyle = rnd() < 0.5 ? `rgba(255, 255, 255, ${0.08 + rnd() * 0.14})` : `rgba(30, 30, 34, ${0.08 + rnd() * 0.12})`;
+    g.lineWidth = 0.6 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  g.filter = 'blur(3px)';
+  for (let k = 0; k < 30; k++) {
+    g.fillStyle = `rgba(${120 + rnd() * 40 | 0}, ${58 + rnd() * 25 | 0}, 28, ${0.25 + rnd() * 0.35})`;
+    g.beginPath(); g.arc(rnd() * W, rnd() * H * 0.5, 3 + rnd() * 11, 0, Math.PI * 2); g.fill();
+  }
+  // кровь вдоль дуги и потёки вверх по лезвию
+  const toPx = (u, v) => [(u - CLV.x0) / (CLV.x1 - CLV.x0) * W, (CLV.y1 - v) / (CLV.y1 - CLV.y0) * H];
+  const arcY = u => { const t = (u - CLV.x0) / (0.24 - CLV.x0); return -0.1 + 0.1 * t * (1 - t); };
+  g.filter = 'blur(1.2px)';
+  g.fillStyle = 'rgba(118, 8, 16, 0.94)';
+  g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 8) { const u = CLV.x0 + x / W * (CLV.x1 - CLV.x0); g.lineTo(x, toPx(u, arcY(u) + 0.018 + 0.012 * rnd())[1]); }
+  g.lineTo(W, H); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(118, 8, 16, 0.85)'; g.lineCap = 'round';
+  for (let k = 0; k < 9; k++) {
+    const u = CLV.x0 + 0.03 + rnd() * 0.4, [x, y] = toPx(u, arcY(u) + 0.02);
+    g.lineWidth = 2 + rnd() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y - 8 - rnd() * 30); g.stroke();
+  }
+  g.filter = 'none';
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  // UV лезвия = его координаты x, y (так их даёт ExtrudeGeometry)
+  tex.repeat.set(1 / (CLV.x1 - CLV.x0), 1 / (CLV.y1 - CLV.y0));
+  tex.offset.set(-CLV.x0 / (CLV.x1 - CLV.x0), -CLV.y0 / (CLV.y1 - CLV.y0));
+  return tex;
+}
+function buildCleaver() {
+  const g = new THREE.Group();
+  const sh = new THREE.Shape();
+  sh.moveTo(CLV.x0, CLV.y1); sh.lineTo(0.21, CLV.y1); sh.quadraticCurveTo(0.24, CLV.y1, 0.24, 0.095);
+  sh.lineTo(0.24, -0.1); sh.quadraticCurveTo(0.0075, 0.0, CLV.x0, -0.1); sh.closePath();
+  const hole = new THREE.Path(); hole.absarc(0.185, 0.08, 0.022, 0, Math.PI * 2, true); sh.holes.push(hole);
+  const blade = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 20 }).translate(0, 0, -0.006),
+    new THREE.MeshStandardMaterial({ map: paintCleaver(), metalness: 0.45, roughness: 0.38 }));
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a8d92, metalness: 0.6, roughness: 0.35 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4a2c18, roughness: 0.75 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.25, 18).rotateZ(Math.PI / 2), wood);
+  handle.position.set(CLV.x0 - 0.135, 0.07, 0);
+  const bolster = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.025, 18).rotateZ(Math.PI / 2), steel);
+  bolster.position.set(CLV.x0 - 0.008, 0.07, 0);
+  g.add(blade, handle, bolster);
+  for (const x of [-0.29, -0.35, -0.41]) {
+    const r = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), steel);
+    r.position.set(x, 0.07, 0.026); g.add(r);
+  }
+  return g;
+}
+// крюк: толстый стержень, загиб, острый кончик в крови; ушко в начале координат (за него держит цепь)
+function buildHook() {
+  const g = new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3([[0, -0.03], [0, -0.26], [0.008, -0.38], [0.06, -0.47], [0.15, -0.5], [0.23, -0.45], [0.26, -0.36], [0.235, -0.27]]
+    .map(([x, y]) => new THREE.Vector3(x - 0.1, y, 0)));
+  const TUB = 90, RAD = 12;
+  const geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false);
+  const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Vector3(), v = new THREE.Vector3();
+  const rust = new THREE.Color(0x6f6359), blood = new THREE.Color(0x7c0d12), cc = new THREE.Color();
+  for (let i = 0; i <= TUB; i++) {
+    const t = i / TUB, r = t < 0.72 ? 0.03 : 0.03 * Math.pow((1 - t) / 0.28, 0.75) + 0.0015;
+    curve.getPointAt(t, c);
+    cc.copy(rust).lerp(blood, THREE.MathUtils.smoothstep(t, 0.62, 0.85));
+    for (let j = 0; j <= RAD; j++) {
+      const k = i * (RAD + 1) + j;
+      v.fromBufferAttribute(p, k).sub(c);
+      p.setXYZ(k, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
+      col.set([cc.r, cc.g, cc.b], k * 3);
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.55 })));
+  // скруглённый низ стержня сверху и ушко
+  const iron = new THREE.MeshStandardMaterial({ color: 0x5e554e, metalness: 0.55, roughness: 0.5 });
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), iron); top.position.set(-0.1, -0.03, 0);
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.013, 8, 20), iron); eye.position.set(-0.1, 0.02, 0);
+  g.add(top, eye);
+  g.position.x = 0.1;   // ушко над центром группы
+  const wrap = new THREE.Group(); wrap.add(g);
+  return wrap;
+}
+// места в осях головы: O — ушко крюка в покое (у плеча), T — ушко у зрителя, C — откуда идёт цепь (из-за головы);
+// cleaverY/Z — тесак относительно лба
+const BUTCHER = {
+  O: new THREE.Vector3(0.72, -0.5, 0.15), T: new THREE.Vector3(0.25, -0.62, 1.5), C: new THREE.Vector3(0.8, -1.35, -0.3),
+  hookSize: 1.15, cleaverY: 0.33, cleaverZ: -0.05, cleaverSize: 1.4,
+  tmp: { dir: new THREE.Vector3(), p: new THREE.Vector3(), Y: new THREE.Vector3(0, 1, 0), Z: new THREE.Vector3(0, 0, 1),
+    turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) },
+};
+function buildButcher() {
+  const g = new THREE.Group();
+  const cleaver = buildCleaver(); g.add(cleaver);
+  const hook = buildHook(); g.add(hook);
+  // цепь: овальные звенья, ставятся по линии от плеча до ушка крюка
+  const linkGeo = new THREE.TorusGeometry(0.03, 0.009, 6, 14).scale(1, 1.55, 1);
+  const linkMat = new THREE.MeshStandardMaterial({ color: 0x4f4a45, metalness: 0.6, roughness: 0.5 });
+  const links = Array.from({ length: 30 }, () => { const l = new THREE.Mesh(linkGeo, linkMat); g.add(l); return l; });
+  // мухи: чёрное тельце с зеленцой, прозрачные крылья машут
+  const bodyGeo = new THREE.SphereGeometry(1, 10, 8).scale(0.017, 0.015, 0.026);
+  const headGeo = new THREE.SphereGeometry(0.012, 8, 6).translate(0, 0.002, 0.026);
+  const wingGeo = new THREE.CircleGeometry(1, 12).scale(0.026, 0.011, 1).translate(0.024, 0, 0).rotateX(-Math.PI / 2);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a2117, metalness: 0.3, roughness: 0.35 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x5a1410, roughness: 0.4 });
+  const wingMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  wingMat.userData.soft = true;
+  const rnd = pixRng(77);
+  const flies = Array.from({ length: 8 }, (_, i) => {
+    const f = new THREE.Group();
+    f.add(new THREE.Mesh(bodyGeo, bodyMat), new THREE.Mesh(headGeo, eyeMat));
+    const wings = [-1, 1].map(s => { const w = new THREE.Mesh(wingGeo, wingMat); w.scale.x = s; w.position.y = 0.01; f.add(w); return w; });
+    f.scale.setScalar(1.5);
+    g.add(f);
+    return { f, wings, R: 0.55 + rnd() * 0.32, w: (0.9 + rnd() * 0.9) * (i % 2 ? -1 : 1), ph: rnd() * 6.3, y: -0.25 + rnd() * 0.85, p: new THREE.Vector3(), d: new THREE.Vector3() };
+  });
+  g.userData.butcher = { cleaver, hook, links, flies, wingMat, lvl: 0, armed: true, fly: -1, H: new THREE.Vector3() };
+  return g;
+}
+
 // ---------- шейдеры ----------
 // Фон: картинка камеры, с деформацией «большие глаза»
 const BG_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -1007,6 +1229,7 @@ async function main() {
     clown: new THREE.CanvasTexture(paintClown(mesh.uv)),
     sad: new THREE.CanvasTexture(paintSadClown(mesh.uv)),
     sailor: new THREE.CanvasTexture(paintSailor(mesh.uv)),
+    butcher: new THREE.CanvasTexture(paintButcher(mesh.uv)),
   };
   for (const t of Object.values(paints)) { t.anisotropy = 4; }
   const paintU = {
@@ -1060,7 +1283,7 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), butcher: buildButcher() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
   // материалы предмета; «мягкие» (живые глаза и рот Плаксы-куба) со своей прозрачностью пропускаем
   const mats = o => (!o.material ? [] : Array.isArray(o.material) ? o.material : [o.material]).filter(mt => !mt.userData.soft);
@@ -1526,6 +1749,64 @@ async function main() {
               if (!i) return;
               s.rotation.set(Math.sin(t * 2.3 + tn.ph + i * 0.8) * 0.22, 0, Math.sin(t * 1.8 + tn.ph * 1.3 + i * 0.7) * 0.18 + gh.sw * 0.35);
             });
+          }
+        } else if (m.props === 'butcher') {
+          const bu = pr.userData.butcher, t = now / 1000;
+          pr.position.set(0, 0, 0); pr.rotation.set(0, 0, 0); pr.scale.setScalar(1);
+          // тесак: дуга лезвия ложится на макушку
+          bu.cleaver.position.set(-0.12, top.y + BUTCHER.cleaverY, BUTCHER.cleaverZ);
+          bu.cleaver.rotation.set(0, 0.25, 0.2);
+          bu.cleaver.scale.setScalar(ease * BUTCHER.cleaverSize);
+          // рот открыт широко — крюк летит (как огненный шар у Плаксы-куба; window.masks._mouth — проверка без камеры)
+          const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
+          bu.lvl = mo > (bu.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > 0.05 ? 1 : 0;
+          if (bu.lvl === 0) bu.armed = true;
+          if (bu.lvl === 2 && bu.armed && ease > 0.9 && bu.fly < 0) { bu.armed = false; bu.fly = 0; }
+          // s: 0 — висит у плеча, 1 — у самого зрителя
+          let s = 0;
+          if (bu.fly >= 0) {
+            bu.fly += dt;
+            const f = bu.fly, OUT = 0.3, HOLD = 0.18, BACK = 0.5;
+            if (f < OUT) s = 1 - (1 - f / OUT) ** 2;
+            else if (f < OUT + HOLD) s = 1;
+            else if (f < OUT + HOLD + BACK) s = 1 - ((f - OUT - HOLD) / BACK) ** 2;
+            else bu.fly = -1;
+          }
+          const { O, T, C } = BUTCHER, persp = z => Math.max(0.55, 1 + (z - O.z) * 1.4);
+          const H = bu.H.lerpVectors(O, T, s);
+          // ушко смотрит на цепь, крюк торчит от неё остриём вперёд (в покое стоит у щеки, остриём к лицу)
+          const ang = Math.atan2(-(C.x - H.x), C.y - H.y) + (1 - s) * Math.sin(t * 1.6) * 0.08;
+          bu.hook.position.copy(H);
+          bu.hook.scale.setScalar(ease * persp(H.z) * BUTCHER.hookSize);
+          bu.hook.rotation.set(-0.3 * s, s * 0.5 * Math.sin(bu.fly * 9), ang);
+          // цепь от плеча к ушку крюка; в покое провисает, в полёте натянута
+          const sag = 0.1 * (1 - s), len = C.distanceTo(H);
+          const n = Math.min(bu.links.length, Math.ceil(len / 0.065));
+          const Q = BUTCHER.tmp;
+          bu.links.forEach((l, k) => {
+            l.visible = k < n;
+            if (!l.visible) return;
+            const u = (k + 0.5) / n, iu = 1 - u;
+            // квадратичная кривая C → H, середина провисает вниз
+            const cx = (C.x + H.x) / 2, cy = (C.y + H.y) / 2 - sag, cz = (C.z + H.z) / 2;
+            l.position.set(iu * iu * C.x + 2 * iu * u * cx + u * u * H.x, iu * iu * C.y + 2 * iu * u * cy + u * u * H.y, iu * iu * C.z + 2 * iu * u * cz + u * u * H.z);
+            Q.dir.set(2 * iu * (cx - C.x) + 2 * u * (H.x - cx), 2 * iu * (cy - C.y) + 2 * u * (H.y - cy), 0);
+            if (Q.dir.lengthSq() < 1e-8) Q.dir.set(0, 1, 0);
+            l.quaternion.setFromUnitVectors(Q.Y, Q.dir.normalize());
+            if (k % 2) l.quaternion.multiply(Q.turn);
+            l.scale.setScalar(ease * persp(l.position.z));
+          });
+          // мухи кружат вокруг головы (за головой их прячет невидимая голова), крылья машут
+          bu.wingMat.opacity = 0.5 * Math.min(1, ap * 2);
+          for (const fl of bu.flies) {
+            const th = fl.w * t + fl.ph + 0.5 * Math.sin(t * 1.3 + fl.ph), r = fl.R * (1 + 0.12 * Math.sin(t * 2.1 + fl.ph * 3));
+            Q.p.set(r * Math.cos(th), fl.y + 0.12 * Math.sin(t * 1.9 + fl.ph * 2) + 0.02 * Math.sin(t * 13 + fl.ph), -0.3 + r * Math.sin(th) * 0.85);
+            fl.d.subVectors(Q.p, fl.p);
+            if (fl.d.lengthSq() > 1e-9) fl.f.quaternion.setFromUnitVectors(Q.Z, fl.d.normalize());
+            fl.p.copy(Q.p); fl.f.position.copy(Q.p);
+            fl.f.scale.setScalar(1.9 * ease);
+            const flap = 0.2 + 0.9 * (0.5 + 0.5 * Math.sin(t * 95 + fl.ph * 7));
+            fl.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * flap; });
           }
         }
         prevMid.copy(hMid);
