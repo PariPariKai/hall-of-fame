@@ -62,8 +62,6 @@ const MASKS = {
   // витубер: вместо стримера VRM-модель (modules/masks/avatar.js), камера прячется (в OBS видно сцену под ней).
   // ?avatar=URL — другая модель; ?avatar_size=1.3 — крупнее (1 — голова модели с голову человека, по умолчанию 1.1)
   avatar:  { title: 'Витубер', avatar: 'models/avatar.vrm', cam: 'hide' },
-  // свой 2D-персонаж (modules/masks/puppet.js): девушка-моль, папка characters/moth/
-  moth:    { title: 'Моль', avatar: 'characters/moth/character.json', cam: 'hide' },
 };
 
 // ---------- сообщения и отладка ----------

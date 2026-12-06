@@ -15,7 +15,6 @@
     { "id": "sailor", "title": "Клоун-матрос", "on": true, "durationSec": 300 },
     { "id": "wow", "title": "Удивлёныш", "on": true, "durationSec": 300 },
     { "id": "ghost", "title": "Плакса-куб", "on": true, "durationSec": 300 },
-    { "id": "avatar", "title": "Витубер", "on": false, "durationSec": 300 },
-    { "id": "moth", "title": "Моль", "on": true, "durationSec": 300 }
+    { "id": "avatar", "title": "Витубер", "on": false, "durationSec": 300 }
   ]
 }
