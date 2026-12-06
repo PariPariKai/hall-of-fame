@@ -17,6 +17,7 @@
     masks.html?zoom=1.6&aspect=1:1&follow — кадрирование: приближение, пропорции, слежение за лицом (или fx/fy — центр 0..1)
     masks.html?rotate=270   — повернуть кадр (0, 90, 180, 270); по умолчанию auto: угол по лицу, запоминается
     masks.html?src=URL      — картинка или видео вместо камеры (для тестов)
+    masks.html?mask=avatar  — витубер: VRM-модель вместо камеры (models/avatar.vrm, см. docs/AVATAR.md)
   Управление из кода: window.masks.set('clown', 300) — маска на 300 с; window.masks.set('none').
 -->
 <link rel="stylesheet" href="modules/masks/masks.page.css?v=6">
@@ -26,10 +27,17 @@
 <div class="msg" id="msg">Загружаю трекинг лица…</div>
 <div class="hud" id="hud" hidden></div>
 
+<!-- three.js для аватара (modules/masks/avatar.js): тот же файл, что импортирует masks.page.js, иначе будет две копии three -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
 <script>
-const VERSION = '2026-12-04.54';
+const VERSION = '2026-12-06.55';
 </script>
 <script src="core/core.js?v=2"></script>
-<script type="module" src="modules/masks/masks.page.js?v=54"></script>
+<script type="module" src="modules/masks/masks.page.js?v=55"></script>
 </body>
 </html>

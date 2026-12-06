@@ -59,6 +59,9 @@ const MASKS = {
   // nose + noseColor/noseShape — приплюснутый розовый нос; mouth: 'cover' + mouthColor — рот тёмный (свои зубы не видны)
   butcher: { title: 'Мясник', paint: 'butcher', props: 'butcher', face: { mode: 4, k: 1, rx: 1.35, ry: 1.3 }, milk: 0.85, faceOcc: 'surface',
     nose: true, noseSize: 1.3, noseColor: 0xc58690, noseShape: [1.4, 0.8, 0.45], mouth: 'cover', mouthColor: 0x2a0b10 },
+  // витубер: вместо стримера VRM-модель (modules/masks/avatar.js), камера прячется (в OBS видно сцену под ней).
+  // ?avatar=URL — другая модель; ?avatar_size=1.3 — крупнее (1 — голова модели с голову человека, по умолчанию 1.1)
+  avatar:  { title: 'Витубер', avatar: 'models/avatar.vrm', cam: 'hide' },
 };
 
 // ---------- сообщения и отладка ----------
@@ -998,7 +1001,7 @@ vec2 bulge(vec2 uv, vec2 c, float r, float k){
 // Замена фона: seg — маска «где человек» (0..1), фон двух слоёв: выбранный в панели (gMode) и фон маски (mMode, проявляется на mMix).
 // Режимы: 0 — как есть, 1 — размытие, 2 — прозрачный (в OBS видно сцену), 3 — картинка, 4 — огненная пещера
 uniform sampler2D seg; uniform float hasSeg; uniform sampler2D blurTex; uniform sampler2D bgImg; uniform vec2 imgScale;
-uniform float gMode; uniform float mMode; uniform float mMix; uniform float time;
+uniform float gMode; uniform float mMode; uniform float mMix; uniform float time; uniform float camHide;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // пиксельная пещера: тёмно-красный камень блоками, снизу светится лава, вверх летят искры
 vec3 cave(vec2 uv){
@@ -1042,13 +1045,13 @@ void main(){
     float L = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(c, vec3(0.86, 0.88, 0.84) * (0.62 + 0.55 * L), k * milk);
   }
-  if ((gMode < 0.5 && mMix < 0.001) || hasSeg < 0.5) { gl_FragColor = vec4(c, 1.0); return; }
+  if ((gMode < 0.5 && mMix < 0.001) || hasSeg < 0.5) { gl_FragColor = vec4(c, 1.0) * (1.0 - camHide); return; }
   float p = smoothstep(0.35, 0.75, texture2D(seg, vec2(uv.x, 1.0 - uv.y)).r);
   vec4 b = bgOf(gMode, c, uv);
   if (mMix > 0.001) b = mix(b, bgOf(mMode, c, uv), mMix);
   // всё с учётом прозрачности (premultiplied): человек поверх фона
   float a = p + b.a * (1.0 - p);
-  gl_FragColor = vec4(c * p + b.rgb * b.a * (1.0 - p), a);
+  gl_FragColor = vec4(c * p + b.rgb * b.a * (1.0 - p), a) * (1.0 - camHide);
 }`;
 // Грим: текстура по UV лица, свет и тени берутся с камеры.
 // Участки, которые смотрят от камеры (дальняя щека при повороте головы), плавно гаснут.
@@ -1145,7 +1148,7 @@ async function main() {
   const landmarker = await FaceLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: MP_MODEL, delegate: 'GPU' },
     runningMode: 'VIDEO', numFaces: 1,
-    outputFaceBlendshapes: false, outputFacialTransformationMatrixes: false,
+    outputFaceBlendshapes: true, outputFacialTransformationMatrixes: false,
   });
 
   say('Включаю камеру…');
@@ -1192,7 +1195,7 @@ async function main() {
     fc: { value: new THREE.Vector2() }, fu: { value: new THREE.Vector2(1, 0) }, fr: { value: new THREE.Vector2(1, 1) },
     fmode: { value: 0 }, fk: { value: 0 },
     seg: { value: null }, hasSeg: { value: 0 }, blurTex: { value: null }, bgImg: { value: null }, imgScale: { value: new THREE.Vector2(1, 1) },
-    gMode: { value: 0 }, mMode: { value: 0 }, mMix: { value: 0 }, time: { value: 0 },
+    gMode: { value: 0 }, mMode: { value: 0 }, mMix: { value: 0 }, time: { value: 0 }, camHide: { value: 0 },
   };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({ uniforms: bgU, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false }));
@@ -1362,6 +1365,19 @@ async function main() {
     if (mt.transparent !== tr) { mt.transparent = tr; mt.needsUpdate = true; }
   }));
 
+  // ---------- аватар-витубер (грузится при первом выборе) ----------
+  // ?avatar=URL — своя модель вместо пути из MASKS; ?avatar_size — размер
+  const avatarUrl = m => qs.get('avatar') || m.avatar;
+  let avatar = null, avatarFor = '', avatarLoading = false, avatarErr = '';
+  function loadAvatar(url) {
+    if (avatarLoading || avatarFor === url) return;
+    avatarLoading = true; avatarErr = '';
+    import('./avatar.js?v=2').then(({ createAvatar }) => createAvatar({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1.1 }))
+      .then(a => { avatar?.dispose(); avatar = a; avatarFor = url; })
+      .catch(e => { avatarErr = String(e.message || e); avatarFor = url; console.error('аватар не загрузился', url, e); })
+      .finally(() => { avatarLoading = false; });
+  }
+
   // ---------- состояние масок ----------
   let cur = MASKS[qs.get('mask')] ? qs.get('mask') : 'none';
   let want = cur, fade = 0, presence = 0, offTimer = 0, offAt = 0;
@@ -1372,7 +1388,7 @@ async function main() {
     if (name !== 'none' && sec > 0) { offAt = Date.now() + sec * 1000; offTimer = setTimeout(() => set('none'), sec * 1000); }
     hud.sync();
   }
-  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs }) };
+  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs, avatar }) };
   if (qs.get('time')) set(cur, +qs.get('time'));
 
   // ---------- маски с хаос-рулетки ----------
@@ -1409,6 +1425,7 @@ async function main() {
   const filt = new OneEuro(478 * 3);
   const raw = new Float32Array(478 * 3);
   let pts = null, lastTs = 0, lastFrame = performance.now(), fps = 0, detMs = 0;
+  let blend = null;   // коэффициенты лица MediaPipe (моргание, рот, взгляд) по имени — для аватара
   const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
   const pt = i => V.set(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
   // Искажение «Мясник» для точек лица: шейдер берёт для пикселя q картинку из warpFat(q),
@@ -1569,7 +1586,7 @@ async function main() {
     try { res = landmarker.detectForVideo(frameCanvas, ts); } catch (e) { return; }
     detMs += (performance.now() - t0 - detMs) * 0.1;
     const lm = res.faceLandmarks?.[0];
-    if (!lm) { searchRotation(dt, now); pts = pts && presence > 0.01 ? pts : null; return 'lost'; }
+    if (!lm) { searchRotation(dt, now); pts = pts && presence > 0.01 ? pts : null; blend = null; return 'lost'; }
     rotLost = 0;
     const before = rotDeg;
     checkRotation(lm, dt);
@@ -1581,6 +1598,8 @@ async function main() {
     }
     pts = filt.filter(raw, (now - (detect.prev || now)) / 1000);
     detect.prev = now;
+    const cats = res.faceBlendshapes?.[0]?.categories;
+    if (cats) { blend = blend || {}; for (const c of cats) blend[c.categoryName] = c.score; }
     return 'ok';
   }
 
@@ -1595,6 +1614,12 @@ async function main() {
     if (cur !== want) { fade -= dt / 0.25; if (fade <= 0) { fade = 0; cur = want; } }
     else fade = Math.min(1, fade + dt / 0.35);
     const m = MASKS[cur], a = fade * presence;
+    // аватар: грузим заранее, как только маску выбрали; камера прячется, когда модель готова
+    const wantM = MASKS[want];
+    if (wantM.avatar) loadAvatar(avatarUrl(wantM));
+    const avOn = m.avatar && avatar && avatarFor === avatarUrl(m) ? fade : 0;
+    bgU.camHide.value = m.cam === 'hide' ? avOn : 0;
+    if (DEBUG && wantM.avatar) say(avatarErr ? 'Аватар не загрузился: ' + avatarErr : avatarLoading ? 'Загружаю аватар…' : '');
 
     // фон: выбранный в панели + свой фон маски (проявляется вместе с маской, лицо для него не нужно)
     const gMode = bgModeOf(view.bg), mMode = m.bg ? bgModeOf(m.bg) : 'none';
@@ -1966,6 +1991,7 @@ async function main() {
       if (k >= 1) { scene.remove(fb); u.mats.forEach(mt => mt.dispose()); fb.children[0]?.geometry.dispose(); fireballs.splice(i, 1); }
     }
 
+    if (avatar) avatar.update({ pts: presence > 0.3 ? pts : null, blend: presence > 0.3 ? blend : null, dt, on: avOn });
     applyCrop(dt);
     renderer.render(scene, camera);
     hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
