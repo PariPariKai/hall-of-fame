@@ -1374,7 +1374,7 @@ async function main() {
     avatarLoading = true; avatarErr = '';
     import('./avatar.js?v=2').then(({ createAvatar }) => createAvatar({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1.1 }))
       .then(a => { avatar?.dispose(); avatar = a; avatarFor = url; })
-      .catch(e => { avatarErr = String(e.message || e); avatarFor = url; console.error('аватар не загрузился', url, e); })
+      .catch(e => { const msg = String(e.message || e); avatarErr = /404/.test(msg) ? 'нет файла модели ' + url + ' (сделать в VRoid Studio, см. docs/AVATAR.md)' : msg; avatarFor = url; console.error('аватар не загрузился', url, e); })
       .finally(() => { avatarLoading = false; });
   }
 
