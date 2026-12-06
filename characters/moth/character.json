@@ -1,0 +1,123 @@
+{
+  "name": "Моль",
+  "about": "Девушка-моль. Арт: нейросеть (Codex, gpt-image) по описанию стримера, нарезка tools/puppet-cut.py",
+  "size": [
+    1024,
+    1536
+  ],
+  "rig": {
+    "eyes": [
+      512,
+      805
+    ],
+    "faceW": 360,
+    "face": {
+      "c": [
+        512,
+        860
+      ],
+      "r": [
+        200,
+        170
+      ],
+      "falloff": 0.5
+    },
+    "neck": [
+      512,
+      1060
+    ],
+    "neckHalfW": 60,
+    "chinY": 1040,
+    "shoulderY": 1200,
+    "bottomY": 1536,
+    "antennae": [
+      {
+        "base": [
+          445,
+          440
+        ],
+        "tip": [
+          105,
+          55
+        ],
+        "width": 120
+      },
+      {
+        "base": [
+          578,
+          440
+        ],
+        "tip": [
+          920,
+          52
+        ],
+        "width": 120
+      }
+    ],
+    "turn": 0.18
+  },
+  "layers": [
+    {
+      "id": "base",
+      "src": "base.png",
+      "fadeBottom": 260
+    },
+    {
+      "id": "eyeL",
+      "src": "eyeL.png",
+      "rect": [
+        305,
+        728,
+        190,
+        140
+      ],
+      "driver": "blinkImgL",
+      "from": 0.35,
+      "to": 0.7
+    },
+    {
+      "id": "eyeR",
+      "src": "eyeR.png",
+      "rect": [
+        530,
+        728,
+        190,
+        140
+      ],
+      "driver": "blinkImgR",
+      "from": 0.35,
+      "to": 0.7
+    },
+    {
+      "id": "smile",
+      "src": "smile.png",
+      "rect": [
+        290,
+        715,
+        450,
+        320
+      ],
+      "driver": "smile",
+      "from": 0.35,
+      "to": 0.75
+    },
+    {
+      "id": "mouth",
+      "src": "mouth.png",
+      "rect": [
+        445,
+        915,
+        140,
+        85
+      ],
+      "driver": "jaw",
+      "from": 0.1,
+      "to": 0.4,
+      "stretch": {
+        "driver": "jaw",
+        "min": 0.55,
+        "pivotY": 935
+      }
+    }
+  ]
+}

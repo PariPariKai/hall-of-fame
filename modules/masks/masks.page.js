@@ -62,6 +62,8 @@ const MASKS = {
   // витубер: вместо стримера VRM-модель (modules/masks/avatar.js), камера прячется (в OBS видно сцену под ней).
   // ?avatar=URL — другая модель; ?avatar_size=1.3 — крупнее (1 — голова модели с голову человека, по умолчанию 1.1)
   avatar:  { title: 'Витубер', avatar: 'models/avatar.vrm', cam: 'hide' },
+  // свой 2D-персонаж (modules/masks/puppet.js): девушка-моль, папка characters/moth/
+  moth:    { title: 'Моль', avatar: 'characters/moth/character.json', cam: 'hide' },
 };
 
 // ---------- сообщения и отладка ----------
@@ -1372,9 +1374,13 @@ async function main() {
   function loadAvatar(url) {
     if (avatarLoading || avatarFor === url) return;
     avatarLoading = true; avatarErr = '';
-    import('./avatar.js?v=2').then(({ createAvatar }) => createAvatar({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1.1 }))
+    // .json — свой 2D-персонаж (puppet.js, папка characters/), иначе VRM-модель (avatar.js)
+    const make = /\.json(\?|$)/i.test(url)
+      ? import('./puppet.js?v=2').then(({ createPuppet }) => createPuppet({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1 }))
+      : import('./avatar.js?v=2').then(({ createAvatar }) => createAvatar({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1.1 }));
+    make
       .then(a => { avatar?.dispose(); avatar = a; avatarFor = url; })
-      .catch(e => { const msg = String(e.message || e); avatarErr = /404/.test(msg) ? 'нет файла модели ' + url + ' (сделать в VRoid Studio, см. docs/AVATAR.md)' : msg; avatarFor = url; console.error('аватар не загрузился', url, e); })
+      .catch(e => { const msg = String(e.message || e); avatarErr = /404/.test(msg) ? 'нет файла ' + url : msg; avatarFor = url; console.error('аватар не загрузился', url, e); })
       .finally(() => { avatarLoading = false; });
   }
 

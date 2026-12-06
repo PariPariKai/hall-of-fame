@@ -18,6 +18,7 @@
     masks.html?rotate=270   — повернуть кадр (0, 90, 180, 270); по умолчанию auto: угол по лицу, запоминается
     masks.html?src=URL      — картинка или видео вместо камеры (для тестов)
     masks.html?mask=avatar  — витубер: VRM-модель вместо камеры (models/avatar.vrm, см. docs/AVATAR.md)
+    masks.html?mask=moth    — свой 2D-персонаж вместо камеры (characters/moth, см. docs/CHARACTERS.md)
   Управление из кода: window.masks.set('clown', 300) — маска на 300 с; window.masks.set('none').
 -->
 <link rel="stylesheet" href="modules/masks/masks.page.css?v=6">
@@ -35,9 +36,9 @@
 } }
 </script>
 <script>
-const VERSION = '2026-12-06.56';
+const VERSION = '2026-12-06.57';
 </script>
 <script src="core/core.js?v=2"></script>
-<script type="module" src="modules/masks/masks.page.js?v=56"></script>
+<script type="module" src="modules/masks/masks.page.js?v=57"></script>
 </body>
 </html>
