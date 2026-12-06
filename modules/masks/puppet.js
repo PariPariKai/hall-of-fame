@@ -33,18 +33,23 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
   const chinY = ay - R.chinY, shoulderY = ay - R.shoulderY, bottomY = ay - (R.bottomY ?? def.size[1]);
   const antennae = (R.antennae || []).map(a => ({ base: toLocal(...a.base), tip: toLocal(...a.tip), width: a.width, th: 0, om: 0 }));
 
-  // веса рига в точке (локальные координаты): насколько точка следует за головой, глубина, антенны, качание волос
-  function weights(x, y) {
+  // веса рига в точке (локальные координаты) для слоя роли role:
+  //   head — голова целиком (лицо, волосы, антенны): выше подбородка жёстко, ниже волосы постепенно свисают;
+  //   body — шея и тело позади головы: стоят, верх шеи чуть следует за головой.
+  // head/rot — доля сдвига и наклона головы, depth — глубина для поворота, ant — антенны, sway — качание волос
+  function weights(x, y, role) {
     const side = smooth(R.neckHalfW, face.r[0] * 1.05, Math.abs(x - face.c[0]));   // 0 у шеи, 1 сбоку (волосы)
-    // выше подбородка — голова целиком; ниже шея и тело почти не двигаются, волосы по бокам слегка следуют
-    const up = smooth(shoulderY, chinY, y);
-    const head = y >= chinY ? 1 : up * (0.35 + 0.65 * side) + (1 - up) * 0.06 * side;
+    if (role === 'body') {
+      const nt = smooth(chinY - 160, chinY, y);
+      return { head: 0.3 * nt, rot: 0.12 * nt, depth: 0, ant: [], sway: 0, body: 1 };
+    }
+    const hang = smooth(chinY - 40, chinY - 420, y);
     // глубина, как в Live2D: черты лица (глаза, нос, рот — овал face) едут целиком, не сплющиваясь;
     // сжимается только полоса от черт до края лица и волос (face.falloff), нос чуть ближе, волосы сзади — позади
     const r = Math.hypot((x - face.c[0]) / face.r[0], (y - face.c[1]) / face.r[1]);
     let depth = 1 - smooth(1, 1 + face.falloff, r);
     depth += 0.2 * (1 - smooth(0, 0.4, r));
-    depth -= 0.2 * smooth(1 + face.falloff, 1 + face.falloff * 2, r) * head;
+    depth -= 0.2 * smooth(1 + face.falloff, 1 + face.falloff * 2, r);
     // антенны: капсула от основания к кончику, t — доля длины
     const ant = [];
     antennae.forEach((a, i) => {
@@ -56,9 +61,9 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
       const w = 1 - smooth(a.width * 0.75, a.width, d);
       if (w > 0) ant.push({ i, w: w * smooth(0, 0.12, t), t: Math.min(t, 1.25) });
     });
-    // качание длинных волос: сбоку от тела, ниже плеч
+    // качание длинных волос: ниже плеч
     const sway = side * (1 - smooth(bottomY, shoulderY, y));
-    return { head, depth, ant, sway };
+    return { head: 1 - 0.55 * hang, rot: 1 - 0.85 * hang, depth: depth * (1 - hang), ant, sway, body: 0 };
   }
 
   // слой: сетка над прямоугольником картинки; вершины гнутся общей функцией деформации
@@ -78,7 +83,7 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
       const iy = ry + (1 - v) * rh;
       const [lx, ly] = toLocal(rx + u * rw, iy);
       rest[i * 2] = lx; rest[i * 2 + 1] = ly;
-      W.push(weights(lx, ly));
+      W.push(weights(lx, ly, L.role || 'head'));
       if (col) { col.set([1, 1, 1, 1 - smooth(def.size[1] - L.fadeBottom, def.size[1], iy)], i * 4); }
     }
     if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 4));
@@ -95,6 +100,8 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
   }
   await Promise.all((def.layers || []).map((L, i) => addLayer(L, i)));
   layers.sort((a, b) => a.mesh.renderOrder - b.mesh.renderOrder);
+
+  const anchorW = weights(0, 0, 'head');
 
   // состояние
   const qT = new THREE.Quaternion(), qHead = new THREE.Quaternion(), M = new THREE.Matrix4(), E = new THREE.Euler();
@@ -134,22 +141,33 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
     }
     // волосы качаются
     X += hair.x * w.sway;
-    // голова: параллакс по глубине, общий сдвиг, наклон вокруг шеи
+    // голова: поворот как Angle X/Y в Live2D (черты едут сильнее края), наклон вокруг шеи
     const h = w.head;
     if (h > 0) {
-      // turnX/turnY — как параметры Angle X/Y в Live2D: −1…1, полный при повороте головы человека на ~30°
-      X += (turnX * (w.depth * TURN_FEAT_X + TURN_ALL_X)) * h;
-      Y += (-turnY * (w.depth * TURN_FEAT_Y + TURN_ALL_Y)) * h;
+      X += turnX * (w.depth * TURN_FEAT_X + TURN_ALL_X) * h;
+      Y -= turnY * (w.depth * TURN_FEAT_Y + TURN_ALL_Y) * h;
       // лицо в повороте чуть уже (дальняя щека уходит)
       const cx = face.c[0] + turnX * (TURN_FEAT_X + TURN_ALL_X);
-      X = cx + (X - cx) * (1 - Math.abs(turnX) * 0.05 * h);
-      const r = pose.roll * h, c = Math.cos(r), s = Math.sin(r), dx = X - neck[0], dy = Y - neck[1];
+      X = cx + (X - cx) * (1 - Math.abs(turnX) * 0.04 * w.depth);
+    }
+    if (w.rot > 0) {
+      const r = pose.roll * w.rot, c = Math.cos(r), s = Math.sin(r), dx = X - neck[0], dy = Y - neck[1];
       X = neck[0] + dx * c - dy * s; Y = neck[1] + dx * s + dy * c;
     }
-    // дыхание: тело чуть поднимается
-    Y += (1 - h) * Math.sin(t * 1.6) * 1.5;
+    // тело чуть разворачивается за головой; всё вместе дышит
+    X += w.body * turnX * TURN_ALL_X * 0.3;
+    Y += Math.sin(t * 1.6) * 1.5;
     out[0] = X; out[1] = Y;
     return out;
+  }
+
+  // уровень открытого глаза: быстро опускается к минимуму, медленно поднимается (если человек долго щурится)
+  const eyeOpen = { L: 0.1, R: 0.1 };
+  function blinkFrom(v, k, dt) {
+    const b = eyeOpen[k];
+    if (v < b) eyeOpen[k] = ease(b, v, 1 - Math.exp(-dt * 6));
+    else if (v - b < 0.2) eyeOpen[k] = ease(b, v, 1 - Math.exp(-dt * 0.05));
+    return remap(v, eyeOpen[k] + 0.14, eyeOpen[k] + 0.4);
   }
 
   function driverValue(name) {
@@ -203,8 +221,10 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
       // лицо
       if (blend) {
         const g = n => blend[n] || 0;
-        let bl = remap(g('eyeBlinkLeft'), 0.3, 0.6), br = remap(g('eyeBlinkRight'), 0.3, 0.6);
-        if (Math.abs(bl - br) < 0.3) bl = br = Math.max(bl, br);
+        // моргание от своего уровня открытых глаз: у очков с бликами MediaPipe даже открытые глаза видит «полуприкрытыми»
+        let bl = blinkFrom(g('eyeBlinkLeft'), 'L', dt), br = blinkFrom(g('eyeBlinkRight'), 'R', dt);
+        // глаза моргают вместе (блик на одном стекле не должен закрывать один глаз); подмигивание — только явное
+        if (Math.abs(bl - br) < 0.55) bl = br = (bl + br) / 2 > 0.5 ? Math.max(bl, br) : Math.min(bl, br);
         // eyeBlinkLeft — левый глаз человека; без зеркала он справа на картинке
         const imgR = mirror ? br : bl, imgL = mirror ? bl : br;
         const kf = 1 - Math.exp(-dt * 30);
@@ -248,7 +268,7 @@ export async function createPuppet({ scene, url, mirror = false, size = 1 }) {
 
       // место: глаза персонажа на глазах человека (с учётом того, куда их увела деформация головы)
       const sc = scale * (0.85 + 0.15 * Math.min(1, on));
-      deform(0, 0, weights(0, 0));
+      deform(0, 0, anchorW);
       root.scale.setScalar(sc);
       root.position.set(eyeX - out[0] * sc, eyeY - out[1] * sc, 5);
       placed = true;

@@ -24,7 +24,7 @@
     },
     "neck": [
       512,
-      1060
+      1030
     ],
     "neckHalfW": 60,
     "chinY": 1040,
@@ -58,8 +58,14 @@
   },
   "layers": [
     {
-      "id": "base",
-      "src": "base.png",
+      "id": "body",
+      "src": "body.png",
+      "role": "body",
+      "fadeBottom": 260
+    },
+    {
+      "id": "head",
+      "src": "head.png",
       "fadeBottom": 260
     },
     {

@@ -7,6 +7,7 @@
 Накладка выравнивается по основе (нейросеть могла чуть сдвинуть картинку) по кольцу вокруг области.
 
   python tools/puppet-cut.py <src> <out> key base.png
+  python tools/puppet-cut.py <src> <out> split base.png body.png [chinY [halfW]]   (слои головы и тела)
   python tools/puppet-cut.py <src> <out> patch eyes_closed.png eyesL x y w h [feather]
 Печатает JSON слоя для character.json.
 """
@@ -15,7 +16,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 
 def load(p):
@@ -73,6 +74,37 @@ def main():
         name = sys.argv[4]
         Image.fromarray(key(load(src / name))).save(out / name, optimize=True)
         print(json.dumps({'src': name}))
+        return
+    if cmd == 'split':
+        # split base.png body.png — слой тела (шея и тело без головы и волос, дорисованы нейросетью) и слой головы:
+        # голова = всё из основы, что отличается от тела (лицо, волосы поверх плеч, антенны); там, где видно само тело, голова прозрачная
+        name, bname = sys.argv[4], sys.argv[5]
+        base, body = load(src / name), load(src / bname)
+        if body.shape != base.shape:
+            body = np.asarray(Image.fromarray(body.astype(np.uint8)).resize(base.shape[1::-1], Image.LANCZOS)).astype(np.float32)
+        kb, kbody = key(base), key(body)
+        diff = np.sqrt(((base - body) ** 2).sum(-1))
+        head_a = np.clip((diff - 18) / 30, 0, 1)
+        # ниже подбородка (6-й аргумент, Y) в голове остаются только волосы: светлые и сиреневые, не тёплые (кожа, золото) и не тёмные (одежда)
+        if len(sys.argv) > 6:
+            chin = int(sys.argv[6])
+            r, g, b = base[..., 0], base[..., 1], base[..., 2]
+            hairish = np.clip(((r + g + b) / 3 - 85) / 30, 0, 1) * np.clip((b - r + 14) / 12, 0, 1)
+            below = np.clip((np.arange(base.shape[0])[:, None] - chin) / 20, 0, 1)
+            head_a *= 1 - below * (1 - hairish)
+            # 7-й аргумент: полуширина полосы по центру тела, где ниже подбородка волос точно нет (камень, шов)
+            if len(sys.argv) > 7:
+                hw, W = int(sys.argv[7]), base.shape[1]
+                center = np.clip((hw - np.abs(np.arange(W)[None, :] - W / 2)) / 10, 0, 1)
+                head_a *= 1 - below * center
+        # чуть расширить и смягчить маску головы, чтобы по краю волос не было щелей
+        m = Image.fromarray((head_a * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2))
+        head_a = np.asarray(m).astype(np.float32) / 255
+        head = kb.astype(np.float32)
+        head[..., 3] *= head_a
+        Image.fromarray(head.clip(0, 255).astype(np.uint8)).save(out / 'head.png', optimize=True)
+        Image.fromarray(kbody).save(out / 'body.png', optimize=True)
+        print(json.dumps([{'id': 'body', 'src': 'body.png', 'role': 'body'}, {'id': 'head', 'src': 'head.png'}]))
         return
     if cmd == 'patch':
         name, pid = sys.argv[4], sys.argv[5]

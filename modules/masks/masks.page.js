@@ -1376,7 +1376,7 @@ async function main() {
     avatarLoading = true; avatarErr = '';
     // .json — свой 2D-персонаж (puppet.js, папка characters/), иначе VRM-модель (avatar.js)
     const make = /\.json(\?|$)/i.test(url)
-      ? import('./puppet.js?v=2').then(({ createPuppet }) => createPuppet({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1 }))
+      ? import('./puppet.js?v=3').then(({ createPuppet }) => createPuppet({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1 }))
       : import('./avatar.js?v=2').then(({ createAvatar }) => createAvatar({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1.1 }));
     make
       .then(a => { avatar?.dispose(); avatar = a; avatarFor = url; })
