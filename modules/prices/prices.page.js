@@ -3,7 +3,7 @@
 // perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
 // tiers (тарифы, строка = «Название: цена: подпись»; *Название = «Выгоднее всего», !Название = тяжёлый),
 // addon_to (id товара: эта плашка прилепляется под него как дополнение),
-// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа), active.
+// scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа, mute — ползунок-калькулятор мута), active.
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -191,7 +191,89 @@ function gameScheme(it) {
     </div>
   </div>`;
 }
-const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme, game: gameScheme };
+// ===== Мут: ползунок-калькулятор =====
+// Пакеты берутся из тарифов: «Минута», «10 минут», «1 час»… Тариф без минут (!До конца стрима) — последняя точка.
+// Шаги: 1…10 минут по одной, дальше по 10 до 2 часов, последняя точка — до конца стрима.
+const MUTE_STEPS = [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 11 }, (_, i) => 20 + i * 10), 'stream'];
+function tierMinutes(name) {
+  const n = parseInt(name, 10);
+  if (/час/i.test(name)) return (n || 1) * 60;
+  if (/мин/i.test(name)) return n || 1;
+  return 0;
+}
+function muteModel(it) {
+  const tiers = tiersOf(it).map(t => ({ ...t, n: Number(String(t.price).replace(/\s/g, '')), m: tierMinutes(t.name) }));
+  const packs = tiers.filter(t => t.m > 0 && t.n > 0);
+  const whole = tiers.find(t => !t.m && t.n > 0);
+  if (!packs.length) return null;
+  const rate = (packs.find(t => t.m === 1) || { n: Math.round(packs[0].n / packs[0].m) }).n;
+  const top = Math.max(...packs.map(t => t.m));
+  // до самого большого пакета: дешевле всего собрать из пакетов, а если пакет побольше стоит не дороже — считаем по нему
+  const best = [0];
+  for (let m = 1; m <= top; m++) best[m] = Math.min(...packs.filter(t => t.m <= m).map(t => best[m - t.m] + t.n), best[m - 1] + rate);
+  for (let m = top - 1; m >= 1; m--) best[m] = Math.min(best[m], best[m + 1]);
+  // дольше самого большого пакета скидок нет: каждая минута сверху по базовой цене
+  const cost = m => m <= top ? best[m] : best[top] + (m - top) * rate;
+  return { cost, rate, whole };
+}
+const fmtMin = m => m < 60 ? `${m} мин` : m % 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : (m / 60 === 1 ? '1 час' : `${m / 60} часа`);
+function muteScheme(it) {
+  const model = muteModel(it);
+  if (!model) return '';
+  const last = MUTE_STEPS.length - 1;
+  const steps = model.whole ? MUTE_STEPS : MUTE_STEPS.slice(0, -1);
+  const tick = (i, label, minor) => `<span class="calc__tick${minor ? ' is-minor' : ''}" style="left:${(i / (steps.length - 1) * 100).toFixed(2)}%">${label}</span>`;
+  return `
+  <div class="scheme">
+    <div class="scheme__block calc" data-mute>
+      <h3 class="scheme__title">${ic('sliders')}Посчитай мут</h3>
+      <div class="calc__out" aria-live="polite">
+        <span class="calc__time"></span>
+        <span class="calc__price"></span>
+        <span class="calc__note"></span>
+      </div>
+      <input class="calc__range" type="range" min="0" max="${steps.length - 1}" step="1" value="9" aria-label="Время мута">
+      <div class="calc__ticks">${tick(0, '1 мин')}${tick(9, '10 мин')}${tick(11, '30', true)}${tick(14, '1 ч')}${tick(20, '2 ч', true)}${model.whole ? tick(steps.length - 1, 'стрим') : ''}</div>
+      <p class="calc__msg">В донате: <code></code></p>
+    </div>
+  </div>`;
+}
+function bindMute(box, items) {
+  box.querySelectorAll('[data-mute]').forEach(el => {
+    const it = items.find(x => x.id === el.closest('.good').id);
+    const model = it && muteModel(it);
+    if (!model) return;
+    const steps = model.whole ? MUTE_STEPS : MUTE_STEPS.slice(0, -1);
+    const range = el.querySelector('.calc__range');
+    const $o = c => el.querySelector(c);
+    const show = () => {
+      const i = Number(range.value), step = steps[i];
+      range.style.setProperty('--p', (i / (steps.length - 1) * 100) + '%');
+      if (step === 'stream') {
+        el.classList.add('is-whole');
+        $o('.calc__time').textContent = 'До конца стрима';
+        $o('.calc__price').textContent = rub(model.whole.n);
+        $o('.calc__note').textContent = model.whole.note || '';
+        $o('.calc__msg code').textContent = 'мут @ник до конца стрима';
+        range.setAttribute('aria-valuetext', 'До конца стрима, ' + rub(model.whole.n));
+        return;
+      }
+      el.classList.remove('is-whole');
+      const price = model.cost(step);
+      // если за те же деньги можно дольше — подсказываем
+      const more = steps.slice(i + 1).filter(x => x !== 'stream' && model.cost(x) === price).pop();
+      $o('.calc__time').textContent = fmtMin(step);
+      $o('.calc__price').textContent = rub(price);
+      $o('.calc__note').textContent = more ? `За те же деньги можно ${fmtMin(more)}`
+        : step > 1 ? `${(Math.round(price / step * 10) / 10).toLocaleString('ru-RU')} ₽ за минуту` : '';
+      $o('.calc__msg code').textContent = `мут @ник ${step} мин`;
+      range.setAttribute('aria-valuetext', fmtMin(step) + ', ' + rub(price));
+    };
+    range.addEventListener('input', show);
+    show();
+  });
+}
+const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme, game: gameScheme, mute: muteScheme };
 
 // Товар — плашка: шапка (иконка, название, цена) — кнопка, по клику раскрывается всё остальное
 function goodHTML(it, idx, all, addon) {
@@ -271,6 +353,7 @@ async function load() {
       b.setAttribute('aria-expanded', String(open));
       $(b.getAttribute('aria-controls')).hidden = !open;
     }));
+    bindMute(box, list);
     animate();
   } catch (e) {
     console.error(e);
