@@ -39,7 +39,7 @@
 .good.is-open .ladder { padding-top: 14px; }
 
 /* тарифы: карточки в ряд, последняя подсвечена */
-.tiers { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 14px 0 22px; }
+.tiers { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; margin: 14px 0 22px; }
 .tier {
   position: relative; display: grid; gap: 3px; align-content: start; padding: 16px 16px 14px; border-radius: 14px;
   background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.12);
@@ -47,6 +47,9 @@
 .tier__name { font-size: 15px; font-weight: 700; }
 .tier__price { font-size: 26px; font-weight: 800; color: var(--gold); white-space: nowrap; }
 .tier__note { font-size: 13px; color: var(--muted); }
+.tier.is-heavy { border-color: rgba(240,80,80,0.5); background: rgba(240,80,80,0.07); }
+.tier.is-heavy .tier__price { color: var(--red); }
+.tier.is-heavy .tier__note { color: rgba(240,120,120,0.9); }
 .tier.is-best {
   border-color: rgba(var(--gold-rgb),0.65); background: rgba(var(--gold-rgb),0.09);
   box-shadow: 0 0 28px rgba(var(--gold-rgb),0.2);

@@ -1,7 +1,7 @@
 // Код страницы prices.html (раздел prices). Подключается из prices.html.
 // Товары — data/prices.json: title, price (число = рубли, иначе текст как есть, например x2), icon, tagline,
 // perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
-// tiers (тарифы, строка = «Название: цена: подпись», последний = «Выгоднее всего»),
+// tiers (тарифы, строка = «Название: цена: подпись»; *Название = «Выгоднее всего», !Название = тяжёлый),
 // addon_to (id товара: эта плашка прилепляется под него как дополнение),
 // scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа), active.
 (function () {
@@ -21,16 +21,19 @@ function priceLabel(v) {
   return m ? esc(m[1]) + rub(m[2].replace(/\s/g, '')) : esc(s);
 }
 
-// Тарифы: строка «Название: цена: подпись»
-const tiersOf = it => lines(it.tiers).map(l => { const [name, price, note] = l.split(':').map(x => x.trim()); return { name: name || '', price: price || '', note: note || '' }; });
-// Тарифы: карточки в ряд, последняя — «Выгоднее всего» (на ней держится вся приманка)
+// Тарифы: строка «Название: цена: подпись». Перед названием * = «Выгоднее всего», ! = тяжёлый (красный, «не рофл»)
+const tiersOf = it => lines(it.tiers).map(l => {
+  const [raw, price, note] = l.split(':').map(x => x.trim());
+  const mark = /^[*!]/.test(raw || '') ? raw[0] : '';
+  return { name: (raw || '').replace(/^[*!]\s*/, ''), price: price || '', note: note || '', best: mark === '*', heavy: mark === '!' };
+});
+// Тарифы: карточки в ряд, помеченная * — «Выгоднее всего» (на ней держится вся приманка)
 function tiersHTML(it) {
   const rows = tiersOf(it);
   if (!rows.length) return '';
-  const best = i => i === rows.length - 1 && rows.length > 1;
   return `<ol class="tiers">${rows.map((t, i) => `
-    <li class="tier${best(i) ? ' is-best' : ''}">
-      ${best(i) ? '<span class="tier__badge">Выгоднее всего</span>' : ''}
+    <li class="tier${t.best ? ' is-best' : ''}${t.heavy ? ' is-heavy' : ''}">
+      ${t.best ? '<span class="tier__badge">Выгоднее всего</span>' : ''}
       <span class="tier__name">${esc(t.name)}</span>
       <span class="tier__price">${priceLabel(t.price)}</span>
       ${t.note ? `<span class="tier__note">${esc(t.note)}</span>` : ''}
