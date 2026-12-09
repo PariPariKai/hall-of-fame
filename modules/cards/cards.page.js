@@ -2,14 +2,17 @@
 // ============================================================
 // СТАРТОВЫЙ НАБОР
 // ============================================================
+// noRepeat — редкость идёт кругом: выпавшее не повторяется, пока не выбито всё остальное
 const RARITY_SEED = [
-  { id: 'common',    name: 'Обычная',     chance: 50,  color: '#9FB3C8' },
-  { id: 'uncommon',  name: 'Необычная',   chance: 25,  color: '#5FD68A' },
-  { id: 'rare',      name: 'Редкая',      chance: 16,  color: '#56A8F5' },
-  { id: 'epic',      name: 'Эпическая',   chance: 7,   color: '#B57CE8' },
-  { id: 'legendary', name: 'Легендарная', chance: 1.5, color: '#FAC775' },
-  { id: 'artifact',  name: 'Артефакт',    chance: 0.5, color: '#FF7A59' }
+  { id: 'common',    name: 'Обычная',     chance: 50,  color: '#9FB3C8', noRepeat: true },
+  { id: 'uncommon',  name: 'Необычная',   chance: 25,  color: '#5FD68A', noRepeat: true },
+  { id: 'rare',      name: 'Редкая',      chance: 16,  color: '#56A8F5', noRepeat: true },
+  { id: 'epic',      name: 'Эпическая',   chance: 7,   color: '#B57CE8', noRepeat: false },
+  { id: 'legendary', name: 'Легендарная', chance: 1.5, color: '#FAC775', noRepeat: false },
+  { id: 'artifact',  name: 'Артефакт',    chance: 0.5, color: '#FF7A59', noRepeat: false }
 ];
+// у каких редкостей круг включён по умолчанию, если в сохранённой базе флага ещё нет
+const NO_REPEAT_DEFAULT = ['common', 'uncommon', 'rare'];
 
 const GROUP_SEED = [
   { id: 'g-mod',   rarity: 'uncommon', name: 'Модификатор', target: null },
@@ -114,6 +117,7 @@ function seedState() {
     })),
     history: [],
     settings: { cooldown: 5, modHideMin: 60 },
+    cycle: { day: streamDay(), ids: [] },   // круг без повторов: что уже выбито сегодня
     lastBackup: null,
     savedAt: 0              // 0 — стартовый набор, на сайт не уходит, пока его не поправят
   };
@@ -179,13 +183,15 @@ function normalize(obj) {
       modHideMin: obj.settings && obj.settings.modHideMin != null
         ? Math.max(0, Math.min(1440, Math.round(Number(obj.settings.modHideMin)) || 0)) : 60
     },
+    cycle: normCycle(obj.cycle),
     lastBackup: obj.lastBackup || null,
     savedAt: Number(obj.savedAt) || legacyStamp(obj)
   };
   if (!obj.settings) s.settings.cooldown = 5;
   s.rarities = s.rarities.map(r => ({
     id: String(r.id), name: String(r.name || r.id),
-    chance: Number(r.chance) || 0, color: r.color || '#9FB3C8'
+    chance: Number(r.chance) || 0, color: r.color || '#9FB3C8',
+    noRepeat: r.noRepeat != null ? !!r.noRepeat : NO_REPEAT_DEFAULT.includes(String(r.id))
   }));
   const rarityIds = new Set(s.rarities.map(r => r.id));
   s.groups = s.groups
@@ -408,6 +414,87 @@ function toast(msg, actionLabel, action) {
 }
 
 // ============================================================
+// КРУГ БЕЗ ПОВТОРОВ
+//   У редкости с флагом noRepeat (по умолчанию обычная, необычная, редкая) выпавшая
+//   карточка в этом круге больше не выпадет. Круг редкости кончается сам, когда выбиты
+//   все её карточки — тогда она обнуляется и идёт заново, остальные редкости при этом
+//   свой круг продолжают. А в полночь по Израилю круг обнуляется целиком, даже если
+//   выбито не всё. Шансы редкостей от этого не меняются: исключение работает внутри
+//   редкости, как и короткий кулдаун settings.cooldown поверх него.
+// ============================================================
+const CYCLE_TZ = 'Asia/Jerusalem';
+
+// Дата по Израилю в виде YYYY-MM-DD — ею и помечается текущий круг
+function streamDay(ts) {
+  const d = new Date(ts == null ? Date.now() : ts);
+  try {
+    const p = new Intl.DateTimeFormat('en-GB', {
+      timeZone: CYCLE_TZ, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(d).reduce((o, x) => (o[x.type] = x.value, o), {});
+    return `${p.year}-${p.month}-${p.day}`;
+  } catch (e) {
+    return d.toISOString().slice(0, 10);   // браузер без часовых поясов — хотя бы не падаем
+  }
+}
+
+// Сколько осталось до полуночи по Израилю. Ищем момент смены даты пополам,
+// чтобы не думать про переход на зимнее время.
+function msToCycleReset() {
+  const now = Date.now(), day = streamDay(now);
+  let lo = now, hi = now + 36 * 3600e3;
+  for (let k = 0; k < 26; k++) {
+    const mid = (lo + hi) / 2;
+    if (streamDay(mid) === day) lo = mid; else hi = mid;
+  }
+  return Math.max(0, hi - now);
+}
+
+function normCycle(c) {
+  const day = streamDay();
+  const ids = c && Array.isArray(c.ids) ? c.ids.filter(x => typeof x === 'string') : [];
+  // круг из прошлого дня не подхватываем — полночь уже прошла
+  return c && c.day === day ? { day, ids } : { day, ids: [] };
+}
+
+function cycleIds() {
+  if (!state.cycle || !Array.isArray(state.cycle.ids)) state.cycle = { day: streamDay(), ids: [] };
+  return state.cycle.ids;
+}
+
+// Полночь прошла — круг с нуля. true, если только что сбросили.
+function cycleTouch() {
+  const day = streamDay();
+  if (!state.cycle || state.cycle.day !== day) {
+    state.cycle = { day, ids: [] };
+    return true;
+  }
+  return false;
+}
+
+// rarityId не передан — обнуляем круг целиком
+function cycleClear(rarityId) {
+  cycleIds();
+  if (!rarityId) { state.cycle.ids = []; return; }
+  const mine = new Set(state.items.filter(i => i.rarity === rarityId).map(i => i.id));
+  state.cycle.ids = state.cycle.ids.filter(id => !mine.has(id));
+}
+
+function cycleMark(item) {
+  if (!item) return;
+  const r = state.rarities.find(x => x.id === item.rarity);
+  if (!r || !r.noRepeat) return;
+  const ids = cycleIds();
+  if (!ids.includes(item.id)) ids.push(item.id);
+}
+
+// Сколько карточек редкости ещё не выбито в этом круге
+function cycleLeft(rarityId) {
+  const pool = itemsOf(rarityId, true);
+  const seen = new Set(cycleIds());
+  return { left: pool.filter(i => !seen.has(i.id)).length, total: pool.length };
+}
+
+// ============================================================
 // МАТЕМАТИКА ШАНСОВ
 // ============================================================
 // Шанс редкости с учётом того, что суммарно может быть не 100%,
@@ -442,20 +529,32 @@ function pickWeighted(list, weightOf) {
   return list[list.length - 1];
 }
 
-// Карточки из последних N круток (settings.cooldown) временно не участвуют,
-// чтобы одно и то же не выпадало дважды за вечер. Редкость выбирается как обычно;
-// если в ней после исключения никого не остаётся — исключение снимается.
+// Редкость выбирается по шансам как обычно, а вот карточка внутри неё — с двумя
+// исключениями: уже выбитые в этом круге (если у редкости включён круг) и выпавшие
+// в последние N круток (settings.cooldown). Если после исключения не остаётся никого,
+// исключение снимается: круг редкости идёт заново, кулдаун просто не действует.
 function rollOnce() {
+  if (cycleTouch()) renderCycle();   // полночь по Израилю наступила прямо сейчас
   const chances = rarityChances();
   const live = state.rarities.filter(r => chances[r.id] > 0);
   if (!live.length) return null;
   const r = pickWeighted(live, x => chances[x.id]);
-  const recent = new Set(state.history.slice(0, state.settings.cooldown).map(h => h.id));
+
   let pool = itemsOf(r.id, true);
+  let wrapped = false;
+  if (r.noRepeat) {
+    const seen = new Set(cycleIds());
+    const left = pool.filter(i => !seen.has(i.id));
+    if (left.length) pool = left;
+    else { cycleClear(r.id); wrapped = true; }   // всё выбито — круг этой редкости с нуля
+  }
+
+  const recent = new Set(state.history.slice(0, state.settings.cooldown).map(h => h.id));
   const fresh = pool.filter(i => !recent.has(i.id));
   if (fresh.length) pool = fresh;
+
   const item = pickWeighted(pool, x => x.weight);
-  return item ? { item, rarityId: r.id } : null;
+  return item ? { item, rarityId: r.id, wrapped } : null;
 }
 
 // ============================================================
@@ -1203,6 +1302,8 @@ function renderRarityTable() {
     const bench = itemsOf(r.id, false).length;
     const eff = chances[r.id];
     const per = act ? eff / act : 0;
+    const c = cycleLeft(r.id);
+    const cycTitle = r.noRepeat ? `В круге не выбито: ${c.left} из ${c.total}` : 'Круг выключен — карточка может повториться на любой крутке';
     return `<tr style="--rc:${r.color}">
       <td><span style="color:${r.color}">${esc(r.name)}</span></td>
       <td class="num"><input type="number" step="0.1" min="0" value="${r.chance}" data-rchance="${r.id}" style="width:90px;text-align:right"></td>
@@ -1211,6 +1312,9 @@ function renderRarityTable() {
       <td class="num">${bench}</td>
       <td class="num">${fmtPct(per)}</td>
       <td class="num">${per > 0 ? 'раз в ' + Math.round(100 / per) : '—'}</td>
+      <td class="num" title="${cycTitle}"><label class="check" style="justify-content:center">
+        <input type="checkbox" data-rcycle="${r.id}"${r.noRepeat ? ' checked' : ''}>
+        <span>${r.noRepeat ? c.left + ' из ' + c.total : '—'}</span></label></td>
       <td style="width:120px"><div class="bar"><i style="width:${Math.min(100, eff)}%"></i></div></td>
     </tr>`;
   }).join('');
@@ -1219,13 +1323,24 @@ function renderRarityTable() {
     <thead><tr>
       <th>Редкость</th><th class="num">Шанс</th><th class="num">Фактический</th>
       <th class="num">В рулетке</th><th class="num">Скамейка</th>
-      <th class="num">Одна карточка</th><th class="num">Повтор карточки</th><th></th>
+      <th class="num">Одна карточка</th><th class="num">Повтор карточки</th>
+      <th class="num" title="Выпавшее не повторяется, пока не выбито всё остальное; рядом — сколько карточек ещё не выбито в этом круге">Без повторов</th><th></th>
     </tr></thead><tbody>${rows}</tbody>`;
 
   $$('[data-rchance]').forEach(inp => {
     inp.onchange = () => {
       snapshot('шанс редкости');
       rarity(inp.dataset.rchance).chance = Math.max(0, Number(inp.value) || 0);
+      save(); renderAll();
+    };
+  });
+
+  $$('[data-rcycle]').forEach(inp => {
+    inp.onchange = () => {
+      const r = rarity(inp.dataset.rcycle);
+      snapshot('круг без повторов');
+      r.noRepeat = inp.checked;
+      if (!r.noRepeat) cycleClear(r.id);   // выключили — забываем, что было выбито
       save(); renderAll();
     };
   });
@@ -1339,6 +1454,24 @@ function renderChanceTable() {
 // ============================================================
 let spinning = false;
 
+// Выпавшее записано: счётчик карточки, история, круг без повторов. Одна точка на оба
+// режима крутки (менеджер и стрим), чтобы круг нельзя было обойти.
+function commitRoll(result) {
+  result.item.rolls++;
+  result.item.lastRoll = Date.now();
+  state.history.unshift({
+    id: result.item.id, text: result.item.text, rarity: result.rarityId,
+    at: Date.now(), chance: itemChance(result.item)
+  });
+  state.history = state.history.slice(0, 100);
+  cycleMark(result.item);
+  save();
+  renderCycle();
+  if (result.wrapped && !IS_STREAM) {
+    toast(rarity(result.rarityId).name.toLowerCase() + ': все карточки выбиты — круг пошёл заново');
+  }
+}
+
 // Общий движок крутки: перебор с замедлением, затем фиксация результата.
 // targets: { stage, text, rarity, meta, button }, duration в мс.
 function runSpin(targets, duration, onDone) {
@@ -1397,11 +1530,7 @@ function runSpin(targets, duration, onDone) {
 
     stage.classList.add('is-done');
 
-    result.item.rolls++;
-    result.item.lastRoll = Date.now();
-    state.history.unshift({ id: result.item.id, text: result.item.text, rarity: result.rarityId, at: Date.now(), chance: itemChance(result.item) });
-    state.history = state.history.slice(0, 100);
-    save();
+    commitRoll(result);
     announceMod(result.item);
     spinning = false;
     targets.button.disabled = false;
@@ -2095,11 +2224,7 @@ function streamSpin() {
   }
 
   function finish() {
-    result.item.rolls++;
-    result.item.lastRoll = Date.now();
-    state.history.unshift({ id: result.item.id, text: result.item.text, rarity: result.rarityId, at: Date.now(), chance: itemChance(result.item) });
-    state.history = state.history.slice(0, 100);
-    save();
+    commitRoll(result);
     announceMod(result.item);
     renderStreamHistory();
     spinning = false;
@@ -2280,6 +2405,30 @@ function applyExternalState() {
   if (IS_STREAM) { renderStreamHistory(); if (lotto.phase === 'idle' && !spinning) lottoBuildBalls(); } else renderAll();
 }
 
+// Круг без повторов на вкладке «Крутка»: сколько карточек в каждой редкости ещё не выбито
+function renderCycle() {
+  const box = document.getElementById('cycle');
+  if (!box) return;
+  const rs = state.rarities.filter(r => r.noRepeat);
+  const left = msToCycleReset();
+  const h = Math.floor(left / 3600e3), m = Math.round(left % 3600e3 / 60e3);
+  const until = `Полный сброс в полночь по Израилю — через ${h ? h + ' ч ' : ''}${m} мин.`;
+  if (!rs.length) {
+    box.innerHTML = `<div class="empty">Круг нигде не включён — повтор возможен на любой крутке.
+      Включается галочкой «Без повторов» в таблице редкостей на вкладке «Баланс».</div>`;
+    return;
+  }
+  box.innerHTML = rs.map(r => {
+    const c = cycleLeft(r.id);
+    const done = c.total - c.left;
+    return `<div class="cyc" style="--rc:${r.color}">
+      <span class="cyc__name">${esc(r.name)}</span>
+      <span class="bar"><i style="width:${c.total ? done / c.total * 100 : 0}%"></i></span>
+      <span class="cyc__num">${c.left === 0 ? 'выбита полностью' : 'осталось ' + c.left + ' из ' + c.total}</span>
+    </div>`;
+  }).join('') + `<div class="note" style="margin-top:10px">${until}</div>`;
+}
+
 function renderHistory() {
   const box = $('#hist');
   if (!state.history.length) { box.innerHTML = '<div class="empty">Пока пусто.</div>'; return; }
@@ -2433,7 +2582,7 @@ function switchTab(name) {
 function renderAll() {
   if (ui.tab === 'board') { renderStrip(); renderBoard(); updatePauseButton(); }
   else if (ui.tab === 'balance') renderBalance();
-  else if (ui.tab === 'spin') { renderHistory(); $('#mod-hide').value = state.settings.modHideMin; }
+  else if (ui.tab === 'spin') { renderCycle(); renderHistory(); $('#mod-hide').value = state.settings.modHideMin; }
   else if (ui.tab === 'data') renderData();
 }
 
@@ -2461,6 +2610,12 @@ function wireApp() {
   $('#btn-clear-hist').onclick = () => {
     snapshot('очистка истории');
     state.history = []; save(); renderHistory();
+  };
+  $('#btn-cycle-reset').onclick = () => {
+    snapshot('сброс круга');
+    cycleClear();
+    save(); renderCycle();
+    toast('Круг начат заново — выбитое снова в игре', 'откатить', undo);
   };
   $$('[data-sim]').forEach(b => b.onclick = () => simulate(Number(b.dataset.sim)));
 
@@ -2516,6 +2671,18 @@ function wireApp() {
 }
 
 
+// Полночь по Израилю на открытой странице: круг обнуляется сам, без крутки
+// и без перезагрузки — страница может висеть в OBS сутками.
+let appReady = false;
+setInterval(() => {
+  if (!appReady || spinning) return;
+  if (!cycleTouch()) { if (!IS_STREAM && ui.tab === 'spin') renderCycle(); return; }
+  save();
+  if (IS_STREAM) return;
+  renderAll();
+  toast('Полночь по Израилю — круг без повторов начат заново');
+}, 30000);
+
 async function startApp() {
   $('#gate').style.display = 'none';
   if (!load()) {
@@ -2525,6 +2692,7 @@ async function startApp() {
   }
   cloudInit();
   modsPull();
+  appReady = true;
   if (IS_STREAM) { startStream(); return; }
   $('#app').style.display = 'block';
   wireApp();

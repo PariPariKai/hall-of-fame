@@ -251,6 +251,16 @@ tr:hover td { background: rgba(255,255,255,0.03); }
 .hist-time { font-size: 11px; color: rgba(255,255,255,0.3); flex: 0 0 60px; font-variant-numeric: tabular-nums; }
 .hist-rar { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--rc); flex: 0 0 92px; }
 
+/* круг без повторов */
+.cyc { display: flex; gap: 12px; align-items: center; padding: 7px 0; font-size: 13px; }
+.cyc__name { flex: 0 0 110px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--rc); }
+.cyc .bar { flex: 1 1 auto; }
+.cyc__num { flex: 0 0 150px; text-align: right; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .cyc { flex-wrap: wrap; }
+  .cyc__num { flex: 1 1 auto; text-align: left; }
+}
+
 /* ========== МОДАЛКИ ========== */
 .modal-back {
   position: fixed; inset: 0; background: rgba(5,8,16,0.78); backdrop-filter: blur(6px);

@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="core/theme.css?v=1">
 <link rel="stylesheet" href="core/nav.css?v=2">
 <link rel="stylesheet" href="core/gate.css?v=1">
-<link rel="stylesheet" href="modules/cards/cards.page.css?v=4">
+<link rel="stylesheet" href="modules/cards/cards.page.css?v=5">
 </head>
 <body>
 
@@ -198,6 +198,18 @@
     </div>
 
     <div class="panel">
+      <div class="panel__title">Круг без повторов
+        <button class="btn btn--sm" id="btn-cycle-reset" style="float:right">Сбросить круг</button></div>
+      <div id="cycle"></div>
+      <div class="note">
+        Выпавшая карточка в этом круге больше не выпадет. Выбили всю редкость — она обнуляется
+        сама и идёт заново, остальные свой круг продолжают. Не выбили — всё равно обнулится
+        в полночь по Израилю. Какие редкости идут кругом, решает галочка «Без повторов»
+        на вкладке «Баланс».
+      </div>
+    </div>
+
+    <div class="panel">
       <div class="panel__title">На оверлее модификаторов
         <a class="btn btn--sm" href="mods.html?demo" target="_blank" style="float:right">Пример оверлея ↗</a></div>
       <div id="mods-panel"></div>
@@ -223,7 +235,8 @@
         <div class="panel__title">Проверка распределения</div>
         <p style="font-size:13px; color:rgba(255,255,255,0.55); line-height:1.6; margin-bottom:14px;">
           Прогоняет крутки виртуально, не трогая счётчики карточек. Полезно, чтобы увидеть,
-          насколько часто на деле выпадает редкий верх.
+          насколько часто на деле выпадает редкий верх. Круг без повторов тут не учитывается:
+          на шансы редкостей он не влияет, а внутри редкости выравнивает карточки между собой.
         </p>
         <div class="row">
           <button class="btn" data-sim="1000">1 000 круток</button>
@@ -279,6 +292,8 @@
         <div class="note" style="flex:1 1 300px;margin:0">
           Карточка, выпавшая в последние N круток, временно не участвует в розыгрыше. Шансы редкостей
           не меняются — исключение действует только внутри редкости. 0 — выключить.
+          Это короткая страховка поверх круга без повторов: круг держит всю редкость до конца дня,
+          а это — последние несколько круток у редкостей без круга (эпическая и выше).
         </div>
       </div>
     </div>
@@ -293,6 +308,6 @@
   </section>
 </div>
 
-<script src="modules/cards/cards.page.js?v=2"></script>
+<script src="modules/cards/cards.page.js?v=3"></script>
 </body>
 </html>
