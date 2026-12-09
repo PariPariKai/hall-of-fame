@@ -2,6 +2,36 @@
   "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github (логотип облака), links[].size — размер на кнопке; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
   "experiments": [
     {
+      "id": "clip-factory",
+      "title": "Фабрика клипов",
+      "kind": "tool",
+      "status": "wip",
+      "date": "2026-12-09",
+      "ai": [
+        "Claude Opus 5.5"
+      ],
+      "accent": "#c43fd0",
+      "gallery": [
+        "experiments/clip-factory/shot-01.webp",
+        "experiments/clip-factory/shot-02.webp",
+        "experiments/clip-factory/shot-03.webp"
+      ],
+      "summary": "Кидаешь ссылку на стрим, а 5 ИИ-агентов сами находят лучшие моменты, режут вертикальные ролики с субтитрами и пишут подписи под 5 соцсетей. Тебе остаётся глянуть, поправить и залить. Самопиар без рутины. Пользуюсь каждый день и допиливаю.",
+      "features": [
+        "Разведчик ищет моменты, Критик проверяет их глазами зрителя",
+        "Ты решаешь, что монтировать. Без твоего \"да\" ничего не режется",
+        "Свой монтажный стол: субтитры, текст, звуки, эффекты. Можно домонтировать за агентом",
+        "Подписи, теги и варианты названий под каждую соцсеть, копируются в 1 клик"
+      ],
+      "links": [
+        {
+          "type": "download",
+          "label": "Скачать",
+          "url": ""
+        }
+      ]
+    },
+    {
       "id": "streamfit",
       "title": "StreamFit",
       "kind": "tool",
