@@ -730,45 +730,73 @@ function drawTrainFace(g, n, st) {
     g.fillStyle = '#16161a'; g.beginPath(); g.arc(x + st.lookX * erx * 0.4, ey + st.lookY * ery * 0.35, 25 * u, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + st.lookX * erx * 0.4 - 8 * u, ey + st.lookY * ery * 0.35 - 9 * u, 7 * u, 0, Math.PI * 2); g.fill();
     // веко
-    const lid = ey - ery + st.blink * ery * 2.05;
+    const bk = st.blink;
+    const lid = ey - ery + bk * ery * 2.05;
     g.fillStyle = '#cfccc7'; g.fillRect(x - erx - 2, ey - ery - 2, erx * 2 + 4, lid - (ey - ery) + 2);
     g.restore();
     g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u;
     g.beginPath(); g.ellipse(x, ey, erx, ery, 0, 0, Math.PI * 2); g.stroke();
-    if (st.blink > 0.05) { g.beginPath(); g.moveTo(x - erx * 0.98, Math.min(lid, ey + ery)); g.lineTo(x + erx * 0.98, Math.min(lid, ey + ery)); g.stroke(); }
+    if (bk > 0.05) { g.beginPath(); g.moveTo(x - erx * 0.98, Math.min(lid, ey + ery)); g.lineTo(x + erx * 0.98, Math.min(lid, ey + ery)); g.stroke(); }
     // бровь: толстая дуга, на гудок поднимается
     const by = 122 * u - st.brow * 28 * u;
     g.strokeStyle = '#55524e'; g.lineWidth = 16 * u; g.lineCap = 'round';
     g.beginPath(); g.moveTo(c + s * 42 * u, by + 14 * u); g.quadraticCurveTo(c + s * 92 * u, by - 18 * u, c + s * 138 * u, by + 8 * u); g.stroke();
   }
-  // рот: улыбка, открывается вниз
-  const my = 360 * u, mw = (95 + st.smile * 20 - st.jaw * 25) * u, curve = (30 + st.smile * 25) * u, open = st.jaw * 95 * u;
+  drawTrainMouth(g, c, u, st);
+}
+// Рот Томаса: мультяшный, форма собирается из выражений рта.
+// st.jaw — «а» (открыт вниз), st.round — «о» (круглый), st.pucker — «у» (маленькое колечко), st.smileA/B — уголки вверх
+// (A — уголок слева в кадре), st.frown — уголки вниз, st.stretch — растянут в стороны, st.side −1..1 — рот вбок, st.press — поджал губы.
+// Без отдельных значений (MediaPipe) — как раньше: только jaw и smile.
+function drawTrainMouth(g, c, u, st) {
+  const C = (v, a, b) => Math.min(b, Math.max(a, v)), L = (a, b, k) => a + (b - a) * k;
+  const jaw = st.jaw || 0, smA = st.smileA ?? st.smile ?? 0, smB = st.smileB ?? st.smile ?? 0, sm = (smA + smB) / 2;
+  const frown = st.frown || 0, round = C((st.round || 0) + (st.pucker || 0) * 0.6, 0, 1), pucker = st.pucker || 0;
+  const stretch = st.stretch || 0, press = st.press || 0;
+  const mx = c + (st.side || 0) * 40 * u, my = 360 * u;
+  // ширина: улыбка и растяжение шире, «о» и «у» уже, открытый рот чуть уже
+  const mw = (95 + sm * 22 + stretch * 30 - jaw * 22 - round * 52 - pucker * 22) * u;
+  // уголки: вверх от улыбки (каждый свой), вниз от грусти
+  const liftA = (smA * 26 - frown * 30) * u, liftB = (smB * 26 - frown * 30) * u;
+  // прогиб линии губ: улыбка — чашка вниз, грусть — арка вверх
+  const cup = (30 + sm * 25 - frown * 48 - press * 12) * u * (1 - round);
+  // раскрытие: челюсть, «о» всегда приоткрывает рот, поджатые губы закрывают
+  const open = Math.max(jaw * 95, round * 46 + jaw * 40) * u * (1 - press * 0.8);
+  const N = 28, up = [], lo = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N * 2 - 1, k = 1 - t * t, x = mx + t * mw;
+    const lift = t < 0 ? liftA * t * t : liftB * t * t;
+    // обычный рот: верхняя губа — чашка, нижняя — округлая
+    const yU = my + cup * 0.6 * k - lift, yL = yU + open * Math.pow(k, 0.55) + cup * 0.4 * k * C(open / (20 * u), 0, 1);
+    // круглый рот («о»): эллипс с центром посередине раскрытия
+    const ry = Math.max(open, 10 * u) / 2, cy = my + cup * 0.3 + ry * 0.5 - (liftA + liftB) / 4, s = Math.sqrt(Math.max(0, k));
+    up.push([x, L(yU, cy - ry * s, round)]); lo.push([x, L(yL, cy + ry * s, round)]);
+  }
+  const path = (pts, back) => { for (const [x, y] of pts) g.lineTo(x, y); if (back) for (let i = back.length - 1; i >= 0; i--) g.lineTo(back[i][0], back[i][1]); };
   g.lineCap = 'round'; g.lineJoin = 'round';
   if (open > 6 * u) {
-    // один контур рта: верхняя губа дугой, низ — округлый; им же заливка, обрезка зубов и языка и обводка,
-    // иначе обводка расходится с открытым ртом
-    const bot = my + open + curve;
-    const mouthPath = () => {
-      g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c, my + curve * 0.6, c + mw, my);
-      g.bezierCurveTo(c + mw * 0.95, bot - open * 0.1, c + mw * 0.5, bot, c, bot);
-      g.bezierCurveTo(c - mw * 0.5, bot, c - mw * 0.95, bot - open * 0.1, c - mw, my); g.closePath();
-    };
+    // один контур: им же заливка, обрезка зубов и языка и обводка, иначе обводка расходится с открытым ртом
+    const mouthPath = () => { g.beginPath(); g.moveTo(up[0][0], up[0][1]); path(up, lo); g.closePath(); };
     mouthPath(); g.fillStyle = '#3b1c1c'; g.fill();
     g.save(); mouthPath(); g.clip();
-    g.fillStyle = '#c45a5a'; g.beginPath(); g.ellipse(c, bot, mw * 0.55, open * 0.45 + 8 * u, 0, 0, Math.PI * 2); g.fill();
-    // верхние зубы идут по дуге губы
-    g.strokeStyle = '#f6f4ef'; g.lineWidth = 22 * u; g.lineCap = 'butt';
-    g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c, my + curve * 0.6, c + mw, my); g.stroke();
+    const bot = lo[N / 2][1];
+    g.fillStyle = '#c45a5a'; g.beginPath(); g.ellipse(mx, bot, mw * 0.55, open * 0.45 + 8 * u, 0, 0, Math.PI * 2); g.fill();
+    // верхние зубы идут по дуге губы; у «о» их почти не видно
+    g.strokeStyle = '#f6f4ef'; g.lineWidth = 22 * u * (1 - round * 0.7); g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(up[0][0], up[0][1]); path(up); g.stroke();
     g.restore();
-    g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u; g.lineCap = 'round';
+    g.strokeStyle = '#4a4744'; g.lineWidth = (6 + pucker * 4) * u; g.lineCap = 'round';
     mouthPath(); g.stroke();
   } else {
-    g.strokeStyle = '#4a4744'; g.lineWidth = 8 * u;
-    g.beginPath(); g.moveTo(c - mw, my - 6 * u); g.quadraticCurveTo(c, my + curve * 1.4, c + mw, my - 6 * u); g.stroke();
+    g.strokeStyle = '#4a4744'; g.lineWidth = (8 + press * 3) * u;
+    g.beginPath(); g.moveTo(up[0][0], up[0][1] - 6 * u); path(up.map(([x, y]) => [x, y - 6 * u + cup * 0.1 * (1 - ((x - mx) / mw) ** 2)])); g.stroke();
   }
-  // ямочки в уголках рта
-  g.lineWidth = 5 * u; g.strokeStyle = '#6d6a66';
-  for (const s of [-1, 1]) { const a0 = s > 0 ? 0 : Math.PI; g.beginPath(); g.arc(c + s * (mw + 8 * u), my - 2 * u, 12 * u, a0 - 0.6, a0 + 0.6); g.stroke(); }
+  // ямочки в уголках рта: глубже на улыбке, у «о» прячутся
+  g.lineWidth = 5 * u; g.strokeStyle = `rgba(109,106,102,${1 - round * 0.8})`;
+  for (const s of [-1, 1]) {
+    const a0 = s > 0 ? 0 : Math.PI, p = s < 0 ? up[0] : up[N];
+    g.beginPath(); g.arc(p[0] + s * 8 * u, p[1] - 2 * u, (12 + (s < 0 ? smA : smB) * 4) * u, a0 - 0.6, a0 + 0.6); g.stroke();
+  }
 }
 function trainNumberTex(text) {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 192;
@@ -861,7 +889,7 @@ function buildTrain() {
     puffs.push({ m, age: 1, life: 1, v: new THREE.Vector3(), r: 0.1 });
   }
   g.userData.noOcc = true;
-  g.userData.train = { face: faceCv.getContext('2d'), faceTex, faceSt, drawn: '', eyeOpen: 0.1, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
+  g.userData.train = { face: faceCv.getContext('2d'), faceTex, faceSt, drawn: '', blinkAt: 0, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
   return g;
 }
 
@@ -1329,6 +1357,50 @@ async function main() {
     es.onmessage = e => { try { adoptMods(JSON.parse(e.data)); } catch (err) {} };
   }
   setInterval(applyRoulette, 1000);
+
+  // ---------- мимика от NVIDIA (через тот же мост) ----------
+  // Мост запускает трекер NVIDIA Broadcast из VTube Studio и шлёт 53 выражения лица ~40 раз в секунду.
+  // Он точнее MediaPipe в моргании, взгляде и рте (очки, камера над монитором), поэтому мимика берётся от него.
+  // Где лицо в кадре (сетка, грим, предметы) — по-прежнему MediaPipe: он считает ровно по показанному кадру.
+  // Нет моста или трекера — всё от MediaPipe. ?nvidia=0 — не подключаться.
+  const NV_NAMES = ('browDownLeft browDownRight browInnerUpLeft browInnerUpRight browOuterUpLeft browOuterUpRight cheekPuffLeft cheekPuffRight ' +
+    'cheekSquintLeft cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeLookDownLeft eyeLookDownRight eyeLookInLeft eyeLookInRight ' +
+    'eyeLookOutLeft eyeLookOutRight eyeLookUpLeft eyeLookUpRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight ' +
+    'jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel ' +
+    'mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower ' +
+    'mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mouthSmileRight mouthStretchLeft mouthStretchRight ' +
+    'mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight').split(' ');
+  const nv = { status: qs.get('nvidia') === '0' ? 'off' : 'wait', detail: '', exp: {}, t: 0, fps: 0, cnf: 0 };
+  const nvLive = () => performance.now() - nv.t < 400;
+  if (qs.get('bridge') !== '0' && qs.get('nvidia') !== '0' && typeof EventSource !== 'undefined') {
+    const cam = source_?.srcObject?.getVideoTracks?.()[0]?.label || '';
+    const es = new EventSource(BRIDGE + '/api/face/events?cam=' + encodeURIComponent(cam));
+    es.addEventListener('status', e => { try { Object.assign(nv, JSON.parse(e.data)); } catch (err) {} });
+    es.addEventListener('face', e => {
+      let d; try { d = JSON.parse(e.data); } catch (err) { return; }
+      NV_NAMES.forEach((n, i) => { nv.exp[n] = d.exp[i] || 0; });
+      nv.t = performance.now(); nv.fps = d.fps; nv.cnf = d.cnf; nv.status = 'on';
+    });
+    es.onerror = () => { if (es.readyState !== EventSource.OPEN) { nv.status = 'nobridge'; nv.detail = 'Мост не отвечает'; } };
+  }
+  // NVIDIA_FLIP_X: у NVIDIA и MediaPipe «левый» глаз может быть с разных сторон — проверено вживую, см. docs/MASKS.md
+  const NV_FLIP_X = qs.get('nvflip') === '1' ? -1 : 1, NV_FLIP_SIDE = qs.get('nvside') === '1' ? -1 : 1;
+  // открытость рта в тех же единицах, что расстояние между губами / ширина лица у MediaPipe (0.05 — говорит, 0.13 — широко)
+  const mouthOpen = faceW => window.masks._mouth ?? (nvLive() ? nv.exp.jawOpen * 0.2
+    : Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW);
+  function nvText() {
+    if (nvLive()) return `мимика NVIDIA ${nv.fps} к/с`;
+    const why = { off: 'выключен', wait: 'жду мост', nobridge: 'нет моста', starting: 'запускается', samecam: 'та же камера',
+      busy: 'занят VTube Studio', camerabusy: 'камера занята', nocamera: 'нет камеры', notfound: 'не найден', noface: 'не видит лицо', stopped: 'закрылся' }[nv.status] || nv.status;
+    return `мимика MediaPipe (NVIDIA: ${why})`;
+  }
+  // «Нейтральное лицо»: трекер запоминает текущее лицо как спокойное (смотришь в монитор, рот закрыт); мост сохраняет
+  window.masks.nvCalibrate = async () => {
+    const r = await fetch(BRIDGE + '/api/face/calibrate', { method: 'POST', headers: { 'X-Pain-Bridge': '1' } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'не вышло');
+  };
+  window.masks._nv = nv;
 
   // ---------- кадр ----------
   const filt = new OneEuro(478 * 3);
@@ -1809,7 +1881,7 @@ async function main() {
           pr.scale.setScalar(0.3 + 0.7 * ease);
           // рот куба по рту стримера
           // window.masks._mouth = 0.2 — проверка без камеры (рот «открыт»)
-          const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
+          const mo = mouthOpen(faceW);
           const lvl = mo > (gh.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (gh.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
           gh.lvl = lvl;
           if (lvl === 0) gh.armed = true;
@@ -1845,29 +1917,43 @@ async function main() {
           pr.rotation.set(0, 0, Math.sin(t * 3) * 0.01);
           pr.scale.setScalar(0.3 + 0.7 * ease);
           // рот: 1 — говорит (пыхтит чаще), 2 — широко открыт (гудок)
-          const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
+          const mo = mouthOpen(faceW);
           tr.lvl = mo > (tr.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (tr.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
-          // нарисованное лицо повторяет стримера: моргание (от своего уровня открытых глаз — очки дают блики), рот, улыбка, взгляд
-          const fs = tr.faceSt, bs = n => blend?.[n] || 0, kf = 1 - Math.exp(-sd * 25);
-          // камера над монитором: взгляд вниз прикрывает веки, MediaPipe считает это морганием. Поэтому вычитаем взгляд вниз,
-          // а если «закрыто» дольше 0,8 с — это не моргание (моргание короткое), уровень открытых глаз догоняет
-          const down = (bs('eyeLookDownLeft') + bs('eyeLookDownRight')) / 2;
-          const bl = Math.max(0, (bs('eyeBlinkLeft') + bs('eyeBlinkRight')) / 2 - down * 0.9);
-          if (bl < tr.eyeOpen) tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 6));
-          else if (bl - tr.eyeOpen < 0.2) tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 0.05));
-          let blinkT = blend ? THREE.MathUtils.clamp((bl - tr.eyeOpen - 0.14) / 0.26, 0, 1) : ((t % 4.2) < 0.13 ? 1 : 0);
-          tr.shut = blinkT > 0.5 ? (tr.shut || 0) + sd : 0;
-          if (tr.shut > 0.8) { tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 4)); blinkT = 0; }
-          fs.blink += (blinkT - fs.blink) * kf;
-          fs.jaw += (THREE.MathUtils.clamp((mo - 0.03) / 0.17, 0, 1) - fs.jaw) * kf;
-          fs.smile += (THREE.MathUtils.clamp(((bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2 - 0.25) / 0.5, 0, 1) - fs.smile) * kf;
-          const lx = ((bs('eyeLookOutLeft') - bs('eyeLookInLeft')) + (bs('eyeLookInRight') - bs('eyeLookOutRight'))) / 2 * (MIRROR ? 1 : -1);
+          // нарисованное лицо повторяет стримера: рот, улыбка, взгляд, брови. Моргает Томас сам
+          // (моргание по трекеру в очках и с камерой над монитором срабатывало и ложно, и мимо — стример решил убрать)
+          const fs = tr.faceSt, kf = 1 - Math.exp(-sd * 25), C = THREE.MathUtils.clamp;
+          const nvOn = nvLive(), bs = n => (nvOn ? nv.exp[n] : blend?.[n]) || 0;
+          const browT = nvOn ? C((bs('browInnerUpLeft') + bs('browInnerUpRight') + bs('browOuterUpLeft') + bs('browOuterUpRight')) / 2 / 0.45, 0, 1) : 0;
+          // сам моргает каждые 7–12 с, моргание около 0,15 с
+          if (t > tr.blinkAt + 0.15 || !tr.blinkAt) tr.blinkAt = (tr.blinkAt ? t : t + 2) + 7 + Math.random() * 5;
+          const blinkT = t >= tr.blinkAt && t < tr.blinkAt + 0.15 ? 1 : 0;
+          // закрывается быстро, открывается чуть мягче
+          fs.blink += (blinkT - fs.blink) * (blinkT > fs.blink ? 1 - Math.exp(-sd * 60) : 1 - Math.exp(-sd * 30));
+          fs.jaw += (C((mo - 0.03) / 0.17, 0, 1) - fs.jaw) * kf;
+          const smile = (bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2;
+          fs.smile += ((nvOn ? C((smile - 0.15) / 0.45, 0, 1) : C((smile - 0.25) / 0.5, 0, 1)) - fs.smile) * kf;
+          // форма рта: каждый уголок улыбки свой, «о», «у», грусть, растяжение, рот вбок, поджатые губы
+          // (сторона кадра — как у глаз: правая сторона стримера в незеркальном кадре слева)
+          const mSideR = (MIRROR ? -1 : 1) * (nvOn ? NV_FLIP_SIDE : 1) > 0;
+          const smT = v => nvOn ? C((v - 0.15) / 0.45, 0, 1) : C((v - 0.25) / 0.5, 0, 1);
+          const sL = smT(bs('mouthSmileLeft')), sR = smT(bs('mouthSmileRight'));
+          const avg2 = n => (bs(n + 'Left') + bs(n + 'Right')) / 2;
+          const glide = (k, v) => { fs[k] = (fs[k] || 0) + (v - (fs[k] || 0)) * kf; };
+          glide('smileA', mSideR ? sR : sL); glide('smileB', mSideR ? sL : sR);
+          glide('round', C((bs('mouthFunnel') - 0.1) / 0.4, 0, 1));
+          glide('pucker', C((bs('mouthPucker') - 0.15) / 0.45, 0, 1));
+          glide('frown', C((avg2('mouthFrown') - 0.1) / 0.4, 0, 1));
+          glide('stretch', C((avg2('mouthStretch') - 0.1) / 0.4, 0, 1));
+          glide('press', C((avg2('mouthPress') + (bs('mouthRollLower') + bs('mouthRollUpper')) / 2 - 0.2) / 0.5, 0, 1));
+          // mouthLeft/Right — сдвиг рта; в кадре знак как у взгляда
+          glide('side', C((bs('mouthRight') - bs('mouthLeft')) * 2, -1, 1) * (mSideR ? 1 : -1));
+          const lx = ((bs('eyeLookOutLeft') - bs('eyeLookInLeft')) + (bs('eyeLookInRight') - bs('eyeLookOutRight'))) / 2 * (MIRROR ? 1 : -1) * (nvOn ? NV_FLIP_X : 1);
           const ly = ((bs('eyeLookDownLeft') + bs('eyeLookDownRight')) - (bs('eyeLookUpLeft') + bs('eyeLookUpRight'))) / 2;
-          fs.lookX += (THREE.MathUtils.clamp(lx * 1.6, -1, 1) - fs.lookX) * kf;
-          fs.lookY += (THREE.MathUtils.clamp(ly * 1.6, -1, 1) - fs.lookY) * kf;
-          fs.brow += ((tr.lvl === 2 ? 1 : 0) - fs.brow) * (1 - Math.exp(-sd * 10));
+          fs.lookX += (C(lx * 1.6, -1, 1) - fs.lookX) * kf;
+          fs.lookY += (C(ly * 1.6, -1, 1) - fs.lookY) * kf;
+          fs.brow += (Math.max(tr.lvl === 2 ? 1 : 0, browT) - fs.brow) * (1 - Math.exp(-sd * 10));
           // перерисовка, только если лицо заметно изменилось
-          const key = [fs.blink, fs.jaw, fs.smile, fs.lookX, fs.lookY, fs.brow].map(v => Math.round(v * 40)).join();
+          const key = [fs.blink, fs.smileA, fs.smileB, fs.round, fs.pucker, fs.frown, fs.stretch, fs.press, fs.side, fs.jaw, fs.smile, fs.lookX, fs.lookY, fs.brow].map(v => Math.round(v * 40)).join();
           if (key !== tr.drawn) { tr.drawn = key; drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
           // колёса крутятся, быстрее когда говоришь
           tr.spin += sd * (2 + tr.lvl * 3);
@@ -1921,6 +2007,7 @@ async function main() {
 
     applyCrop(dt);
     renderer.render(scene, camera);
+    hud.face(nvText(), nvLive() ? nv.exp : blend);
     hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
   }
 
@@ -1975,6 +2062,19 @@ const hud = {
     const left = this.offAt ? Math.max(0, Math.round((this.offAt - Date.now()) / 1000)) : 0;
     this.$stat.textContent = `${Math.round(fps)} к/с · трекинг ${detMs.toFixed(1)} мс · ${st === 'ok' ? 'лицо найдено' : 'лица нет'} · ${extra}${left ? ` · снимется через ${left} с` : ''}`;
   },
+  // источник мимики и главные значения (0..1): видно, что трекер ловит моргание, рот, улыбку, взгляд, брови
+  face(src, e) {
+    if (!DEBUG || !this.$face) return;
+    const now = performance.now();
+    if (now - (this.tf || 0) < 100) return; this.tf = now;
+    const g = n => (e && e[n]) || 0, f = v => v.toFixed(2);
+    this.$src.textContent = src;
+    this.$face.textContent = e ? `рот ${f(g('jawOpen'))} · улыбка ${f((g('mouthSmileLeft') + g('mouthSmileRight')) / 2)}` +
+      ` · взгляд ←${f(g('eyeLookInLeft') + g('eyeLookOutRight'))} →${f(g('eyeLookOutLeft') + g('eyeLookInRight'))} ↓${f((g('eyeLookDownLeft') + g('eyeLookDownRight')) / 2)}` +
+      ` · брови ${f((g('browInnerUpLeft') + g('browInnerUpRight') + g('browOuterUpLeft') + g('browOuterUpRight') + 2 * g('browInnerUp')) / 2)}` +
+      ` · «о» ${f(g('mouthFunnel'))} · «у» ${f(g('mouthPucker'))} · грусть ${f((g('mouthFrownLeft') + g('mouthFrownRight')) / 2)}` +
+      ` · вбок ${f(g('mouthRight') - g('mouthLeft'))} · поджал ${f((g('mouthPressLeft') + g('mouthPressRight')) / 2)}` : 'лица нет';
+  },
   url(u) { if (this.$url) this.$url.value = u; },
   size(w, h) { this.w = w; this.h = h; const s = this.el.querySelector("#hud-size"); if (s) s.textContent = `${w} × ${h}`; },
   async build(onCam, onRot, rotMode, fr) {
@@ -2002,6 +2102,8 @@ const hud = {
         <button data-timed="clown">Клоун на 10 с</button></div>
       <div class="hud__line hud__bgline">Фон ${chips('bg', [['none', 'Как есть'], ['blur', 'Размытие'], ['clear', 'Прозрачный']]
         .concat(/^https?:/.test(v.bg) ? [[v.bg, 'Картинка']] : []), v.bg || 'none')}</div>
+      <div class="hud__line"><b id="hud-src"></b> <button id="hud-calib">Нейтральное лицо</button></div>
+      <div class="hud__line hud__face" id="hud-face"></div>
       <div class="hud__group">
         <div class="hud__title">Камера</div>
         <div id="hud-cams"></div>
@@ -2024,8 +2126,16 @@ const hud = {
       <div class="hud__stat" id="hud-stat"></div>`;
     this.$stat = el.querySelector('#hud-stat');
     this.$url = el.querySelector('#hud-url');
+    this.$src = el.querySelector('#hud-src');
+    this.$face = el.querySelector('#hud-face');
     if (this.w) this.size(this.w, this.h);
     const $ = id => el.querySelector('#hud-' + id);
+    $('calib').onclick = async () => {
+      const b = $('calib'); b.disabled = true; b.textContent = 'Сиди спокойно…';
+      try { await window.masks.nvCalibrate(); b.textContent = 'Запомнил'; }
+      catch (e) { b.textContent = 'Не вышло: ' + e.message; }
+      setTimeout(() => { b.disabled = false; b.textContent = 'Нейтральное лицо'; }, 2500);
+    };
     const pick = (group, val) => el.querySelectorAll(`[data-group="${group}"] [data-chip]`).forEach(b => b.classList.toggle('on', b.dataset.chip === val));
     const sync = () => {
       $('zoom-v').textContent = '×' + (+v.zoom).toFixed(2);
