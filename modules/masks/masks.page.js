@@ -56,14 +56,8 @@ const MASKS = {
   ghost:   { title: 'Плакса-куб', props: 'ghost', bg: 'cave' },
   // пародия на Томаса-паровозика: голова в паровозе, нарисованное серое лицо повторяет мимику; говоришь — пыхтит, широко открыл рот — гудок
   train:   { title: 'Томас', props: 'train' },
-  // лицо раздуто, брыли и отвисшая челюсть (mode 4), нижние зубы торчат, белёсые глаза (milk), лысина с пучком, мухи.
-  // faceOcc: 'surface' — лицо-преграда прямо под гримом: мухи не пролетают сквозь голову
-  // nose + noseColor/noseShape — приплюснутый розовый нос; mouth: 'cover' + mouthColor — рот тёмный (свои зубы не видны)
-  butcher: { title: 'Мясник', paint: 'butcher', props: 'butcher', face: { mode: 4, k: 1, rx: 1.35, ry: 1.3 }, milk: 0.85, faceOcc: 'surface',
-    nose: true, noseSize: 1.3, noseColor: 0xc58690, noseShape: [1.4, 0.8, 0.45], mouth: 'cover', mouthColor: 0x2a0b10 },
-  // витубер: вместо стримера VRM-модель (modules/masks/avatar.js), камера прячется (в OBS видно сцену под ней).
-  // ?avatar=URL — другая модель; ?avatar_size=1.3 — крупнее (1 — голова модели с голову человека, по умолчанию 1.1)
-  avatar:  { title: 'Витубер', avatar: 'models/avatar.vrm', cam: 'hide' },
+  // ещё умеет (сейчас ни у одной маски): face mode 4 — лицо раздуто, брыли; milk — белёсые глаза; faceOcc: 'surface' — лицо-преграда
+  // прямо под гримом; noseColor/noseShape — цвет и форма носа; mouth: 'cover' + mouthColor — рот закрашен (свои зубы не видны)
 };
 
 // ---------- сообщения и отладка ----------
@@ -257,107 +251,6 @@ function paintSailor(uv) {
       const d = at(-0.95, 0); g.beginPath(); g.arc(d[0], d[1], w * 0.09, 0, Math.PI * 2); g.fill();
     });
   }
-  h.cut();
-  return h.c;
-}
-
-// грим «Мясник» — полное перевоплощение, кожа непрозрачная: розово-лиловая плоть, рыжеватый лоб, лиловые глазницы и брыли,
-// тяжёлые надбровья и морщины между бровей, шов поперёк лба и шрам над глазом, мясистые губы, кровь у рта
-function paintButcher(uv) {
-  const h = painter(uv), { g, P, avg, norm, soft, up, side } = h;
-  const w = (h.eyes[0].w + h.eyes[1].w) / 2, rnd = pixRng(29);
-  const faceC = avg(OVAL.map(P)), toward = (p, k) => [faceC[0] + (p[0] - faceC[0]) * k, faceC[1] + (p[1] - faceC[1]) * k];
-  const SKIN = 'rgb(198, 148, 150)';
-  soft(5, () => { g.fillStyle = SKIN; h.path(h.scaled(OVAL, 1.0)); g.fill(); });
-  g.fillStyle = SKIN; h.path(h.scaled(OVAL, 0.95)); g.fill();
-  const ov = h.scaled(OVAL, 1.0);
-  g.save(); h.path(ov); g.clip();
-  const blob = (c, r, col, blur = 18) => soft(blur, () => { g.fillStyle = col; g.beginPath(); g.arc(c[0], c[1], r, 0, Math.PI * 2); g.fill(); });
-  const fh = P(151), mc = avg([P(13), P(14)]), chin = P(P_CHIN);
-  // крупные зоны цвета: рыжеватый лоб, лиловое вокруг глаз и снизу (брыли), розовые щёки
-  blob(toward(fh, 1.05), w * 1.6, 'rgba(222, 152, 112, 0.5)', 30);
-  for (const { ec } of h.eyes) blob(ec, w * 1.05, 'rgba(132, 96, 146, 0.6)', 22);
-  blob([chin[0] + up[0] * w * 0.2, chin[1] + up[1] * w * 0.2], w * 1.9, 'rgba(118, 78, 118, 0.42)', 34);
-  for (const i of [P_MOUTH_A, P_MOUTH_B]) blob(toward(P(i), 1.25), w * 0.9, 'rgba(226, 168, 164, 0.4)', 24);
-  // мелкие пятна
-  const xs = ov.map(p => p[0]), ys = ov.map(p => p[1]);
-  soft(8, () => {
-    for (let k = 0; k < 40; k++) {
-      const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), y = Math.min(...ys) + rnd() * (Math.max(...ys) - Math.min(...ys)), c = rnd();
-      g.fillStyle = c < 0.5 ? 'rgba(150, 110, 130, 0.28)' : c < 0.8 ? 'rgba(232, 190, 180, 0.3)' : 'rgba(150, 150, 120, 0.22)';
-      g.beginPath(); g.arc(x, y, w * (0.12 + rnd() * 0.35), 0, Math.PI * 2); g.fill();
-    }
-  });
-  g.restore();
-  // глаза: тёмные глазницы, над ними тяжёлое надбровье (тень и блик выше), снизу мешки
-  for (const { ec, at } of h.eyes) {
-    const rg = g.createRadialGradient(ec[0], ec[1], w * 0.35, ec[0], ec[1], w * 0.95);
-    rg.addColorStop(0, 'rgba(70, 40, 62, 0.85)'); rg.addColorStop(1, 'rgba(70, 40, 62, 0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(ec[0], ec[1], w * 0.95, 0, Math.PI * 2); g.fill();
-    soft(5, () => {
-      g.strokeStyle = 'rgba(64, 34, 40, 0.75)'; g.lineWidth = w * 0.22; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(...at(0.75, -0.75)); g.quadraticCurveTo(...at(1.05, 0), ...at(0.8, 0.8)); g.stroke();
-      g.strokeStyle = 'rgba(232, 178, 160, 0.55)'; g.lineWidth = w * 0.2;
-      g.beginPath(); g.moveTo(...at(1.15, -0.7)); g.quadraticCurveTo(...at(1.45, 0), ...at(1.2, 0.75)); g.stroke();
-      g.fillStyle = 'rgba(110, 66, 104, 0.6)';
-      g.beginPath(); g.moveTo(...at(-0.3, -0.7)); g.quadraticCurveTo(...at(-1.1, 0), ...at(-0.3, 0.75)); g.quadraticCurveTo(...at(-0.65, 0), ...at(-0.3, -0.7)); g.fill();
-    });
-  }
-  // морщины между бровей (злой прищур) и складки от носа
-  const br = avg([P(168), P(6)]), dn = [-up[0], -up[1]];
-  soft(2, () => {
-    g.strokeStyle = 'rgba(70, 36, 44, 0.7)'; g.lineWidth = w * 0.07; g.lineCap = 'round';
-    for (const s of [-1, 1]) {
-      const o = [br[0] + side[0] * s * w * 0.16, br[1] + side[1] * s * w * 0.16];
-      g.beginPath(); g.moveTo(o[0] + up[0] * w * 0.5, o[1] + up[1] * w * 0.5); g.quadraticCurveTo(o[0] + side[0] * s * w * 0.08, o[1] + side[1] * s * w * 0.08, o[0] + dn[0] * w * 0.15, o[1] + dn[1] * w * 0.15); g.stroke();
-    }
-    for (const i of [P_MOUTH_A, P_MOUTH_B]) {
-      const m = P(i), nw = P(i === P_MOUTH_A ? 129 : 358);
-      g.lineWidth = w * 0.09;
-      g.beginPath(); g.moveTo(...toward(nw, 1.05)); g.quadraticCurveTo(...toward(avg([nw, m]), 1.12), ...toward(m, 1.08)); g.stroke();
-    }
-  });
-  // мясистые губы
-  soft(3, () => { g.fillStyle = 'rgba(166, 88, 96, 0.95)'; h.path(h.scaled(LIPS_OUT, 1.1, 1.22)); g.fill(); });
-  // шов: красный разрез и поперёк него тёмные стежки
-  const curve = (a, c, b, n = 24) => Array.from({ length: n + 1 }, (_, k) => {
-    const t = k / n, u = 1 - t;
-    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
-  });
-  const stitch = pts => {
-    soft(1.2, () => {
-      g.lineCap = g.lineJoin = 'round';
-      g.strokeStyle = 'rgba(126, 44, 48, 0.9)'; g.lineWidth = w * 0.07;
-      g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(...p) : g.moveTo(...p)); g.stroke();
-      g.strokeStyle = 'rgba(52, 36, 30, 0.95)'; g.lineWidth = w * 0.06;
-      let acc = w * 0.15;
-      for (let k = 1; k < pts.length; k++) {
-        const a = pts[k - 1], b = pts[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        acc += d;
-        if (acc < w * 0.38) continue;
-        acc = 0;
-        const n = norm([-(b[1] - a[1]), b[0] - a[0]]), L = w * 0.17, tl = norm([b[0] - a[0], b[1] - a[1]]);
-        g.beginPath();
-        g.moveTo(b[0] - n[0] * L - tl[0] * L * 0.3, b[1] - n[1] * L - tl[1] * L * 0.3);
-        g.lineTo(b[0] + n[0] * L + tl[0] * L * 0.3, b[1] + n[1] * L + tl[1] * L * 0.3);
-        g.stroke();
-      }
-    });
-  };
-  // шов поперёк лба у самого верха и шрам наискось над глазом B
-  const fl = [54, 103, 67, 109, 10, 338, 297, 332, 284].map(i => toward(P(i), 0.9));
-  stitch(fl.flatMap((p, k) => k ? curve(fl[k - 1], [(fl[k - 1][0] + p[0]) / 2, (fl[k - 1][1] + p[1]) / 2], p, 6).slice(1) : [p]));
-  const eb = h.eyes[1];
-  stitch(curve(eb.at(2.6, -0.2), eb.at(2.0, 0.35), eb.at(1.25, 0.55), 10));
-  // кровь у рта: размазана по нижней губе, капли на подбородке
-  soft(1.2, () => {
-    g.fillStyle = 'rgba(128, 12, 20, 0.85)';
-    for (let k = 0; k < 26; k++) {
-      const t = rnd(), lo = avg([P(17), P(14)]);
-      const x = lo[0] + side[0] * (t - 0.5) * w * 1.6 + dn[0] * w * rnd() * 0.9, y = lo[1] + side[1] * (t - 0.5) * w * 1.6 + dn[1] * w * rnd() * 0.9;
-      g.beginPath(); g.arc(x, y, w * (0.03 + rnd() * rnd() * 0.12), 0, Math.PI * 2); g.fill();
-    }
-  });
   h.cut();
   return h.c;
 }
@@ -920,10 +813,32 @@ function buildTrain() {
     add(new THREE.BoxGeometry(0.36, 1.05, 1.45), green, s * (R + 0.2), -0.2, -1.05);
     add(new THREE.PlaneGeometry(0.34, 0.5), new THREE.MeshStandardMaterial({ map: trainNumberTex('1'), roughness: 0.6 }), s * (R + 0.385), -0.15, -1.05, 0, s * H);
   }
-  add(new THREE.BoxGeometry(2.0, 0.1, 2.3), black, 0, beamY + 0.05, -1.05);
+  // будка машиниста сзади: выше котла, круглые окна спереди, проёмы по бокам, чёрная крыша дугой, угольный ящик за ней
+  const cabZ = -2.2, cabD = 0.8, cabW = 2 * (R + 0.38), cabB = beamY + 0.1, cabT = R + 0.55, cabH = cabT - cabB;
+  const glass = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.25, metalness: 0.3 });
+  for (const s of [-1, 1]) {
+    // боковые стенки с проёмом: низ, перед проёмом, зад проёма
+    add(new THREE.BoxGeometry(0.06, cabH * 0.55, cabD), green, s * (cabW / 2 - 0.03), cabB + cabH * 0.275, cabZ);
+    add(new THREE.BoxGeometry(0.06, cabH * 0.45, 0.16), green, s * (cabW / 2 - 0.03), cabB + cabH * 0.775, cabZ + cabD / 2 - 0.08);
+    add(new THREE.BoxGeometry(0.06, cabH * 0.45, 0.16), green, s * (cabW / 2 - 0.03), cabB + cabH * 0.775, cabZ - cabD / 2 + 0.08);
+    add(new THREE.BoxGeometry(0.02, 0.05, cabD - 0.3), red, s * (cabW / 2 + 0.005), cabB + cabH * 0.55, cabZ);
+    // передние круглые окна над баками
+    add(new THREE.CircleGeometry(0.17, 28), glass, s * 0.6, R + 0.22, cabZ + cabD / 2 + 0.002);
+    add(new THREE.TorusGeometry(0.17, 0.025, 8, 28), gold, s * 0.6, R + 0.22, cabZ + cabD / 2 + 0.004);
+  }
+  // передняя стенка (над котлом и баками), задняя стенка с окном
+  add(new THREE.BoxGeometry(cabW, cabH, 0.06), green, 0, cabB + cabH / 2, cabZ + cabD / 2 - 0.03);
+  add(new THREE.BoxGeometry(cabW, cabH, 0.06), green, 0, cabB + cabH / 2, cabZ - cabD / 2 + 0.03);
+  for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.15, 24), glass, s * 0.55, R + 0.22, cabZ - cabD / 2 - 0.002, 0, Math.PI);
+  // крыша дугой
+  add(new THREE.CylinderGeometry(3.2, 3.2, cabD + 0.16, 48, 1, true, -0.4, 0.8), std(0x1b1b1d, { roughness: 0.7, side: THREE.DoubleSide }), 0, cabT + 0.1 - 3.2, cabZ, -H);
+  // угольный ящик
+  add(new THREE.BoxGeometry(cabW, cabH * 0.5, 0.5), green, 0, cabB + cabH * 0.25, cabZ - cabD / 2 - 0.25);
+  add(new THREE.BoxGeometry(cabW - 0.1, 0.12, 0.44), black, 0, cabB + cabH * 0.5 + 0.02, cabZ - cabD / 2 - 0.25);
+  add(new THREE.BoxGeometry(2.0, 0.1, 3.35), black, 0, beamY + 0.05, -1.55);
   const wheels = [];
   const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.1, 28), hubGeo = new THREE.BoxGeometry(0.5, 0.06, 0.11);
-  for (const s of [-1, 1]) for (const z of [-0.45, -1.05, -1.65]) {
+  for (const s of [-1, 1]) for (const z of [-0.5, -1.35, -2.2]) {
     const w = new THREE.Group(); w.position.set(s * 0.98, beamY - 0.3, z); w.rotation.z = H;
     w.add(new THREE.Mesh(wheelGeo, green));
     const sp = new THREE.Mesh(hubGeo, gold); w.add(sp);
@@ -958,138 +873,6 @@ function buildFireball() {
     g.add(m);
   }
   g.userData.mats = mats;
-  return g;
-}
-
-// Мясник: лысина с зелёным пучком, кривые жёлтые нижние зубы торчат вверх (неправильный прикус), мухи вокруг головы.
-// Зубы стоят на внутреннем крае нижней губы (точки сетки, см. BUTCHER.teeth) и ходят вместе с ней
-const BUTCHER = {
-  // точки нижней губы от уголка до уголка; размер зуба: высота, ширина; крайние — клыки
-  teeth: [[88, 0.15, 0.075], [178, 0.13, 0.085], [87, 0.15, 0.09], [317, 0.14, 0.09], [402, 0.12, 0.085], [318, 0.15, 0.075]],
-  tmp: { p: new THREE.Vector3(), Z: new THREE.Vector3(0, 0, 1) },
-};
-function buildButcher() {
-  const g = new THREE.Group();
-  // лысина: купол цвета кожи поверх волос (край у лба мягкий, сливается с гримом), на нём зелёные волосы
-  const bald = new THREE.Group();
-  // купол — шапочка сферы до 100° от полюса, наклонена назад: спереди край высоко на лбу, сзади закрывает затылок.
-  // Начало координат — середина переднего края (садится на точку лба)
-  const DOME = { rx: 0.6, ry: 0.68, rz: 0.64, tilt: 0.62, theta: 1.75 };
-  const M = new THREE.Matrix4().makeScale(DOME.rx, DOME.ry, DOME.rz).multiply(new THREE.Matrix4().makeRotationX(-DOME.tilt));
-  const edge = new THREE.Vector3(0, Math.cos(DOME.theta), Math.sin(DOME.theta)).applyMatrix4(M);
-  M.premultiply(new THREE.Matrix4().makeTranslation(-edge.x, -edge.y, -edge.z));
-  const domeGeo = new THREE.SphereGeometry(1, 56, 28, 0, Math.PI * 2, 0, DOME.theta);
-  // свет «запечён» в цвет вершин (сверху-спереди светлее), остальное — от яркости кадра (см. кадр)
-  const dn = domeGeo.attributes.normal, dc = new Float32Array(dn.count * 3), Ld = new THREE.Vector3(0.15, 0.75, 0.65).normalize(), nv = new THREE.Vector3();
-  for (let i = 0; i < dn.count; i++) {
-    nv.fromBufferAttribute(dn, i).applyAxisAngle(new THREE.Vector3(1, 0, 0), -DOME.tilt);
-    const k = 0.62 + 0.45 * Math.max(0, nv.dot(Ld)); dc.set([k, k, k], i * 3);
-  }
-  domeGeo.setAttribute('color', new THREE.BufferAttribute(dc, 3));
-  domeGeo.applyMatrix4(M);
-  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 128;
-  const sg = sc.getContext('2d'), srnd = pixRng(53);
-  sg.fillStyle = '#c69496'; sg.fillRect(0, 0, 256, 128);
-  sg.filter = 'blur(5px)';
-  for (let k = 0; k < 60; k++) {
-    const r = srnd();
-    sg.fillStyle = r < 0.45 ? 'rgba(222, 152, 112, 0.32)' : r < 0.75 ? 'rgba(140, 100, 140, 0.28)' : 'rgba(232, 190, 180, 0.32)';
-    sg.beginPath(); sg.arc(srnd() * 256, srnd() * 128, 4 + srnd() * 14, 0, Math.PI * 2); sg.fill();
-  }
-  sg.filter = 'none';
-  // низ текстуры = край купола: плавно в прозрачность
-  sg.globalCompositeOperation = 'destination-in';
-  const fadeG = sg.createLinearGradient(0, 0, 0, 128); fadeG.addColorStop(0, '#000'); fadeG.addColorStop(0.86, '#000'); fadeG.addColorStop(1, 'rgba(0,0,0,0)');
-  sg.fillStyle = fadeG; sg.fillRect(0, 0, 256, 128);
-  const skinTex = new THREE.CanvasTexture(sc); skinTex.colorSpace = THREE.SRGBColorSpace;
-  const skinMat = new THREE.MeshBasicMaterial({ map: skinTex, vertexColors: true, transparent: true, opacity: 0 });
-  skinMat.userData.soft = true;   // прозрачность своя (край купола), setOpacity не трогает
-  const dome = new THREE.Mesh(domeGeo, skinMat);
-  bald.add(dome);
-  // волосы: зелёные, зачёсаны назад. Сверху «подкова»: спереди лысо, по центру мыс вперёд, по бокам и сзади густо.
-  // Поверхность строится на той же сфере, что и купол (s — угол от макушки вперёд (+) и назад (−), l — вбок)
-  const hc = document.createElement('canvas'); hc.width = 128; hc.height = 256;
-  const hg = hc.getContext('2d'), hrnd = pixRng(23);
-  // пряди вдоль головы (по v); края по u рваные — пучками; альфа режется alphaTest
-  for (let k = 0; k < 900; k++) {
-    const u = hrnd(), edgeU = Math.min(u, 1 - u) * 2, len = 60 + hrnd() * 200;
-    const y0 = hrnd() * 256 * (0.35 + 0.65 * edgeU), lw = 2 + hrnd() * 4;
-    const l = 26 + hrnd() * 30;
-    hg.strokeStyle = `hsl(${100 + hrnd() * 22}, ${42 + hrnd() * 22}%, ${l * (0.55 + 0.45 * edgeU)}%)`;
-    hg.lineWidth = lw; hg.lineCap = 'round';
-    hg.beginPath(); hg.moveTo(u * 128, y0); hg.quadraticCurveTo(u * 128 + (hrnd() - 0.5) * 10, y0 + len / 2, u * 128 + (hrnd() - 0.5) * 6, Math.min(256, y0 + len)); hg.stroke();
-  }
-  const hairTex = new THREE.CanvasTexture(hc); hairTex.colorSpace = THREE.SRGBColorSpace; hairTex.anisotropy = 4;
-  const hairMat = new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.75, alphaTest: 0.5, side: THREE.DoubleSide });
-  const S0 = 1.2, S1 = -1.85, NS = 48, NL = 28;
-  const lmax = s => s > 0.95 ? 0.02 + (S0 - s) / (S0 - 0.95) * 0.35 : 0.37 + Math.min(1, (0.95 - s) / 1.0) * 0.95;
-  const hp = [], huv = [], hidx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NL; j++) {
-    const v = i / NS, u = j / NL, sa = S0 + (S1 - S0) * v, lm = lmax(sa), la = lm * (2 * u - 1);
-    const r = 1.03 + 0.06 * Math.cos((2 * u - 1) * Math.PI / 2) * Math.min(1, (S0 - sa) * 2);
-    hp.push(r * Math.sin(la), r * Math.cos(la) * Math.cos(sa), r * Math.cos(la) * Math.sin(sa));
-    huv.push(u, 1 - v);
-    if (i && j) { const q = i * (NL + 1) + j; hidx.push(q - NL - 2, q - 1, q - NL - 1, q - 1, q, q - NL - 1); }
-  }
-  const hairGeo = new THREE.BufferGeometry();
-  hairGeo.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
-  hairGeo.setAttribute('uv', new THREE.Float32BufferAttribute(huv, 2));
-  hairGeo.setIndex(hidx); hairGeo.applyMatrix4(M); hairGeo.computeVertexNormals();
-  bald.add(new THREE.Mesh(hairGeo, hairMat));
-  // гребень: плоские пучки по обе стороны пробора наклонены к середине и вверх, кончики сходятся над центром
-  const rnd = pixRng(61), Yv = new THREE.Vector3(0, 1, 0), dv = new THREE.Vector3(), pv = new THREE.Vector3();
-  const M3 = new THREE.Matrix3().setFromMatrix4(M);
-  for (let i = 0; i < 18; i++) {
-    const t = Math.floor(i / 2) / 8, sg2 = i % 2 ? 1 : -1;
-    const sa = 0.95 - t * 1.6, la = sg2 * (0.16 + rnd() * 0.08);
-    const n = [Math.sin(la), Math.cos(la) * Math.cos(sa), Math.cos(la) * Math.sin(sa)];
-    const tin = [-sg2 * Math.cos(la), sg2 * Math.sin(la) * Math.cos(sa), sg2 * Math.sin(la) * Math.sin(sa)];
-    const back = [0, Math.cos(la) * Math.sin(sa), -Math.cos(la) * Math.cos(sa)];
-    pv.set(n[0] * 1.06, n[1] * 1.06, n[2] * 1.06).applyMatrix4(M);
-    dv.set(n[0] + tin[0] * 0.75 + back[0] * 0.45, n[1] + tin[1] * 0.75 + back[1] * 0.45, n[2] + tin[2] * 0.75 + back[2] * 0.45).applyMatrix3(M3).normalize();
-    const h = (0.3 - 0.12 * Math.abs(t - 0.35)) * (0.85 + rnd() * 0.35);
-    const clump = new THREE.Mesh(new THREE.ConeGeometry(0.07, h, 8, 3).translate(0, h / 2, 0).scale(1.5, 1, 0.55), hairMat);
-    clump.position.copy(pv);
-    clump.quaternion.setFromUnitVectors(Yv, dv);
-    bald.add(clump);
-  }
-  bald.userData.hat = { y: -0.02, z: 0.015, rx: 0, rz: 0 };
-  g.add(bald);
-  // зубы: тупые жёлтые колышки с бурым низом
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xd8c27e, roughness: 0.45 });
-  // крупные квадратные зубы: почти прямые бока, плоская скруглённая верхушка
-  const prof = [[0.0, 0], [0.48, 0], [0.52, 0.4], [0.5, 0.82], [0.42, 0.97], [0.2, 1.01], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y));
-  const toothGeo = new THREE.LatheGeometry(prof, 12);
-  const tc = new Float32Array(toothGeo.attributes.position.count * 3), cA = new THREE.Color(0x7a5a2c), cB = new THREE.Color(0xf0dfa0), cc = new THREE.Color();
-  for (let i = 0; i < toothGeo.attributes.position.count; i++) {
-    cc.copy(cA).lerp(cB, THREE.MathUtils.smoothstep(toothGeo.attributes.position.getY(i), 0.05, 0.55)); tc.set([cc.r, cc.g, cc.b], i * 3);
-  }
-  toothGeo.setAttribute('color', new THREE.BufferAttribute(tc, 3));
-  toothMat.vertexColors = true; toothMat.color.set(0xffffff);
-  const teeth = BUTCHER.teeth.map(([idx, h, w], k) => {
-    const m = new THREE.Mesh(toothGeo, toothMat);
-    m.renderOrder = 0.45;   // после заглушки рта (она без проверки глубины)
-    m.userData = { idx, h, w, tilt: (k - 2.5) * 0.06 + (k % 2 ? 0.06 : -0.05), lean: 0.1 + (k % 3) * 0.06 };
-    g.add(m);
-    return m;
-  });
-  // мухи: чёрное тельце с зеленцой, прозрачные крылья машут
-  const bodyGeo = new THREE.SphereGeometry(1, 10, 8).scale(0.017, 0.015, 0.026);
-  const headGeo = new THREE.SphereGeometry(0.012, 8, 6).translate(0, 0.002, 0.026);
-  const wingGeo = new THREE.CircleGeometry(1, 12).scale(0.026, 0.011, 1).translate(0.024, 0, 0).rotateX(-Math.PI / 2);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a2117, metalness: 0.3, roughness: 0.35 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x5a1410, roughness: 0.4 });
-  const wingMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  wingMat.userData.soft = true;
-  const flies = Array.from({ length: 8 }, (_, i) => {
-    const f = new THREE.Group();
-    f.add(new THREE.Mesh(bodyGeo, bodyMat), new THREE.Mesh(headGeo, eyeMat));
-    f.children.forEach(o => { o.renderOrder = 0.45; });
-    const wings = [-1, 1].map(s => { const w = new THREE.Mesh(wingGeo, wingMat); w.scale.x = s; w.position.y = 0.01; f.add(w); return w; });
-    g.add(f);
-    return { f, wings, R: 0.6 + rnd() * 0.3, w: (0.9 + rnd() * 0.9) * (i % 2 ? -1 : 1), ph: rnd() * 6.3, y: -0.25 + rnd() * 0.85, p: new THREE.Vector3(), d: new THREE.Vector3() };
-  });
-  g.userData.butcher = { teeth, flies, wingMat, skinMat, hairMat, shadeN: 0 };
   return g;
 }
 
@@ -1134,7 +917,7 @@ vec2 bulge(vec2 uv, vec2 c, float r, float k){
 // Замена фона: seg — маска «где человек» (0..1), фон двух слоёв: выбранный в панели (gMode) и фон маски (mMode, проявляется на mMix).
 // Режимы: 0 — как есть, 1 — размытие, 2 — прозрачный (в OBS видно сцену), 3 — картинка, 4 — огненная пещера
 uniform sampler2D seg; uniform float hasSeg; uniform sampler2D blurTex; uniform sampler2D bgImg; uniform vec2 imgScale;
-uniform float gMode; uniform float mMode; uniform float mMix; uniform float time; uniform float camHide;
+uniform float gMode; uniform float mMode; uniform float mMix; uniform float time;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // пиксельная пещера: тёмно-красный камень блоками, снизу светится лава, вверх летят искры
 vec3 cave(vec2 uv){
@@ -1178,13 +961,13 @@ void main(){
     float L = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(c, vec3(0.86, 0.88, 0.84) * (0.62 + 0.55 * L), k * milk);
   }
-  if ((gMode < 0.5 && mMix < 0.001) || hasSeg < 0.5) { gl_FragColor = vec4(c, 1.0) * (1.0 - camHide); return; }
+  if ((gMode < 0.5 && mMix < 0.001) || hasSeg < 0.5) { gl_FragColor = vec4(c, 1.0); return; }
   float p = smoothstep(0.35, 0.75, texture2D(seg, vec2(uv.x, 1.0 - uv.y)).r);
   vec4 b = bgOf(gMode, c, uv);
   if (mMix > 0.001) b = mix(b, bgOf(mMode, c, uv), mMix);
   // всё с учётом прозрачности (premultiplied): человек поверх фона
   float a = p + b.a * (1.0 - p);
-  gl_FragColor = vec4(c * p + b.rgb * b.a * (1.0 - p), a) * (1.0 - camHide);
+  gl_FragColor = vec4(c * p + b.rgb * b.a * (1.0 - p), a);
 }`;
 // Грим: текстура по UV лица, свет и тени берутся с камеры.
 // Участки, которые смотрят от камеры (дальняя щека при повороте головы), плавно гаснут.
@@ -1328,7 +1111,7 @@ async function main() {
     fc: { value: new THREE.Vector2() }, fu: { value: new THREE.Vector2(1, 0) }, fr: { value: new THREE.Vector2(1, 1) },
     fmode: { value: 0 }, fk: { value: 0 },
     seg: { value: null }, hasSeg: { value: 0 }, blurTex: { value: null }, bgImg: { value: null }, imgScale: { value: new THREE.Vector2(1, 1) },
-    gMode: { value: 0 }, mMode: { value: 0 }, mMix: { value: 0 }, time: { value: 0 }, camHide: { value: 0 },
+    gMode: { value: 0 }, mMode: { value: 0 }, mMix: { value: 0 }, time: { value: 0 },
   };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({ uniforms: bgU, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false }));
@@ -1411,7 +1194,6 @@ async function main() {
     clown: new THREE.CanvasTexture(paintClown(mesh.uv)),
     sad: new THREE.CanvasTexture(paintSadClown(mesh.uv)),
     sailor: new THREE.CanvasTexture(paintSailor(mesh.uv)),
-    butcher: new THREE.CanvasTexture(paintButcher(mesh.uv)),
   };
   for (const t of Object.values(paints)) { t.anisotropy = 4; }
   const paintU = {
@@ -1475,7 +1257,7 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), butcher: buildButcher(), train: buildTrain() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), train: buildTrain() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
   // материалы предмета; «мягкие» (живые глаза и рот Плаксы-куба) со своей прозрачностью пропускаем
   const mats = o => (!o.material ? [] : Array.isArray(o.material) ? o.material : [o.material]).filter(mt => !mt.userData.soft);
@@ -1498,23 +1280,6 @@ async function main() {
     if (mt.transparent !== tr) { mt.transparent = tr; mt.needsUpdate = true; }
   }));
 
-  // ---------- аватар-витубер (грузится при первом выборе) ----------
-  // ?avatar=URL — своя модель вместо пути из MASKS; ?avatar_size — размер
-  const avatarUrl = m => qs.get('avatar') || m.avatar;
-  let avatar = null, avatarFor = '', avatarLoading = false, avatarErr = '';
-  function loadAvatar(url) {
-    if (avatarLoading || avatarFor === url) return;
-    avatarLoading = true; avatarErr = '';
-    // .json — свой 2D-персонаж (puppet.js, папка characters/), иначе VRM-модель (avatar.js)
-    const make = /\.json(\?|$)/i.test(url)
-      ? import('./puppet.js?v=3').then(({ createPuppet }) => createPuppet({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1 }))
-      : import('./avatar.js?v=2').then(({ createAvatar }) => createAvatar({ scene, url, mirror: MIRROR, size: +qs.get('avatar_size') || 1.1 }));
-    make
-      .then(a => { avatar?.dispose(); avatar = a; avatarFor = url; })
-      .catch(e => { const msg = String(e.message || e); avatarErr = /404/.test(msg) ? 'нет файла ' + url : msg; avatarFor = url; console.error('аватар не загрузился', url, e); })
-      .finally(() => { avatarLoading = false; });
-  }
-
   // ---------- состояние масок ----------
   let cur = MASKS[qs.get('mask')] ? qs.get('mask') : 'none';
   let want = cur, fade = 0, presence = 0, offTimer = 0, offAt = 0;
@@ -1525,7 +1290,7 @@ async function main() {
     if (name !== 'none' && sec > 0) { offAt = Date.now() + sec * 1000; offTimer = setTimeout(() => set('none'), sec * 1000); }
     hud.sync();
   }
-  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs, avatar }) };
+  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs, props }) };
   if (qs.get('time')) set(cur, +qs.get('time'));
 
   // ---------- маски с хаос-рулетки ----------
@@ -1562,13 +1327,12 @@ async function main() {
   const filt = new OneEuro(478 * 3);
   const raw = new Float32Array(478 * 3);
   let pts = null, lastTs = 0, lastFrame = performance.now(), fps = 0, detMs = 0;
-  let blend = null;   // коэффициенты лица MediaPipe (моргание, рот, взгляд) по имени — для аватара
+  let blend = null;   // коэффициенты лица MediaPipe (моргание, рот, взгляд) по имени — для нарисованного лица Томаса
   const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
   const pt = i => V.set(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
   // Искажение «Мясник» для точек лица: шейдер берёт для пикселя q картинку из warpFat(q),
   // а точку надо поставить туда, куда её картинка уехала, — обратная задача, решаем подбором (искажение мягкое)
   const fatW = { cx: 0, cy: 0, ux: 0, uy: 1, rx: 1, ry: 1 }, fatPts = new Float32Array(478 * 3);
-  let skinShade = 1;   // яркость кожи по кадру (считает «Мясник»), ей же затемняется его нос
   function warpFat(qx, qy, fk) {
     const d2 = qx * qx + qy * qy;
     if (d2 >= 1) return [qx, qy];
@@ -1751,12 +1515,6 @@ async function main() {
     if (cur !== want) { fade -= dt / 0.25; if (fade <= 0) { fade = 0; cur = want; } }
     else fade = Math.min(1, fade + dt / 0.35);
     const m = MASKS[cur], a = fade * presence;
-    // аватар: грузим заранее, как только маску выбрали; камера прячется, когда модель готова
-    const wantM = MASKS[want];
-    if (wantM.avatar) loadAvatar(avatarUrl(wantM));
-    const avOn = m.avatar && avatar && avatarFor === avatarUrl(m) ? fade : 0;
-    bgU.camHide.value = m.cam === 'hide' ? avOn : 0;
-    if (DEBUG && wantM.avatar) say(avatarErr ? 'Аватар не загрузился: ' + avatarErr : avatarLoading ? 'Загружаю аватар…' : '');
 
     // фон: выбранный в панели + свой фон маски (проявляется вместе с маской, лицо для него не нужно)
     const gMode = bgModeOf(view.bg), mMode = m.bg ? bgModeOf(m.bg) : 'none';
@@ -1903,7 +1661,6 @@ async function main() {
         const ns = m.noseShape || [1, 0.93, 0.95];
         nose.scale.set(r * an * pop * ns[0], r * an * pop * ns[1], r * an * pop * ns[2]);
         nose.material.color.set(m.noseColor ?? 0xd3122a);
-        if (m.noseColor) nose.material.color.multiplyScalar(skinShade);
         nose.material.clearcoat = m.noseColor ? 0.1 : 1; nose.material.roughness = m.noseColor ? 0.55 : 0.3;
         nose.material.opacity = Math.min(1, an * 2);
       }
@@ -2085,10 +1842,15 @@ async function main() {
           tr.lvl = mo > (tr.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (tr.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
           // нарисованное лицо повторяет стримера: моргание (от своего уровня открытых глаз — очки дают блики), рот, улыбка, взгляд
           const fs = tr.faceSt, bs = n => blend?.[n] || 0, kf = 1 - Math.exp(-sd * 25);
-          const bl = (bs('eyeBlinkLeft') + bs('eyeBlinkRight')) / 2;
+          // камера над монитором: взгляд вниз прикрывает веки, MediaPipe считает это морганием. Поэтому вычитаем взгляд вниз,
+          // а если «закрыто» дольше 0,8 с — это не моргание (моргание короткое), уровень открытых глаз догоняет
+          const down = (bs('eyeLookDownLeft') + bs('eyeLookDownRight')) / 2;
+          const bl = Math.max(0, (bs('eyeBlinkLeft') + bs('eyeBlinkRight')) / 2 - down * 0.9);
           if (bl < tr.eyeOpen) tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 6));
           else if (bl - tr.eyeOpen < 0.2) tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 0.05));
-          const blinkT = blend ? THREE.MathUtils.clamp((bl - tr.eyeOpen - 0.14) / 0.26, 0, 1) : ((t % 4.2) < 0.13 ? 1 : 0);
+          let blinkT = blend ? THREE.MathUtils.clamp((bl - tr.eyeOpen - 0.14) / 0.26, 0, 1) : ((t % 4.2) < 0.13 ? 1 : 0);
+          tr.shut = blinkT > 0.5 ? (tr.shut || 0) + sd : 0;
+          if (tr.shut > 0.8) { tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 4)); blinkT = 0; }
           fs.blink += (blinkT - fs.blink) * kf;
           fs.jaw += (THREE.MathUtils.clamp((mo - 0.03) / 0.17, 0, 1) - fs.jaw) * kf;
           fs.smile += (THREE.MathUtils.clamp(((bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2 - 0.25) / 0.5, 0, 1) - fs.smile) * kf;
@@ -2131,46 +1893,6 @@ async function main() {
             pf.m.scale.setScalar(pf.r * (1 + k * pf.grow) * ease);
             pf.m.material.opacity = Math.min(1, ap * 2) * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * 0.85;
           }
-        } else if (m.props === 'butcher') {
-          const bu = pr.userData.butcher, t = now / 1000, Q = BUTCHER.tmp;
-          pr.position.set(0, 0, 0); pr.rotation.set(0, 0, 0); pr.scale.setScalar(1);
-          // нижние зубы на внутреннем крае нижней губы, торчат вверх перед верхней губой
-          for (const th of bu.teeth) {
-            const u = th.userData, lp = loc(u.idx);
-            th.position.set(lp.x, lp.y - u.h * 0.12, lp.z + 0.035);
-            th.rotation.set(u.lean, 0, u.tilt);
-            th.scale.set(u.w * ease, u.h * ease, u.w * 0.8 * ease);
-          }
-          // лысина цвета грима: яркость кожи берём с кадра (лоб), как грим берёт свет с камеры
-          if (--bu.shadeN <= 0) {
-            bu.shadeN = 10;
-            const fx = rawPts[151 * 3], fy = -rawPts[151 * 3 + 1], R = Math.max(2, Math.round(faceW * 0.03));
-            const ix = Math.round(MIRROR ? W - fx : fx) - R, iy = Math.round(fy) - R;
-            if (ix >= 0 && iy >= 0 && ix + 2 * R < W && iy + 2 * R < H) {
-              const d = fctx.getImageData(ix, iy, 2 * R, 2 * R).data;
-              let sL = 0; for (let i = 0; i < d.length; i += 4) sL += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-              const Lm = sL / (d.length / 4) / 255, shade = THREE.MathUtils.clamp(Lm / 0.55, 0.4, 1.08);
-              bu.shade = 1 + (shade - 1) * 0.78;
-            }
-          }
-          skinShade = bu.shade ?? 1;
-          bu.skinMat.color.setScalar(skinShade); bu.hairMat.color.setScalar(Math.min(1, skinShade * 1.1));
-          bu.skinMat.opacity = Math.min(1, ap * 2);
-          // мухи кружат вокруг головы широко: перед лицом пролетают далеко впереди носа (иначе прозрачный грим ложится поверх мухи),
-          // по бокам не задевают лицо и волосы; за головой просто прячутся:
-          // невидимая голова меньше настоящей с волосами и наушниками и не всегда их закрывает
-          bu.wingMat.opacity = 0.5 * Math.min(1, ap * 2);
-          for (const fl of bu.flies) {
-            const th = fl.w * t + fl.ph + 0.5 * Math.sin(t * 1.3 + fl.ph), r = (fl.R + 0.3) * (1 + 0.08 * Math.sin(t * 2.1 + fl.ph * 3));
-            Q.p.set(r * Math.cos(th), fl.y + 0.12 * Math.sin(t * 1.9 + fl.ph * 2) + 0.02 * Math.sin(t * 13 + fl.ph), -0.15 + r * Math.sin(th) * 1.9);
-            fl.d.subVectors(Q.p, fl.p);
-            if (fl.d.lengthSq() > 1e-9) fl.f.quaternion.setFromUnitVectors(Q.Z, fl.d.normalize());
-            fl.p.copy(Q.p); fl.f.position.copy(Q.p);
-            const vis = Math.max(THREE.MathUtils.smoothstep(Q.p.z, 0.0, 0.15), THREE.MathUtils.smoothstep(Math.abs(Q.p.x), 0.82, 0.95));
-            fl.f.visible = vis > 0.02; fl.f.scale.setScalar(1.9 * ease * Math.max(vis, 0.02));
-            const flap = 0.2 + 0.9 * (0.5 + 0.5 * Math.sin(t * 95 + fl.ph * 7));
-            fl.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * flap; });
-          }
         }
         prevMid.copy(hMid);
       }
@@ -2190,7 +1912,6 @@ async function main() {
       if (k >= 1) { scene.remove(fb); u.mats.forEach(mt => mt.dispose()); fb.children[0]?.geometry.dispose(); fireballs.splice(i, 1); }
     }
 
-    if (avatar) avatar.update({ pts: presence > 0.3 ? pts : null, blend: presence > 0.3 ? blend : null, dt, on: avOn });
     applyCrop(dt);
     renderer.render(scene, camera);
     hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
