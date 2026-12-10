@@ -1380,19 +1380,28 @@ async function main() {
       let d; try { d = JSON.parse(e.data); } catch (err) { return; }
       NV_NAMES.forEach((n, i) => { nv.exp[n] = d.exp[i] || 0; });
       nv.t = performance.now(); nv.fps = d.fps; nv.cnf = d.cnf; nv.status = 'on';
+      // зазор между губами по 126 точкам NVIDIA (кадр в пикселях: [W, H, x0, y0, ...]): середина нижней внутренней губы
+      // (115–117) минус верхней (111–113), делённое на ширину лица (крайние точки овала 0 и 32).
+      // Чувствительнее выражений: на разговоре выражения рта почти нули, а зазор 0.02–0.05 (покой 0.01, широко 0.2)
+      const p = d.pts;
+      if (p && p.length >= 254) {
+        const X = i => p[2 + i * 2], Y = i => p[3 + i * 2];
+        const fw = Math.hypot(X(32) - X(0), Y(32) - Y(0));
+        if (fw > 1) nv.gap = Math.max(0, (Y(115) + Y(116) + Y(117) - Y(111) - Y(112) - Y(113)) / 3 / fw);
+      }
     });
     es.onerror = () => { if (es.readyState !== EventSource.OPEN) { nv.status = 'nobridge'; nv.detail = 'Мост не отвечает'; } };
   }
   // NVIDIA_FLIP_X: у NVIDIA и MediaPipe «левый» глаз может быть с разных сторон — проверено вживую, см. docs/MASKS.md
   const NV_FLIP_X = qs.get('nvflip') === '1' ? -1 : 1, NV_FLIP_SIDE = qs.get('nvside') === '1' ? -1 : 1;
-  // раскрытие рта по NVIDIA 0..1: при разговоре челюсть почти стоит (jawOpen 0..0.25), работает нижняя губа (lowerDown до 0.7)
-  const nvOpen = () => Math.max(nv.exp.jawOpen,
-    (nv.exp.mouthLowerDownLeft + nv.exp.mouthLowerDownRight) / 2 * 0.8 + (nv.exp.mouthUpperUpLeft + nv.exp.mouthUpperUpRight) / 2 * 0.3);
+  // открытость рта по NVIDIA в единицах MediaPipe (зазор губ / ширина лица): по точкам губ, а если их нет — по челюсти и нижней губе
+  const nvMouth = () => Math.max((nv.gap || 0) * 1.2, 0.2 * Math.max(nv.exp.jawOpen,
+    (nv.exp.mouthLowerDownLeft + nv.exp.mouthLowerDownRight) / 2 * 0.8 + (nv.exp.mouthUpperUpLeft + nv.exp.mouthUpperUpRight) / 2 * 0.3));
   // открытость рта в тех же единицах, что расстояние между губами / ширина лица у MediaPipe (0.05 — говорит, 0.13 — широко)
-  const mouthOpen = faceW => window.masks._mouth ?? (nvLive() ? nvOpen() * 0.2
+  const mouthOpen = faceW => window.masks._mouth ?? (nvLive() ? nvMouth()
     : Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW);
   function nvText() {
-    if (nvLive()) return `мимика NVIDIA ${nv.fps} к/с`;
+    if (nvLive()) return `мимика NVIDIA ${nv.fps} к/с · зазор губ ${(nv.gap || 0).toFixed(3)}`;
     const why = { off: 'выключен', wait: 'жду мост', nobridge: 'нет моста', starting: 'запускается', samecam: 'та же камера',
       busy: 'занят VTube Studio', camerabusy: 'камера занята', nocamera: 'нет камеры', notfound: 'не найден', noface: 'не видит лицо', stopped: 'закрылся' }[nv.status] || nv.status;
     return `мимика MediaPipe (NVIDIA: ${why})`;
@@ -1932,8 +1941,8 @@ async function main() {
           const blinkT = t >= tr.blinkAt && t < tr.blinkAt + 0.15 ? 1 : 0;
           // закрывается быстро, открывается чуть мягче
           fs.blink += (blinkT - fs.blink) * (blinkT > fs.blink ? 1 - Math.exp(-sd * 60) : 1 - Math.exp(-sd * 30));
-          // NVIDIA: рот открывается уже на разговоре (раскрытие 0.05 → 0, 0.5 → полностью)
-          const jawT = window.masks._mouth == null && nvOn ? C((nvOpen() - 0.05) / 0.45, 0, 1) : C((mo - 0.03) / 0.17, 0, 1);
+          // NVIDIA: рот открывается уже на разговоре (зазор 0.015 → закрыт, 0.11 → полностью)
+          const jawT = window.masks._mouth == null && nvOn ? C((mo - 0.015) / 0.095, 0, 1) : C((mo - 0.03) / 0.17, 0, 1);
           fs.jaw += (jawT - fs.jaw) * (1 - Math.exp(-sd * 35));
           const smile = (bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2;
           fs.smile += ((nvOn ? C((smile - 0.15) / 0.45, 0, 1) : C((smile - 0.25) / 0.5, 0, 1)) - fs.smile) * kf;
