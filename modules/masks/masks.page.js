@@ -54,8 +54,8 @@ const MASKS = {
   // голова в летучем пиксельном кубе с щупальцами; открыл рот широко — плюётся огненным шаром.
   // bg — свой фон маски (поверх выбранного в панели): cave — огненная пещера
   ghost:   { title: 'Плакса-куб', props: 'ghost', bg: 'cave' },
-  // голова внутри паровозика, на круглом сером лице живые глаза и рот; говоришь — пыхтит, широко открыл рот — гудок
-  train:   { title: 'Паровозик', props: 'train' },
+  // пародия на Томаса-паровозика: голова в паровозе, нарисованное серое лицо повторяет мимику; говоришь — пыхтит, широко открыл рот — гудок
+  train:   { title: 'Томас', props: 'train' },
   // лицо раздуто, брыли и отвисшая челюсть (mode 4), нижние зубы торчат, белёсые глаза (milk), лысина с пучком, мухи.
   // faceOcc: 'surface' — лицо-преграда прямо под гримом: мухи не пролетают сквозь голову
   // nose + noseColor/noseShape — приплюснутый розовый нос; mouth: 'cover' + mouthColor — рот тёмный (свои зубы не видны)
@@ -813,44 +813,87 @@ function buildGhost() {
   g.userData.ghost = { cube, S, eyes, mouth, lvl: 0, tentacles, sw: 0, sv: 0, armed: true, lastShot: 0 };
   return g;
 }
-// Паровозик: голова внутри паровоза, лицо — серый круглый диск дымовой коробки спереди,
-// на нём живые глаза и рот стримера (обесцвечены под цвет диска). Своя раскраска: тёмно-зелёный с золотом, номер 7.
-// Говоришь — пыхтит дымом из трубы, широко открыл рот — гудок: столб пара.
+// Томас-паровозик (пародия): голова внутри синего паровоза, лицо — серый круглый диск дымовой коробки.
+// Лицо нарисованное (не из камеры) и живое: глаза моргают вместе со стримером, зрачки смотрят туда же,
+// рот открывается, улыбка; говоришь — пыхтит дымом, широко открыл рот — гудок: брови вверх, столб дыма и пар у колёс.
 const TRAIN_R = 0.84;
-function trainFaceTex() {
-  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
-  const g = cv.getContext('2d'), c = n / 2;
-  const rg = g.createRadialGradient(c * 0.85, c * 0.8, n * 0.05, c, c, c);
-  rg.addColorStop(0, '#eeebe6'); rg.addColorStop(0.75, '#e3e0db'); rg.addColorStop(1, '#bdb9b3');
+// st: blink 0..1, jaw 0..1, smile 0..1, lookX/lookY −1..1, brow 0..1
+function drawTrainFace(g, n, st) {
+  const c = n / 2, u = n / 512;
+  const rg = g.createRadialGradient(c * 0.85, c * 0.78, n * 0.05, c, c, c);
+  rg.addColorStop(0, '#f0eeea'); rg.addColorStop(0.7, '#dcd9d4'); rg.addColorStop(1, '#a9a59f');
   g.fillStyle = rg; g.fillRect(0, 0, n, n);
-  // обод двери и заклёпки
-  g.strokeStyle = '#8f8b85'; g.lineWidth = 5; g.beginPath(); g.arc(c, c, c - 6, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = '#9d9993';
-  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; g.beginPath(); g.arc(c + Math.cos(a) * (c - 16), c + Math.sin(a) * (c - 16), 3, 0, Math.PI * 2); g.fill(); }
-  // брови
-  g.strokeStyle = '#7d7973'; g.lineWidth = 9; g.lineCap = 'round';
-  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(c + s * 30, 70); g.quadraticCurveTo(c + s * 62, 50, c + s * 92, 66); g.stroke(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  g.strokeStyle = '#8a8680'; g.lineWidth = 8 * u; g.beginPath(); g.arc(c, c, c - 10 * u, 0, Math.PI * 2); g.stroke();
+  // щёки
+  g.fillStyle = 'rgba(150,145,140,0.18)';
+  for (const s of [-1, 1]) { g.beginPath(); g.ellipse(c + s * 150 * u, 330 * u, 60 * u, 40 * u, 0, 0, Math.PI * 2); g.fill(); }
+  // глаза: белки, зрачки, веки сверху по морганию
+  const ey = 205 * u, ex = 88 * u, erx = 50 * u, ery = 58 * u;
+  for (const s of [-1, 1]) {
+    const x = c + s * ex;
+    g.save();
+    g.beginPath(); g.ellipse(x, ey, erx, ery, 0, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#fbfbf8'; g.fillRect(x - erx, ey - ery, erx * 2, ery * 2);
+    g.fillStyle = '#16161a'; g.beginPath(); g.arc(x + st.lookX * erx * 0.4, ey + st.lookY * ery * 0.35, 25 * u, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + st.lookX * erx * 0.4 - 8 * u, ey + st.lookY * ery * 0.35 - 9 * u, 7 * u, 0, Math.PI * 2); g.fill();
+    // веко
+    const lid = ey - ery + st.blink * ery * 2.05;
+    g.fillStyle = '#cfccc7'; g.fillRect(x - erx - 2, ey - ery - 2, erx * 2 + 4, lid - (ey - ery) + 2);
+    g.restore();
+    g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u;
+    g.beginPath(); g.ellipse(x, ey, erx, ery, 0, 0, Math.PI * 2); g.stroke();
+    if (st.blink > 0.05) { g.beginPath(); g.moveTo(x - erx * 0.98, Math.min(lid, ey + ery)); g.lineTo(x + erx * 0.98, Math.min(lid, ey + ery)); g.stroke(); }
+    // бровь: толстая дуга, на гудок поднимается
+    const by = 122 * u - st.brow * 28 * u;
+    g.strokeStyle = '#55524e'; g.lineWidth = 16 * u; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(c + s * 42 * u, by + 14 * u); g.quadraticCurveTo(c + s * 92 * u, by - 18 * u, c + s * 138 * u, by + 8 * u); g.stroke();
+  }
+  // рот: улыбка, открывается вниз
+  const my = 360 * u, mw = (95 + st.smile * 20 - st.jaw * 25) * u, curve = (30 + st.smile * 25) * u, open = st.jaw * 95 * u;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (open > 6 * u) {
+    g.fillStyle = '#3b1c1c';
+    g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c, my + curve * 0.6, c + mw, my);
+    g.quadraticCurveTo(c + mw * 0.7, my + open + curve, c, my + open + curve);
+    g.quadraticCurveTo(c - mw * 0.7, my + open + curve, c - mw, my); g.fill();
+    g.save(); g.clip();
+    g.fillStyle = '#c45a5a'; g.beginPath(); g.ellipse(c, my + open + curve, mw * 0.55, open * 0.45 + 8 * u, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f6f4ef'; g.fillRect(c - mw, my - 4 * u, mw * 2, 16 * u);
+    g.restore();
+    g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u;
+    g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c + 0, my + open + curve * 1.5, c + mw, my); g.stroke();
+  } else {
+    g.strokeStyle = '#4a4744'; g.lineWidth = 8 * u;
+    g.beginPath(); g.moveTo(c - mw, my - 6 * u); g.quadraticCurveTo(c, my + curve * 1.4, c + mw, my - 6 * u); g.stroke();
+  }
+  // ямочки в уголках рта
+  g.lineWidth = 5 * u; g.strokeStyle = '#6d6a66';
+  for (const s of [-1, 1]) { const a0 = s > 0 ? 0 : Math.PI; g.beginPath(); g.arc(c + s * (mw + 8 * u), my - 2 * u, 12 * u, a0 - 0.6, a0 + 0.6); g.stroke(); }
 }
 function trainNumberTex(text) {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 192;
   const g = cv.getContext('2d');
-  g.fillStyle = '#1f4f30'; g.fillRect(0, 0, 128, 192);
-  g.strokeStyle = '#d8b24a'; g.lineWidth = 6; g.strokeRect(10, 10, 108, 172);
-  g.fillStyle = '#e8c45a'; g.font = 'bold 120px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 64, 100);
+  g.fillStyle = '#2b6cc4'; g.fillRect(0, 0, 128, 192);
+  g.fillStyle = '#f2c230'; g.font = 'bold 130px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 8; g.strokeStyle = '#c0281e'; g.strokeText(text, 64, 100); g.fillText(text, 64, 100);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 function buildTrain() {
   const g = new THREE.Group(), R = TRAIN_R;
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15, ...o });
-  const green = std(0x245c36), black = std(0x1b1b1d, { roughness: 0.7 }), red = std(0xb3261e), gold = std(0xd8b24a, { metalness: 0.6, roughness: 0.35 });
+  const green = std(0x2b6cc4), black = std(0x1b1b1d, { roughness: 0.7 }), red = std(0xb3261e), gold = std(0xd8b24a, { metalness: 0.6, roughness: 0.35 });
   const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
   const H = Math.PI / 2;
   // лицо: диск дымовой коробки, обод, сама коробка и котёл назад
-  add(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: trainFaceTex(), roughness: 0.8 }));
+  const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = 512;
+  const faceTex = new THREE.CanvasTexture(faceCv); faceTex.colorSpace = THREE.SRGBColorSpace;
+  const faceSt = { blink: 0, jaw: 0, smile: 0, lookX: 0, lookY: 0, brow: 0 };
+  drawTrainFace(faceCv.getContext('2d'), 512, faceSt);
+  add(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.8 }));
+  // нос — круглая шишка посередине
+  const nose = add(new THREE.SphereGeometry(0.11, 24, 16), std(0xd6d3ce, { roughness: 0.7 }), 0, -0.07, 0.02);
+  nose.scale.z = 0.6;
   add(new THREE.TorusGeometry(R + 0.025, 0.045, 12, 64), black);
   add(new THREE.CylinderGeometry(R + 0.06, R + 0.06, 0.5, 48, 1, true), black, 0, 0, -0.25, H);
   add(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 1.5, 48, 1, true), green, 0, 0, -1.25, H);
@@ -875,7 +918,7 @@ function buildTrain() {
   // боковые баки с номером, рама, колёса
   for (const s of [-1, 1]) {
     add(new THREE.BoxGeometry(0.36, 1.05, 1.45), green, s * (R + 0.2), -0.2, -1.05);
-    add(new THREE.PlaneGeometry(0.34, 0.5), new THREE.MeshStandardMaterial({ map: trainNumberTex('7'), roughness: 0.6 }), s * (R + 0.385), -0.15, -1.05, 0, s * H);
+    add(new THREE.PlaneGeometry(0.34, 0.5), new THREE.MeshStandardMaterial({ map: trainNumberTex('1'), roughness: 0.6 }), s * (R + 0.385), -0.15, -1.05, 0, s * H);
   }
   add(new THREE.BoxGeometry(2.0, 0.1, 2.3), black, 0, beamY + 0.05, -1.05);
   const wheels = [];
@@ -887,9 +930,6 @@ function buildTrain() {
     const sp2 = sp.clone(); sp2.rotation.y = H; w.add(sp2);
     g.add(w); wheels.push(w);
   }
-  // живые глаза и рот на диске (обесцвечены под серый)
-  const eyes = [-1, 1].map(side => { const p = ghostPatch(0.5, 0.85); p.position.set(side * 0.28, 0.13, 0.004); p.userData.w = 0.36; g.add(p); return p; });
-  const mouth = ghostPatch(0.55, 0.85); mouth.position.set(0, -0.3, 0.004); mouth.userData.w = 0.56; g.add(mouth);
   // дым: пул клубов из трубы
   const puffGeo = new THREE.IcosahedronGeometry(1, 1), puffs = [];
   for (let i = 0; i < 70; i++) {
@@ -899,7 +939,7 @@ function buildTrain() {
     puffs.push({ m, age: 1, life: 1, v: new THREE.Vector3(), r: 0.1 });
   }
   g.userData.noOcc = true;
-  g.userData.train = { eyes, mouth, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
+  g.userData.train = { face: faceCv.getContext('2d'), faceTex, faceSt, drawn: '', eyeOpen: 0.1, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
   return g;
 }
 
@@ -1934,7 +1974,7 @@ async function main() {
           pm.string.scale.set(Math.max(sl - pm.r * 0.5, 0.001), 1, 1);
           pm.string.rotation.set(0, Math.atan2(-pm.z, pm.x), 0);
         }
-        // живые глаза и рот стримера на предмете (Плакса-куб, Паровозик): F.eyes — две плашки, F.mouth — одна
+        // живые глаза и рот стримера на предмете (Плакса-куб): F.eyes — две плашки, F.mouth — одна
         const liveFace = F => {
           // живые глаза и рот: кусок кадра вокруг них, в осях лица (наклон головы не перекашивает)
           const ux = hX.x, uy = hX.y, ul2 = Math.hypot(ux, uy) || 1, vx2 = hY.x, vy2 = hY.y, vl2 = Math.hypot(vx2, vy2) || 1;
@@ -2040,10 +2080,26 @@ async function main() {
           pr.position.set(0, top.y - 0.55 + Math.abs(Math.sin(t * 6)) * 0.012, nl + 0.06);
           pr.rotation.set(0, 0, Math.sin(t * 3) * 0.01);
           pr.scale.setScalar(0.3 + 0.7 * ease);
-          liveFace(tr);
           // рот: 1 — говорит (пыхтит чаще), 2 — широко открыт (гудок)
           const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
           tr.lvl = mo > (tr.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (tr.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
+          // нарисованное лицо повторяет стримера: моргание (от своего уровня открытых глаз — очки дают блики), рот, улыбка, взгляд
+          const fs = tr.faceSt, bs = n => blend?.[n] || 0, kf = 1 - Math.exp(-sd * 25);
+          const bl = (bs('eyeBlinkLeft') + bs('eyeBlinkRight')) / 2;
+          if (bl < tr.eyeOpen) tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 6));
+          else if (bl - tr.eyeOpen < 0.2) tr.eyeOpen += (bl - tr.eyeOpen) * (1 - Math.exp(-sd * 0.05));
+          const blinkT = blend ? THREE.MathUtils.clamp((bl - tr.eyeOpen - 0.14) / 0.26, 0, 1) : ((t % 4.2) < 0.13 ? 1 : 0);
+          fs.blink += (blinkT - fs.blink) * kf;
+          fs.jaw += (THREE.MathUtils.clamp((mo - 0.03) / 0.17, 0, 1) - fs.jaw) * kf;
+          fs.smile += (THREE.MathUtils.clamp(((bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2 - 0.25) / 0.5, 0, 1) - fs.smile) * kf;
+          const lx = ((bs('eyeLookOutLeft') - bs('eyeLookInLeft')) + (bs('eyeLookInRight') - bs('eyeLookOutRight'))) / 2 * (MIRROR ? 1 : -1);
+          const ly = ((bs('eyeLookDownLeft') + bs('eyeLookDownRight')) - (bs('eyeLookUpLeft') + bs('eyeLookUpRight'))) / 2;
+          fs.lookX += (THREE.MathUtils.clamp(lx * 1.6, -1, 1) - fs.lookX) * kf;
+          fs.lookY += (THREE.MathUtils.clamp(ly * 1.6, -1, 1) - fs.lookY) * kf;
+          fs.brow += ((tr.lvl === 2 ? 1 : 0) - fs.brow) * (1 - Math.exp(-sd * 10));
+          // перерисовка, только если лицо заметно изменилось
+          const key = [fs.blink, fs.jaw, fs.smile, fs.lookX, fs.lookY, fs.brow].map(v => Math.round(v * 40)).join();
+          if (key !== tr.drawn) { tr.drawn = key; drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
           // колёса крутятся, быстрее когда говоришь
           tr.spin += sd * (2 + tr.lvl * 3);
           for (const w of tr.wheels) w.rotation.x = -tr.spin;
