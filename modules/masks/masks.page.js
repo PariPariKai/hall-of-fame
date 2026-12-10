@@ -1385,8 +1385,11 @@ async function main() {
   }
   // NVIDIA_FLIP_X: у NVIDIA и MediaPipe «левый» глаз может быть с разных сторон — проверено вживую, см. docs/MASKS.md
   const NV_FLIP_X = qs.get('nvflip') === '1' ? -1 : 1, NV_FLIP_SIDE = qs.get('nvside') === '1' ? -1 : 1;
+  // раскрытие рта по NVIDIA 0..1: при разговоре челюсть почти стоит (jawOpen 0..0.25), работает нижняя губа (lowerDown до 0.7)
+  const nvOpen = () => Math.max(nv.exp.jawOpen,
+    (nv.exp.mouthLowerDownLeft + nv.exp.mouthLowerDownRight) / 2 * 0.8 + (nv.exp.mouthUpperUpLeft + nv.exp.mouthUpperUpRight) / 2 * 0.3);
   // открытость рта в тех же единицах, что расстояние между губами / ширина лица у MediaPipe (0.05 — говорит, 0.13 — широко)
-  const mouthOpen = faceW => window.masks._mouth ?? (nvLive() ? nv.exp.jawOpen * 0.2
+  const mouthOpen = faceW => window.masks._mouth ?? (nvLive() ? nvOpen() * 0.2
     : Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW);
   function nvText() {
     if (nvLive()) return `мимика NVIDIA ${nv.fps} к/с`;
@@ -1929,7 +1932,9 @@ async function main() {
           const blinkT = t >= tr.blinkAt && t < tr.blinkAt + 0.15 ? 1 : 0;
           // закрывается быстро, открывается чуть мягче
           fs.blink += (blinkT - fs.blink) * (blinkT > fs.blink ? 1 - Math.exp(-sd * 60) : 1 - Math.exp(-sd * 30));
-          fs.jaw += (C((mo - 0.03) / 0.17, 0, 1) - fs.jaw) * kf;
+          // NVIDIA: рот открывается уже на разговоре (раскрытие 0.05 → 0, 0.5 → полностью)
+          const jawT = window.masks._mouth == null && nvOn ? C((nvOpen() - 0.05) / 0.45, 0, 1) : C((mo - 0.03) / 0.17, 0, 1);
+          fs.jaw += (jawT - fs.jaw) * (1 - Math.exp(-sd * 35));
           const smile = (bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2;
           fs.smile += ((nvOn ? C((smile - 0.15) / 0.45, 0, 1) : C((smile - 0.25) / 0.5, 0, 1)) - fs.smile) * kf;
           // форма рта: каждый уголок улыбки свой, «о», «у», грусть, растяжение, рот вбок, поджатые губы
@@ -2069,7 +2074,7 @@ const hud = {
     if (now - (this.tf || 0) < 100) return; this.tf = now;
     const g = n => (e && e[n]) || 0, f = v => v.toFixed(2);
     this.$src.textContent = src;
-    this.$face.textContent = e ? `рот ${f(g('jawOpen'))} · улыбка ${f((g('mouthSmileLeft') + g('mouthSmileRight')) / 2)}` +
+    this.$face.textContent = e ? `челюсть ${f(g('jawOpen'))} · губа ${f((g('mouthLowerDownLeft') + g('mouthLowerDownRight')) / 2)} · улыбка ${f((g('mouthSmileLeft') + g('mouthSmileRight')) / 2)}` +
       ` · взгляд ←${f(g('eyeLookInLeft') + g('eyeLookOutRight'))} →${f(g('eyeLookOutLeft') + g('eyeLookInRight'))} ↓${f((g('eyeLookDownLeft') + g('eyeLookDownRight')) / 2)}` +
       ` · брови ${f((g('browInnerUpLeft') + g('browInnerUpRight') + g('browOuterUpLeft') + g('browOuterUpRight') + 2 * g('browInnerUp')) / 2)}` +
       ` · «о» ${f(g('mouthFunnel'))} · «у» ${f(g('mouthPucker'))} · грусть ${f((g('mouthFrownLeft') + g('mouthFrownRight')) / 2)}` +
