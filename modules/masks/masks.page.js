@@ -54,6 +54,8 @@ const MASKS = {
   // голова в летучем пиксельном кубе с щупальцами; открыл рот широко — плюётся огненным шаром.
   // bg — свой фон маски (поверх выбранного в панели): cave — огненная пещера
   ghost:   { title: 'Плакса-куб', props: 'ghost', bg: 'cave' },
+  // голова внутри паровозика, на круглом сером лице живые глаза и рот; говоришь — пыхтит, широко открыл рот — гудок
+  train:   { title: 'Паровозик', props: 'train' },
   // лицо раздуто, брыли и отвисшая челюсть (mode 4), нижние зубы торчат, белёсые глаза (milk), лысина с пучком, мухи.
   // faceOcc: 'surface' — лицо-преграда прямо под гримом: мухи не пролетают сквозь голову
   // nose + noseColor/noseShape — приплюснутый розовый нос; mouth: 'cover' + mouthColor — рот тёмный (свои зубы не видны)
@@ -757,19 +759,20 @@ const PATCH_VERT = `
 attribute vec2 camUv; varying vec2 vCam; varying vec2 vUv;
 void main(){ vCam = camUv; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const PATCH_FRAG = `
-uniform sampler2D cam; uniform float alpha; uniform float soft;
+uniform sampler2D cam; uniform float alpha; uniform float soft; uniform float gray;
 varying vec2 vCam; varying vec2 vUv;
 void main(){
   vec3 c = texture2D(cam, vCam).rgb;
+  c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114)) * 1.05), gray);
   float r = length((vUv - 0.5) * 2.0);
   c = mix(c * 1.08, vec3(0.89, 0.88, 0.86), smoothstep(soft, 0.95, r));
   gl_FragColor = vec4(c, alpha * (1.0 - smoothstep(0.82, 1.0, r)));
 }`;
-function ghostPatch(soft) {
+function ghostPatch(soft, gray = 0) {
   const geo = new THREE.PlaneGeometry(1, 1);
   geo.setAttribute('camUv', new THREE.BufferAttribute(new Float32Array(8), 2).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    uniforms: { cam: { value: null }, alpha: { value: 0 }, soft: { value: soft } },
+    uniforms: { cam: { value: null }, alpha: { value: 0 }, soft: { value: soft }, gray: { value: gray } },
     vertexShader: PATCH_VERT, fragmentShader: PATCH_FRAG, transparent: true, depthWrite: false,
   }));
   m.material.userData.soft = true;   // прозрачность своя, setOpacity не трогает
@@ -810,6 +813,96 @@ function buildGhost() {
   g.userData.ghost = { cube, S, eyes, mouth, lvl: 0, tentacles, sw: 0, sv: 0, armed: true, lastShot: 0 };
   return g;
 }
+// Паровозик: голова внутри паровоза, лицо — серый круглый диск дымовой коробки спереди,
+// на нём живые глаза и рот стримера (обесцвечены под цвет диска). Своя раскраска: тёмно-зелёный с золотом, номер 7.
+// Говоришь — пыхтит дымом из трубы, широко открыл рот — гудок: столб пара.
+const TRAIN_R = 0.84;
+function trainFaceTex() {
+  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), c = n / 2;
+  const rg = g.createRadialGradient(c * 0.85, c * 0.8, n * 0.05, c, c, c);
+  rg.addColorStop(0, '#eeebe6'); rg.addColorStop(0.75, '#e3e0db'); rg.addColorStop(1, '#bdb9b3');
+  g.fillStyle = rg; g.fillRect(0, 0, n, n);
+  // обод двери и заклёпки
+  g.strokeStyle = '#8f8b85'; g.lineWidth = 5; g.beginPath(); g.arc(c, c, c - 6, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#9d9993';
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; g.beginPath(); g.arc(c + Math.cos(a) * (c - 16), c + Math.sin(a) * (c - 16), 3, 0, Math.PI * 2); g.fill(); }
+  // брови
+  g.strokeStyle = '#7d7973'; g.lineWidth = 9; g.lineCap = 'round';
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(c + s * 30, 70); g.quadraticCurveTo(c + s * 62, 50, c + s * 92, 66); g.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function trainNumberTex(text) {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 192;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#1f4f30'; g.fillRect(0, 0, 128, 192);
+  g.strokeStyle = '#d8b24a'; g.lineWidth = 6; g.strokeRect(10, 10, 108, 172);
+  g.fillStyle = '#e8c45a'; g.font = 'bold 120px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 64, 100);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function buildTrain() {
+  const g = new THREE.Group(), R = TRAIN_R;
+  const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15, ...o });
+  const green = std(0x245c36), black = std(0x1b1b1d, { roughness: 0.7 }), red = std(0xb3261e), gold = std(0xd8b24a, { metalness: 0.6, roughness: 0.35 });
+  const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  const H = Math.PI / 2;
+  // лицо: диск дымовой коробки, обод, сама коробка и котёл назад
+  add(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: trainFaceTex(), roughness: 0.8 }));
+  add(new THREE.TorusGeometry(R + 0.025, 0.045, 12, 64), black);
+  add(new THREE.CylinderGeometry(R + 0.06, R + 0.06, 0.5, 48, 1, true), black, 0, 0, -0.25, H);
+  add(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 1.5, 48, 1, true), green, 0, 0, -1.25, H);
+  for (const z of [-0.6, -1.3, -1.95]) add(new THREE.TorusGeometry(R + 0.03, 0.025, 8, 48), gold, 0, 0, z);
+  // труба с раструбом, купол, свисток
+  const funnelY = R + 0.32;
+  add(new THREE.CylinderGeometry(0.14, 0.16, 0.6, 24), black, 0, funnelY, -0.27);
+  add(new THREE.CylinderGeometry(0.21, 0.14, 0.14, 24), black, 0, funnelY + 0.36, -0.27);
+  const dome = add(new THREE.SphereGeometry(0.22, 24, 12, 0, Math.PI * 2, 0, H), gold, 0, R - 0.02, -1.0);
+  dome.scale.y = 0.9;
+  add(new THREE.CylinderGeometry(0.035, 0.05, 0.22, 12), gold, 0.18, R + 0.1, -1.35);
+  // буферный брус, буферы, сцепка, фонарь
+  const beamY = -R - 0.12;
+  add(new THREE.BoxGeometry(2.15, 0.34, 0.24), red, 0, beamY, -0.08);
+  for (const s of [-1, 1]) {
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16), black, s * 0.8, beamY, 0.12, H);
+    add(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 24), black, s * 0.8, beamY, 0.23, H);
+  }
+  add(new THREE.TorusGeometry(0.07, 0.022, 8, 16, Math.PI * 1.2), black, 0, beamY - 0.1, 0.08, 0, 0, Math.PI * 1.4);
+  add(new THREE.BoxGeometry(0.16, 0.16, 0.12), std(0xf2f2f2), -0.5, beamY + 0.25, 0.02);
+  add(new THREE.CircleGeometry(0.055, 20), new THREE.MeshBasicMaterial({ color: 0xfff2b8 }), -0.5, beamY + 0.25, 0.081);
+  // боковые баки с номером, рама, колёса
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.36, 1.05, 1.45), green, s * (R + 0.2), -0.2, -1.05);
+    add(new THREE.PlaneGeometry(0.34, 0.5), new THREE.MeshStandardMaterial({ map: trainNumberTex('7'), roughness: 0.6 }), s * (R + 0.385), -0.15, -1.05, 0, s * H);
+  }
+  add(new THREE.BoxGeometry(2.0, 0.1, 2.3), black, 0, beamY + 0.05, -1.05);
+  const wheels = [];
+  const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.1, 28), hubGeo = new THREE.BoxGeometry(0.5, 0.06, 0.11);
+  for (const s of [-1, 1]) for (const z of [-0.45, -1.05, -1.65]) {
+    const w = new THREE.Group(); w.position.set(s * 0.98, beamY - 0.3, z); w.rotation.z = H;
+    w.add(new THREE.Mesh(wheelGeo, green));
+    const sp = new THREE.Mesh(hubGeo, gold); w.add(sp);
+    const sp2 = sp.clone(); sp2.rotation.y = H; w.add(sp2);
+    g.add(w); wheels.push(w);
+  }
+  // живые глаза и рот на диске (обесцвечены под серый)
+  const eyes = [-1, 1].map(side => { const p = ghostPatch(0.5, 0.85); p.position.set(side * 0.28, 0.13, 0.004); p.userData.w = 0.36; g.add(p); return p; });
+  const mouth = ghostPatch(0.55, 0.85); mouth.position.set(0, -0.3, 0.004); mouth.userData.w = 0.56; g.add(mouth);
+  // дым: пул клубов из трубы
+  const puffGeo = new THREE.IcosahedronGeometry(1, 1), puffs = [];
+  for (let i = 0; i < 70; i++) {
+    const mt = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 1, transparent: true, opacity: 0, depthWrite: false });
+    mt.userData.soft = true;
+    const m = new THREE.Mesh(puffGeo, mt); m.visible = false; m.renderOrder = 4; g.add(m);
+    puffs.push({ m, age: 1, life: 1, v: new THREE.Vector3(), r: 0.1 });
+  }
+  g.userData.noOcc = true;
+  g.userData.train = { eyes, mouth, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
+  return g;
+}
+
 // огненный шар из кубиков (плюётся Плакса-куб)
 function buildFireball() {
   const g = new THREE.Group();
@@ -1342,7 +1435,7 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), butcher: buildButcher() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), butcher: buildButcher(), train: buildTrain() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
   // материалы предмета; «мягкие» (живые глаза и рот Плаксы-куба) со своей прозрачностью пропускаем
   const mats = o => (!o.material ? [] : Array.isArray(o.material) ? o.material : [o.material]).filter(mt => !mt.userData.soft);
@@ -1841,6 +1934,32 @@ async function main() {
           pm.string.scale.set(Math.max(sl - pm.r * 0.5, 0.001), 1, 1);
           pm.string.rotation.set(0, Math.atan2(-pm.z, pm.x), 0);
         }
+        // живые глаза и рот стримера на предмете (Плакса-куб, Паровозик): F.eyes — две плашки, F.mouth — одна
+        const liveFace = F => {
+          // живые глаза и рот: кусок кадра вокруг них, в осях лица (наклон головы не перекашивает)
+          const ux = hX.x, uy = hX.y, ul2 = Math.hypot(ux, uy) || 1, vx2 = hY.x, vy2 = hY.y, vl2 = Math.hypot(vx2, vy2) || 1;
+          const setPatch = (p, cx, cy, hw, hh) => {
+            const a = p.geometry.attributes.camUv, P = p.geometry.attributes.position;
+            for (let i = 0; i < 4; i++) {
+              const sx = P.getX(i) * 2, sy = P.getY(i) * 2;
+              const X = cx + (ux / ul2) * sx * hw + (vx2 / vl2) * sy * hh, Y = cy + (uy / ul2) * sx * hw + (vy2 / vl2) * sy * hh;
+              a.setXY(i, MIRROR ? 1 - X / W : X / W, 1 + Y / H);
+            }
+            a.needsUpdate = true;
+            p.scale.set(p.userData.w, p.userData.w * hh / hw, 1);
+            p.material.uniforms.cam.value = camTex;
+            p.material.uniforms.alpha.value = Math.min(1, ap * 2);
+          };
+          const mid = (i, j, out) => out.set((pts[i * 3] + pts[j * 3]) / 2, (pts[i * 3 + 1] + pts[j * 3 + 1]) / 2, 0);
+          const dist = (i, j) => Math.hypot(pts[i * 3] - pts[j * 3], pts[i * 3 + 1] - pts[j * 3 + 1]);
+          // глаз A (33–133) и глаз B (263–362): какой левее на экране, тот на левой плашке
+          const eA = mid(33, 133, new THREE.Vector3()), eB = mid(263, 362, new THREE.Vector3());
+          const [eL, eR, wL, wR] = eA.x < eB.x ? [eA, eB, dist(33, 133), dist(263, 362)] : [eB, eA, dist(263, 362), dist(33, 133)];
+          setPatch(F.eyes[0], eL.x, eL.y, wL * 0.95, wL * 0.62);
+          setPatch(F.eyes[1], eR.x, eR.y, wR * 0.95, wR * 0.62);
+          const mw = dist(61, 291), mc = mid(0, 17, new THREE.Vector3());
+          setPatch(F.mouth, mc.x, mc.y, mw * 0.72, Math.max(mw * 0.32, dist(0, 17) * 0.68));
+        };
         if (m.props === 'cat') {
           // ушки торчат на макушке, чуть врозь; при появлении вырастают
           for (const e of pr.userData.ears) {
@@ -1890,29 +2009,7 @@ async function main() {
           const lvl = mo > (gh.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (gh.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
           gh.lvl = lvl;
           if (lvl === 0) gh.armed = true;
-          // живые глаза и рот: кусок кадра вокруг них, в осях лица (наклон головы не перекашивает)
-          const ux = hX.x, uy = hX.y, ul2 = Math.hypot(ux, uy) || 1, vx2 = hY.x, vy2 = hY.y, vl2 = Math.hypot(vx2, vy2) || 1;
-          const setPatch = (p, cx, cy, hw, hh) => {
-            const a = p.geometry.attributes.camUv, P = p.geometry.attributes.position;
-            for (let i = 0; i < 4; i++) {
-              const sx = P.getX(i) * 2, sy = P.getY(i) * 2;
-              const X = cx + (ux / ul2) * sx * hw + (vx2 / vl2) * sy * hh, Y = cy + (uy / ul2) * sx * hw + (vy2 / vl2) * sy * hh;
-              a.setXY(i, MIRROR ? 1 - X / W : X / W, 1 + Y / H);
-            }
-            a.needsUpdate = true;
-            p.scale.set(p.userData.w, p.userData.w * hh / hw, 1);
-            p.material.uniforms.cam.value = camTex;
-            p.material.uniforms.alpha.value = Math.min(1, ap * 2);
-          };
-          const mid = (i, j, out) => out.set((pts[i * 3] + pts[j * 3]) / 2, (pts[i * 3 + 1] + pts[j * 3 + 1]) / 2, 0);
-          const dist = (i, j) => Math.hypot(pts[i * 3] - pts[j * 3], pts[i * 3 + 1] - pts[j * 3 + 1]);
-          // глаз A (33–133) и глаз B (263–362): какой левее на экране, тот на левой плашке
-          const eA = mid(33, 133, new THREE.Vector3()), eB = mid(263, 362, new THREE.Vector3());
-          const [eL, eR, wL, wR] = eA.x < eB.x ? [eA, eB, dist(33, 133), dist(263, 362)] : [eB, eA, dist(263, 362), dist(33, 133)];
-          setPatch(gh.eyes[0], eL.x, eL.y, wL * 0.95, wL * 0.62);
-          setPatch(gh.eyes[1], eR.x, eR.y, wR * 0.95, wR * 0.62);
-          const mw = dist(61, 291), mc = mid(0, 17, new THREE.Vector3());
-          setPatch(gh.mouth, mc.x, mc.y, mw * 0.72, Math.max(mw * 0.32, dist(0, 17) * 0.68));
+          liveFace(gh);
           // широко открыл рот — огненный шар летит в зрителя
           if (lvl === 2 && gh.armed && ease > 0.9 && t - gh.lastShot > 0.5 && fireballs.length < 4) {
             gh.armed = false; gh.lastShot = t;
@@ -1935,6 +2032,48 @@ async function main() {
               if (!i) return;
               s.rotation.set(Math.sin(t * 2.3 + tn.ph + i * 0.8) * 0.22, 0, Math.sin(t * 1.8 + tn.ph * 1.3 + i * 0.7) * 0.18 + gh.sw * 0.35);
             });
+          }
+        } else if (m.props === 'train') {
+          const tr = pr.userData.train, t = now / 1000, sd = Math.min(Math.max(dt, 1 / 120), 1 / 20);
+          // передний диск чуть перед носом, центр на уровне носа; паровоз чуть подпрыгивает, как на стыках рельсов
+          const nl = loc(P_NOSE).z;
+          pr.position.set(0, top.y - 0.55 + Math.abs(Math.sin(t * 6)) * 0.012, nl + 0.06);
+          pr.rotation.set(0, 0, Math.sin(t * 3) * 0.01);
+          pr.scale.setScalar(0.3 + 0.7 * ease);
+          liveFace(tr);
+          // рот: 1 — говорит (пыхтит чаще), 2 — широко открыт (гудок)
+          const mo = window.masks._mouth ?? Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
+          tr.lvl = mo > (tr.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (tr.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
+          // колёса крутятся, быстрее когда говоришь
+          tr.spin += sd * (2 + tr.lvl * 3);
+          for (const w of tr.wheels) w.rotation.x = -tr.spin;
+          // дым: клуб из трубы (говоришь — чаще), на гудок ещё и пар из свистка
+          // v — скорость (x, y, z), grow — во сколько раз клуб вырастет к концу жизни
+          const emit = (from, size, vx, vy, vz, grow, life) => {
+            const pf = tr.puffs.find(q => q.age >= q.life); if (!pf) return;
+            pf.age = 0; pf.life = life * (0.8 + Math.random() * 0.4); pf.r = size * (0.8 + Math.random() * 0.4); pf.grow = grow;
+            pf.m.position.copy(from);
+            pf.v.set(vx, vy, vz);
+            pf.m.visible = true;
+          };
+          const rnd = k => (Math.random() - 0.5) * k;
+          if (t >= tr.next) {
+            emit(tr.funnel, 0.16, rnd(0.5), 1.1, -0.4 + rnd(0.3), 4, 1.8);
+            tr.next = t + (tr.lvl === 0 ? 0.5 : 0.18);
+          }
+          // гудок: густой столб из трубы и облака пара снизу у колёс
+          if (tr.lvl === 2 && ease > 0.9) {
+            emit(tr.funnel, 0.2, rnd(0.6), 2.2, -0.2, 3.5, 1.3);
+            for (const c of tr.cocks) emit(c, 0.18, Math.sign(c.x) * (0.9 + Math.random() * 0.6), 0.15 + Math.random() * 0.3, 0.3 + rnd(0.4), 5, 1.2);
+          }
+          for (const pf of tr.puffs) {
+            if (pf.age >= pf.life) { pf.m.visible = false; continue; }
+            pf.age += sd;
+            const k = pf.age / pf.life;
+            pf.m.position.addScaledVector(pf.v, sd);
+            pf.v.multiplyScalar(1 - sd * 0.8);
+            pf.m.scale.setScalar(pf.r * (1 + k * pf.grow) * ease);
+            pf.m.material.opacity = Math.min(1, ap * 2) * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * 0.85;
           }
         } else if (m.props === 'butcher') {
           const bu = pr.userData.butcher, t = now / 1000, Q = BUTCHER.tmp;
