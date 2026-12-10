@@ -745,16 +745,23 @@ function drawTrainFace(g, n, st) {
   const my = 360 * u, mw = (95 + st.smile * 20 - st.jaw * 25) * u, curve = (30 + st.smile * 25) * u, open = st.jaw * 95 * u;
   g.lineCap = 'round'; g.lineJoin = 'round';
   if (open > 6 * u) {
-    g.fillStyle = '#3b1c1c';
-    g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c, my + curve * 0.6, c + mw, my);
-    g.quadraticCurveTo(c + mw * 0.7, my + open + curve, c, my + open + curve);
-    g.quadraticCurveTo(c - mw * 0.7, my + open + curve, c - mw, my); g.fill();
-    g.save(); g.clip();
-    g.fillStyle = '#c45a5a'; g.beginPath(); g.ellipse(c, my + open + curve, mw * 0.55, open * 0.45 + 8 * u, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f6f4ef'; g.fillRect(c - mw, my - 4 * u, mw * 2, 16 * u);
+    // один контур рта: верхняя губа дугой, низ — округлый; им же заливка, обрезка зубов и языка и обводка,
+    // иначе обводка расходится с открытым ртом
+    const bot = my + open + curve;
+    const mouthPath = () => {
+      g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c, my + curve * 0.6, c + mw, my);
+      g.bezierCurveTo(c + mw * 0.95, bot - open * 0.1, c + mw * 0.5, bot, c, bot);
+      g.bezierCurveTo(c - mw * 0.5, bot, c - mw * 0.95, bot - open * 0.1, c - mw, my); g.closePath();
+    };
+    mouthPath(); g.fillStyle = '#3b1c1c'; g.fill();
+    g.save(); mouthPath(); g.clip();
+    g.fillStyle = '#c45a5a'; g.beginPath(); g.ellipse(c, bot, mw * 0.55, open * 0.45 + 8 * u, 0, 0, Math.PI * 2); g.fill();
+    // верхние зубы идут по дуге губы
+    g.strokeStyle = '#f6f4ef'; g.lineWidth = 22 * u; g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c, my + curve * 0.6, c + mw, my); g.stroke();
     g.restore();
-    g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u;
-    g.beginPath(); g.moveTo(c - mw, my); g.quadraticCurveTo(c + 0, my + open + curve * 1.5, c + mw, my); g.stroke();
+    g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u; g.lineCap = 'round';
+    mouthPath(); g.stroke();
   } else {
     g.strokeStyle = '#4a4744'; g.lineWidth = 8 * u;
     g.beginPath(); g.moveTo(c - mw, my - 6 * u); g.quadraticCurveTo(c, my + curve * 1.4, c + mw, my - 6 * u); g.stroke();
