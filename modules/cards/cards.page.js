@@ -1774,7 +1774,7 @@ const IS_STREAM = new URLSearchParams(location.search).has('stream');
 
 const lotto = {
   canvas: null, ctx: null, balls: [], phase: 'idle', chosen: null,
-  w: 0, h: 0, cx: 0, cy: 0, R: 0, ballR: 0, trayY: 0, neckW: 0,
+  w: 0, h: 0, cx: 0, cy: 0, R: 0, ballR: 0, trayY: 0, neckW: 0, capAt: null, ro: null,
   t0: 0, mixDur: 3000, dropT0: 0, dropDur: 1100, last: 0, raf: 0
 };
 
@@ -1905,6 +1905,11 @@ function lottoInit() {
   lotto.ctx = lotto.canvas.getContext('2d');
   lottoResize();
   window.addEventListener('resize', lottoResize);
+  document.addEventListener('fullscreenchange', lottoResize);
+  // окно может не меняться, а лототрон — меняться: история круток переехала на вторую строку,
+  // кнопки перенеслись. Тогда события resize нет, а canvas уже другого размера — и картинка плывёт.
+  // ссылку на наблюдателя держим в lotto: без неё сборщик мусора может его прибрать, и слежка тихо умрёт
+  if (window.ResizeObserver) { lotto.ro = new ResizeObserver(() => lottoResize()); lotto.ro.observe($('#lotto')); }
   lottoBuildBalls();
   lotto.last = performance.now();
   lotto.raf = requestAnimationFrame(lottoFrame);
@@ -1926,6 +1931,8 @@ function lottoResize() {
   lotto.saucerY = lotto.cy + lotto.R + lotto.R * 0.72;    // центр эллипса блюдца
   lotto.trayY = lotto.saucerY - lotto.ballR * 0.8;        // центр шара, лежащего на блюдце
   lotto.balls.forEach(b => { b.r = lotto.ballR; });
+  // капсула живёт в пикселях: без этого после разворота окна она остаётся на старом месте, мимо блюдца
+  if (lotto.capAt) capsulePlace(lotto.capAt, false);
   lottoWake(); // сфера поменяла размер — шарам надо заново улечься
 }
 
@@ -2059,6 +2066,116 @@ function lottoDrawBall(ctx, b) {
   ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
 }
 
+// еловая веточка: ось плюс иголки по бокам, растёт из точки (x, y) в сторону угла ang
+function lottoSprig(ctx, x, y, len, ang) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.lineCap = 'round';
+  const sag = len * 0.06;
+  ctx.strokeStyle = '#2c6440'; ctx.lineWidth = Math.max(1.6, len * 0.042);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.55, sag, len, sag * 0.4); ctx.stroke();
+  ctx.strokeStyle = '#388052'; ctx.lineWidth = Math.max(1.1, len * 0.026);
+  for (let i = 1; i <= 7; i++) {
+    const t = i / 7.6, px = len * t, py = sag * Math.sin(Math.PI * t * 0.9);
+    const nl = len * 0.3 * (1 - t * 0.5);
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(px, py);
+      ctx.quadraticCurveTo(px + nl * 0.45, py + sgn * nl * 0.5, px + nl * 0.8, py + sgn * nl);
+      ctx.stroke();
+    }
+  }
+  // снег на ветке
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = Math.max(1, len * 0.028);
+  ctx.beginPath();
+  ctx.moveTo(len * 0.2, -len * 0.09);
+  ctx.quadraticCurveTo(len * 0.5, -len * 0.18, len * 0.82, -len * 0.06);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ягодка-шарик на конце ветки
+function lottoBerry(ctx, x, y, r, color) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.35, color);
+  g.addColorStop(1, shade(color, -0.45));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+function lottoDrawSaucer(ctx) {
+  const { cx, neckW, ballR } = lotto;
+  const sy = lotto.saucerY, sw = neckW * 2.4, sh = ballR * 0.75;
+
+  if (!XMAS) {
+    const saucer = ctx.createRadialGradient(cx, sy - sh * 0.4, sw * 0.1, cx, sy, sw);
+    saucer.addColorStop(0, 'rgba(255,255,255,0.16)');
+    saucer.addColorStop(1, 'rgba(255,255,255,0.04)');
+    ctx.beginPath(); ctx.ellipse(cx, sy, sw, sh, 0, 0, Math.PI * 2);
+    ctx.fillStyle = saucer; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, sy + sh * 0.15, sw * 0.62, sh * 0.5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.5; ctx.stroke();
+    return;
+  }
+
+  const W = sw * 0.95, top = sy - sh * 1.6, bot = sy + sh * 1.7;
+
+  // тень на «полу» под сугробом
+  const shadow = ctx.createRadialGradient(cx, bot - sh * 0.4, sh * 0.2, cx, bot - sh * 0.4, W * 1.3);
+  shadow.addColorStop(0, 'rgba(8,16,30,0.5)');
+  shadow.addColorStop(1, 'rgba(8,16,30,0)');
+  ctx.fillStyle = shadow;
+  ctx.beginPath(); ctx.ellipse(cx, bot - sh * 0.4, W * 1.3, sh * 1.1, 0, 0, Math.PI * 2); ctx.fill();
+
+  // еловые ветки из-под снега
+  lottoSprig(ctx, cx - W * 0.45, sy + sh * 0.45, W * 1.05, Math.PI + 0.22);
+  lottoSprig(ctx, cx + W * 0.45, sy + sh * 0.45, W * 1.05, -0.22);
+  lottoSprig(ctx, cx - W * 0.3, sy + sh * 1.05, W * 0.75, Math.PI - 0.12);
+  lottoSprig(ctx, cx + W * 0.3, sy + sh * 1.05, W * 0.75, 0.12);
+
+  // сугроб: плечи повыше, в середине ложбинка — игрушке есть куда лечь
+  const snow = ctx.createLinearGradient(0, top, 0, bot);
+  snow.addColorStop(0, '#ffffff');
+  snow.addColorStop(0.5, '#eaf2fa');
+  snow.addColorStop(1, '#b4cbe1');
+  const crest = c => {
+    c.moveTo(cx - W, sy + sh * 0.6);
+    c.bezierCurveTo(cx - W * 0.9, sy - sh * 0.6, cx - W * 0.76, sy - sh * 1.25, cx - W * 0.46, sy - sh * 1.3);
+    c.bezierCurveTo(cx - W * 0.26, sy - sh * 1.32, cx - W * 0.16, sy - sh * 0.78, cx, sy - sh * 0.8);
+    c.bezierCurveTo(cx + W * 0.18, sy - sh * 0.82, cx + W * 0.28, sy - sh * 1.45, cx + W * 0.5, sy - sh * 1.45);
+    c.bezierCurveTo(cx + W * 0.78, sy - sh * 1.45, cx + W * 0.93, sy - sh * 0.5, cx + W, sy + sh * 0.6);
+  };
+  ctx.beginPath();
+  crest(ctx);
+  ctx.bezierCurveTo(cx + W * 0.75, bot, cx - W * 0.75, bot, cx - W, sy + sh * 0.6);
+  ctx.closePath();
+  ctx.fillStyle = snow; ctx.fill();
+
+  // голубая подсветка снизу — объём, и искры на снегу
+  ctx.save(); ctx.clip();
+  const under = ctx.createLinearGradient(0, sy - sh * 0.2, 0, bot);
+  under.addColorStop(0, 'rgba(120,165,205,0)');
+  under.addColorStop(1, 'rgba(88,134,180,0.6)');
+  ctx.fillStyle = under;
+  ctx.fillRect(cx - W, sy - sh, W * 2, bot - sy + sh);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  for (const [dx, dy, r] of [[-0.62, 0.1, 0.16], [-0.34, 0.75, 0.12], [0.1, 0.95, 0.13],
+                             [0.46, 0.45, 0.12], [0.7, 1.0, 0.1], [-0.08, 0.3, 0.1]]) {
+    ctx.beginPath(); ctx.arc(cx + W * dx, sy + sh * dy, sh * r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // кромка сугроба
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); crest(ctx); ctx.stroke();
+
+  // пара шариков на ветках, чтобы сугроб читался как ёлочный уголок
+  lottoBerry(ctx, cx - W * 1.3, sy + sh * 0.1, ballR * 0.3, '#e8434f');
+  lottoBerry(ctx, cx + W * 1.28, sy + sh * 0.02, ballR * 0.26, '#f5c542');
+  lottoBerry(ctx, cx + W * 0.95, sy + sh * 1.25, ballR * 0.22, '#4aa3f0');
+}
+
 function lottoDraw() {
   const { ctx, w, h, cx, cy, R, balls, neckW, trayY, ballR } = lotto;
   ctx.clearRect(0, 0, w, h);
@@ -2084,16 +2201,8 @@ function lottoDraw() {
   ctx.ellipse(cx, lotto.neckEndY, neckW / 2 + 2, ballR * 0.3, 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2.5; ctx.stroke();
-  // блюдце
-  const sy = lotto.saucerY, sw = neckW * 2.4, sh = ballR * 0.75;
-  const saucer = ctx.createRadialGradient(cx, sy - sh * 0.4, sw * 0.1, cx, sy, sw);
-  saucer.addColorStop(0, 'rgba(255,255,255,0.16)');
-  saucer.addColorStop(1, 'rgba(255,255,255,0.04)');
-  ctx.beginPath(); ctx.ellipse(cx, sy, sw, sh, 0, 0, Math.PI * 2);
-  ctx.fillStyle = saucer; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(cx, sy + sh * 0.15, sw * 0.62, sh * 0.5, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.5; ctx.stroke();
+  // блюдце под трубкой: зимой — сугроб с еловыми ветками, в остальное время стеклянный лоток
+  lottoDrawSaucer(ctx);
 
   // сфера: стекло
   const glass = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
@@ -2136,6 +2245,43 @@ function lottoFrame(now) {
 let streamTimers = [];
 function later(ms, fn) { streamTimers.push(setTimeout(fn, ms)); }
 
+// Капсула — обычный div поверх canvas, и стоит она в пикселях (--x/--y/--sz).
+// Поэтому её место храним смыслом («выкатилась», «лежит на блюдце», «у камеры»),
+// а пиксели пересчитываем от текущей геометрии лототрона — на каждую смену размера.
+const CAP_SPOTS = {
+  land:  () => ({ x: lotto.cx, y: lotto.trayY, sz: lotto.ballR * 2 }),
+  tray:  () => ({ x: lotto.cx, y: lotto.saucerY - lotto.ballR * 1.55, sz: lotto.ballR * 3.6 }),
+  center: () => {
+    const r = $('#lotto').getBoundingClientRect();
+    return { x: r.width / 2, y: r.height / 2, sz: Math.min(300, r.height * 0.5, r.width * 0.5) };
+  },
+};
+function capsulePlace(spot, animate) {
+  const cap = $('#capsule');
+  if (!cap || !CAP_SPOTS[spot]) return;
+  const p = CAP_SPOTS[spot]();
+  lotto.capAt = spot;
+  if (!animate) cap.style.transition = 'none';
+  cap.style.setProperty('--x', p.x + 'px');
+  cap.style.setProperty('--y', p.y + 'px');
+  cap.style.setProperty('--sz', p.sz + 'px');
+  if (!animate) { void cap.offsetWidth; cap.style.transition = ''; }
+}
+// Пока окно спрятано (OBS в другой сцене, свёрнутый браузер), CSS-переходы отыгрывают вслепую:
+// вернулся — а шар уже большой, роста никто не увидел. Ждём, пока окно снова покажут.
+function capsuleGrow() {
+  if (document.hidden) {
+    const on = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', on);
+      if (lotto.phase === 'wait') capsuleGrow();
+    };
+    document.addEventListener('visibilitychange', on);
+    return;
+  }
+  capsulePlace('tray', true);
+}
+
 function streamSpin() {
   if (spinning) return;
   const result = rollOnce();
@@ -2156,6 +2302,7 @@ function streamSpin() {
   capsule.classList.remove('is-open', 'is-visible', 'is-tappable', 'is-shake');
   capsule.dataset.taps = '0';
   lottoEl.classList.remove('is-dim');
+  lotto.capAt = null;
   pendingOpen = null;
 
   lotto.chosen = ball;
@@ -2182,27 +2329,17 @@ function streamSpin() {
     tapsLeft = TAPS_TO_OPEN;
     capsule.dataset.taps = '0';
     capsule.style.setProperty('--rc', r.color);
-    capsule.style.transition = 'none';
-    capsule.style.setProperty('--x', lotto.cx + 'px');
-    capsule.style.setProperty('--y', lotto.trayY + 'px');
-    capsule.style.setProperty('--sz', lotto.ballR * 2 + 'px');
+    capsulePlace('land', false);
     capsule.classList.add('is-visible');
-    void capsule.offsetWidth;
-    capsule.style.transition = '';
-    capsule.style.setProperty('--sz', lotto.ballR * 3.6 + 'px');
-    capsule.style.setProperty('--y', (lotto.saucerY - lotto.ballR * 1.55) + 'px');
+    capsuleGrow();
     capsule.classList.add('is-tappable');
     sfxLand();
   });
 
   // дальше цепочку продолжает capsuleTap() после пятого клика
   pendingOpen = () => {
-    const rect = lottoEl.getBoundingClientRect();
-    const sz = Math.min(300, rect.height * 0.5, rect.width * 0.5);
     capsule.classList.remove('is-tappable');
-    capsule.style.setProperty('--x', rect.width / 2 + 'px');
-    capsule.style.setProperty('--y', rect.height / 2 + 'px');
-    capsule.style.setProperty('--sz', sz + 'px');
+    capsulePlace('center', true);
     lottoEl.classList.add('is-dim');
     later(850, () => capsule.classList.add('is-open'));
     later(850 + 280, showPaper);
@@ -2326,6 +2463,7 @@ function dismissResult() {
     if (b.hidden || b.free) { const nb = lottoNewBall(rarity(b.rarity)); Object.assign(b, nb, { rarity: b.rarity, color: b.color }); }
   });
   lotto.chosen = null;
+  lotto.capAt = null;
   lotto.phase = 'idle';
 }
 
