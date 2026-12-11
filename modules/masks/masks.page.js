@@ -754,14 +754,17 @@ function drawTrainMouth(g, c, u, st) {
   const frown = st.frown || 0, round = C((st.round || 0) + (st.pucker || 0) * 0.6, 0, 1), pucker = st.pucker || 0;
   const stretch = st.stretch || 0, press = st.press || 0;
   const mx = c + (st.side || 0) * 40 * u, my = 360 * u;
-  // ширина: улыбка и растяжение шире, «о» и «у» уже, открытый рот чуть уже
-  const mw = (95 + sm * 22 + stretch * 30 - jaw * 22 - round * 52 - pucker * 22) * u;
+  // спокойный рот — почти прямая линия, открытый без улыбки — овал; улыбка только от улыбки стримера
+  // ширина: улыбка и растяжение шире, «о» и «у» уже, открытый рот без улыбки чуть уже
+  const mw = (72 + sm * 45 + stretch * 35 - jaw * 18 * (1 - sm) - round * 35 - pucker * 20) * u;
   // уголки: вверх от улыбки (каждый свой), вниз от грусти
-  const liftA = (smA * 26 - frown * 30) * u, liftB = (smB * 26 - frown * 30) * u;
-  // прогиб линии губ: улыбка — чашка вниз, грусть — арка вверх
-  const cup = (30 + sm * 25 - frown * 48 - press * 12) * u * (1 - round);
+  const liftA = (smA * 30 - frown * 28) * u, liftB = (smB * 30 - frown * 28) * u;
+  // прогиб линии губ: улыбка — чашка вниз, грусть — арка вверх, спокойно — чуть-чуть
+  const cup = (4 + sm * 48 - frown * 40 - press * 6) * u * (1 - round);
   // раскрытие: челюсть, «о» всегда приоткрывает рот, поджатые губы закрывают
   const open = Math.max(jaw * 95, round * 46 + jaw * 40) * u * (1 - press * 0.8);
+  // насколько открытый рот похож на овал: «о» — полностью, без улыбки — наполовину
+  const ov = Math.max(round, (1 - sm) * 0.5 * C(open / (30 * u), 0, 1));
   const N = 28, up = [], lo = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N * 2 - 1, k = 1 - t * t, x = mx + t * mw;
@@ -770,7 +773,7 @@ function drawTrainMouth(g, c, u, st) {
     const yU = my + cup * 0.6 * k - lift, yL = yU + open * Math.pow(k, 0.55) + cup * 0.4 * k * C(open / (20 * u), 0, 1);
     // круглый рот («о»): эллипс с центром посередине раскрытия
     const ry = Math.max(open, 10 * u) / 2, cy = my + cup * 0.3 + ry * 0.5 - (liftA + liftB) / 4, s = Math.sqrt(Math.max(0, k));
-    up.push([x, L(yU, cy - ry * s, round)]); lo.push([x, L(yL, cy + ry * s, round)]);
+    up.push([x, L(yU, cy - ry * s, ov)]); lo.push([x, L(yL, cy + ry * s, ov)]);
   }
   const path = (pts, back) => { for (const [x, y] of pts) g.lineTo(x, y); if (back) for (let i = back.length - 1; i >= 0; i--) g.lineTo(back[i][0], back[i][1]); };
   g.lineCap = 'round'; g.lineJoin = 'round';
