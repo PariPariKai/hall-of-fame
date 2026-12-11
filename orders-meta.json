@@ -793,6 +793,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10671298/f5e3bfc6-de11-4917-9840-cd22a96aace6/600x900",
       "source": "kinopoisk"
     },
+    "movies|барби: академия принцесс": {
+      "list": "movies",
+      "title": "Барби: Академия принцесс",
+      "checked": "2026-12-11T16:48:00.177Z",
+      "found": true,
+      "kp": "626807",
+      "url": "https://www.kinopoisk.ru/film/626807/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10900341/d0ac9528-f093-4a15-9a8f-c27dcd36ca31/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
