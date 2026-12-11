@@ -7,7 +7,7 @@
     {"id":"movies","title":"Фильмы","page":"movies.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"series","title":"Сериалы","page":"series.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"games","title":"Игры","page":"games.html","group":"Заказы зрителя","on":"TRUE","private":""},
-    {"id":"pain-games","title":"Боль","page":"pain-games.html","group":"Заказы зрителя","on":"FALSE","private":""},
+    {"id":"pain-games","title":"Боль","page":"pain-games.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"picker","title":"Рулетка заказов","page":"picker.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"experiments","title":"Эксперименты","page":"experiments.html","group":"","on":"TRUE","private":""},
     {"id":"rules","title":"Правила","page":"rules.html","group":"","on":"TRUE","private":""},
