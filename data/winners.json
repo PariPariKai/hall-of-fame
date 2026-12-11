@@ -47,6 +47,7 @@
     {"nick":"Si_ve","prize":"Играть в игру на выбор","chance":"0.13","rank":"legendary","quote":"","date":"20.11.2026","unique":"FALSE","prize_image_url":"","id":"1da1b660"},
     {"nick":"fire6545","prize":"Оффнуть стрим пораньше","chance":"0.10","rank":"artifact","quote":"(оффнули на 2 часа раньше)","date":"18.11.2026","unique":"FALSE","prize_image_url":"","id":"d92f63ee"},
     {"nick":"assura2k","prize":"Добавить награду за баллы канала","chance":"0.3","rank":"artifact","quote":"Пока не решил","date":"20.11.2026","unique":"FALSE","prize_image_url":"","id":"1149d162"},
-    {"nick":"Kathran","prize":"Спец-стрим по теме от победителя","chance":"0.08","rank":"artifact","quote":"","date":"02.12.2026","unique":"FALSE","prize_image_url":"","id":"c6d12bf3"}
+    {"nick":"Kathran","prize":"Спец-стрим по теме от победителя","chance":"0.08","rank":"artifact","quote":"","date":"02.12.2026","unique":"FALSE","prize_image_url":"","id":"c6d12bf3"},
+    {"nick":"Rebel_dragons","prize":"Ещё счас стрима","chance":"0.7","rank":"epic","quote":"","date":"11.12.2026","unique":"FALSE","prize_image_url":"","id":"dbbc94bd"}
   ]
 }
