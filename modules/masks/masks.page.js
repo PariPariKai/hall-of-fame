@@ -737,10 +737,13 @@ function drawTrainFace(g, n, st) {
     g.strokeStyle = '#4a4744'; g.lineWidth = 6 * u;
     g.beginPath(); g.ellipse(x, ey, erx, ery, 0, 0, Math.PI * 2); g.stroke();
     if (bk > 0.05) { g.beginPath(); g.moveTo(x - erx * 0.98, Math.min(lid, ey + ery)); g.lineTo(x + erx * 0.98, Math.min(lid, ey + ery)); g.stroke(); }
-    // бровь: толстая дуга, на гудок поднимается
-    const by = 122 * u - st.brow * 28 * u;
+    // бровь: толстая дуга. up — вся вверх, dn — нахмурился (внутренний конец вниз, внешний чуть вверх),
+    // inn — «домиком» (внутренний конец вверх); без отдельных значений — по st.brow
+    const sd = s < 0 ? 'A' : 'B', up = st['browUp' + sd] ?? st.brow ?? 0, dn = st['browDn' + sd] || 0, inn = st['browIn' + sd] || 0;
+    const by = 122 * u - up * 30 * u;
+    const yIn = by + (14 + dn * 30 - inn * 22) * u, yOut = by + (8 - dn * 6 + inn * 6) * u, yMid = by - (18 - dn * 10) * u;
     g.strokeStyle = '#55524e'; g.lineWidth = 16 * u; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(c + s * 42 * u, by + 14 * u); g.quadraticCurveTo(c + s * 92 * u, by - 18 * u, c + s * 138 * u, by + 8 * u); g.stroke();
+    g.beginPath(); g.moveTo(c + s * 42 * u, yIn); g.quadraticCurveTo(c + s * 92 * u, yMid, c + s * 138 * u, yOut); g.stroke();
   }
   drawTrainMouth(g, c, u, st);
 }
@@ -1938,7 +1941,6 @@ async function main() {
           // (моргание по трекеру в очках и с камерой над монитором срабатывало и ложно, и мимо — стример решил убрать)
           const fs = tr.faceSt, kf = 1 - Math.exp(-sd * 25), C = THREE.MathUtils.clamp;
           const nvOn = nvLive(), bs = n => (nvOn ? nv.exp[n] : blend?.[n]) || 0;
-          const browT = nvOn ? C((bs('browInnerUpLeft') + bs('browInnerUpRight') + bs('browOuterUpLeft') + bs('browOuterUpRight')) / 2 / 0.45, 0, 1) : 0;
           // сам моргает каждые 7–12 с, моргание около 0,15 с
           if (t > tr.blinkAt + 0.15 || !tr.blinkAt) tr.blinkAt = (tr.blinkAt ? t : t + 2) + 7 + Math.random() * 5;
           const blinkT = t >= tr.blinkAt && t < tr.blinkAt + 0.15 ? 1 : 0;
@@ -1968,9 +1970,20 @@ async function main() {
           const ly = ((bs('eyeLookDownLeft') + bs('eyeLookDownRight')) - (bs('eyeLookUpLeft') + bs('eyeLookUpRight'))) / 2;
           fs.lookX += (C(lx * 1.6, -1, 1) - fs.lookX) * kf;
           fs.lookY += (C(ly * 1.6, -1, 1) - fs.lookY) * kf;
-          fs.brow += (Math.max(tr.lvl === 2 ? 1 : 0, browT) - fs.brow) * (1 - Math.exp(-sd * 10));
+          // брови: каждая своя (A — слева в кадре). up — вся бровь вверх, down — нахмурился (внутренний конец вниз),
+          // inner — «домиком» (внутренний конец вверх). У NVIDIA значения бровей слабые (подъём 0.1–0.35), отсюда большое усиление.
+          // На гудок обе брови вверх
+          const whistle = tr.lvl === 2 ? 1 : 0, bk = 1 - Math.exp(-sd * 14);
+          for (const [side, nm] of [['A', mSideR ? 'Right' : 'Left'], ['B', mSideR ? 'Left' : 'Right']]) {
+            const inn = nvOn ? bs('browInnerUp' + nm) : bs('browInnerUp'), out = bs('browOuterUp' + nm), dn = bs('browDown' + nm);
+            const upT = Math.max(whistle, C(((inn + out) / 2 - 0.03) / 0.22, 0, 1));
+            const dnT = C((dn - 0.05) / 0.3, 0, 1), inT = C((inn - out - 0.05) / 0.2, 0, 1) * (1 - whistle);
+            fs['browUp' + side] = (fs['browUp' + side] || 0) + (upT - (fs['browUp' + side] || 0)) * bk;
+            fs['browDn' + side] = (fs['browDn' + side] || 0) + (dnT - (fs['browDn' + side] || 0)) * bk;
+            fs['browIn' + side] = (fs['browIn' + side] || 0) + (inT - (fs['browIn' + side] || 0)) * bk;
+          }
           // перерисовка, только если лицо заметно изменилось
-          const key = [fs.blink, fs.smileA, fs.smileB, fs.round, fs.pucker, fs.frown, fs.stretch, fs.press, fs.side, fs.jaw, fs.smile, fs.lookX, fs.lookY, fs.brow].map(v => Math.round(v * 40)).join();
+          const key = [fs.browUpA, fs.browUpB, fs.browDnA, fs.browDnB, fs.browInA, fs.browInB, fs.blink, fs.smileA, fs.smileB, fs.round, fs.pucker, fs.frown, fs.stretch, fs.press, fs.side, fs.jaw, fs.smile, fs.lookX, fs.lookY].map(v => Math.round(v * 40)).join();
           if (key !== tr.drawn) { tr.drawn = key; drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
           // колёса крутятся, быстрее когда говоришь
           tr.spin += sd * (2 + tr.lvl * 3);
@@ -2088,7 +2101,7 @@ const hud = {
     this.$src.textContent = src;
     this.$face.textContent = e ? `челюсть ${f(g('jawOpen'))} · губа ${f((g('mouthLowerDownLeft') + g('mouthLowerDownRight')) / 2)} · улыбка ${f((g('mouthSmileLeft') + g('mouthSmileRight')) / 2)}` +
       ` · взгляд ←${f(g('eyeLookInLeft') + g('eyeLookOutRight'))} →${f(g('eyeLookOutLeft') + g('eyeLookInRight'))} ↓${f((g('eyeLookDownLeft') + g('eyeLookDownRight')) / 2)}` +
-      ` · брови ${f((g('browInnerUpLeft') + g('browInnerUpRight') + g('browOuterUpLeft') + g('browOuterUpRight') + 2 * g('browInnerUp')) / 2)}` +
+      ` · брови L ${f((g('browInnerUpLeft') + g('browOuterUpLeft')) / 2)} R ${f((g('browInnerUpRight') + g('browOuterUpRight')) / 2)} · хмурые ${f((g('browDownLeft') + g('browDownRight')) / 2)}` +
       ` · «о» ${f(g('mouthFunnel'))} · «у» ${f(g('mouthPucker'))} · грусть ${f((g('mouthFrownLeft') + g('mouthFrownRight')) / 2)}` +
       ` · вбок ${f(g('mouthRight') - g('mouthLeft'))} · поджал ${f((g('mouthPressLeft') + g('mouthPressRight')) / 2)}` : 'лица нет';
   },
