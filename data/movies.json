@@ -243,6 +243,7 @@
     {"id":"4659e229","nick":"steshabtw","title":"Se7en","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"739387f2","nick":"65_hamieav_shalom_66","title":"Основатель","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"a68fd4e2","nick":"65_hamieav_shalom_66","title":"Одиссея","year":"2014","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
-    {"id":"5df48c7f","nick":"SI_ve","title":"Барби: Мечты большого города","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
+    {"id":"5df48c7f","nick":"SI_ve","title":"Барби: Мечты большого города","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
+    {"id":"f19adb92","nick":"SI_ve","title":"Барби: Академия принцесс","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
   ]
 }
