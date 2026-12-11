@@ -686,6 +686,9 @@ async function handleMods(req, res, route) {
   return json(404, {error: 'Not found'});
 }
 
+// ---------- лицо NVIDIA для масок на вебку (face.js) ----------
+const face = require('./face')({log, readJSON, writeJSON, DATA, getConfig: () => config.face});
+
 let daOAuthState = null;
 const server = http.createServer(async (req, res) => {
   // Защита от DNS-rebinding и чужих сайтов: принимаем только наш localhost.
@@ -705,6 +708,7 @@ const server = http.createServer(async (req, res) => {
         return res.end();
       }
     }
+    if (url.pathname.startsWith('/api/face')) return await face.handle(req, res, route, modsCors(req), url);
     if (route === 'GET /api/events') {
       res.writeHead(200, {'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive'});
       res.write(`retry: 2000\ndata: ${JSON.stringify(snapshot())}\n\n`);

@@ -1080,13 +1080,19 @@ async function openSource() {
     return c;
   }
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
-  let video = await openCamera();
+  // ?cam=OBS Virtual — камера по части названия. Названия камер браузер отдаёт только после разрешения,
+  // поэтому сначала ищем сразу (в OBS разрешение уже есть) и не трогаем камеру по умолчанию:
+  // её может держать OBS (вебка в OBS, маски и трекер NVIDIA берут виртуальную камеру OBS)
   const want = (qs.get('cam') || '').toLowerCase();
-  if (want) {
-    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-    const hit = cams.find(d => d.label.toLowerCase().includes(want));
-    if (hit) { video.srcObject.getTracks().forEach(t => t.stop()); video = await openCamera(hit.deviceId); }
-  }
+  const find = async () => want && (await navigator.mediaDevices.enumerateDevices())
+    .find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(want));
+  let hit = await find();
+  if (hit) return openCamera(hit.deviceId);
+  let video = null, err = null;
+  try { video = await openCamera(); } catch (e) { err = e; }
+  hit = await find();
+  if (hit) { video?.srcObject.getTracks().forEach(t => t.stop()); return openCamera(hit.deviceId); }
+  if (!video) throw err;
   return video;
 }
 // что камера реально отдаёт: «1920×1080 @ 60»
