@@ -2,6 +2,7 @@
 // План и этапы: docs/MASKS.md
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 import { FaceLandmarker, ImageSegmenter, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs';
+import { connectNvidia, createFaceRig } from './face-rig.js?v=1';
 
 const MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
 const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
@@ -822,7 +823,7 @@ function buildTrain() {
   // лицо: диск дымовой коробки, обод, сама коробка и котёл назад
   const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = 512;
   const faceTex = new THREE.CanvasTexture(faceCv); faceTex.colorSpace = THREE.SRGBColorSpace;
-  const faceSt = { blink: 0, jaw: 0, smile: 0, lookX: 0, lookY: 0, brow: 0 };
+  const faceSt = { blink: 0, jaw: 0, smile: 0, lookX: 0, lookY: 0 };
   drawTrainFace(faceCv.getContext('2d'), 512, faceSt);
   add(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.8 }));
   // нос — круглая шишка посередине
@@ -895,7 +896,7 @@ function buildTrain() {
     puffs.push({ m, age: 1, life: 1, v: new THREE.Vector3(), r: 0.1 });
   }
   g.userData.noOcc = true;
-  g.userData.train = { face: faceCv.getContext('2d'), faceTex, faceSt, drawn: '', blinkAt: 0, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
+  g.userData.train = { face: faceCv.getContext('2d'), faceTex, rig: null, wheels, puffs, funnel: new THREE.Vector3(0, funnelY + 0.45, -0.27), cocks: [-1, 1].map(s => new THREE.Vector3(s * 0.75, beamY - 0.3, 0.1)), lvl: 0, next: 0, spin: 0 };
   return g;
 }
 
@@ -1366,58 +1367,18 @@ async function main() {
 
   // ---------- мимика от NVIDIA (через тот же мост) ----------
   // Мост запускает трекер NVIDIA Broadcast из VTube Studio и шлёт 53 выражения лица ~40 раз в секунду.
-  // Он точнее MediaPipe в моргании, взгляде и рте (очки, камера над монитором), поэтому мимика берётся от него.
+  // Он точнее MediaPipe в взгляде, рте и бровях (очки, камера над монитором), поэтому мимика берётся от него.
   // Где лицо в кадре (сетка, грим, предметы) — по-прежнему MediaPipe: он считает ровно по показанному кадру.
-  // Нет моста или трекера — всё от MediaPipe. ?nvidia=0 — не подключаться.
-  const NV_NAMES = ('browDownLeft browDownRight browInnerUpLeft browInnerUpRight browOuterUpLeft browOuterUpRight cheekPuffLeft cheekPuffRight ' +
-    'cheekSquintLeft cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeLookDownLeft eyeLookDownRight eyeLookInLeft eyeLookInRight ' +
-    'eyeLookOutLeft eyeLookOutRight eyeLookUpLeft eyeLookUpRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight ' +
-    'jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel ' +
-    'mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower ' +
-    'mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mouthSmileRight mouthStretchLeft mouthStretchRight ' +
-    'mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight').split(' ');
-  const nv = { status: qs.get('nvidia') === '0' ? 'off' : 'wait', detail: '', exp: {}, t: 0, fps: 0, cnf: 0 };
-  const nvLive = () => performance.now() - nv.t < 400;
-  if (qs.get('bridge') !== '0' && qs.get('nvidia') !== '0' && typeof EventSource !== 'undefined') {
-    const cam = source_?.srcObject?.getVideoTracks?.()[0]?.label || '';
-    const es = new EventSource(BRIDGE + '/api/face/events?cam=' + encodeURIComponent(cam));
-    es.addEventListener('status', e => { try { Object.assign(nv, JSON.parse(e.data)); } catch (err) {} });
-    es.addEventListener('face', e => {
-      let d; try { d = JSON.parse(e.data); } catch (err) { return; }
-      NV_NAMES.forEach((n, i) => { nv.exp[n] = d.exp[i] || 0; });
-      nv.t = performance.now(); nv.fps = d.fps; nv.cnf = d.cnf; nv.status = 'on';
-      // зазор между губами по 126 точкам NVIDIA (кадр в пикселях: [W, H, x0, y0, ...]): середина нижней внутренней губы
-      // (115–117) минус верхней (111–113), делённое на ширину лица (крайние точки овала 0 и 32).
-      // Чувствительнее выражений: на разговоре выражения рта почти нули, а зазор 0.02–0.05 (покой 0.01, широко 0.2)
-      const p = d.pts;
-      if (p && p.length >= 254) {
-        const X = i => p[2 + i * 2], Y = i => p[3 + i * 2];
-        const fw = Math.hypot(X(32) - X(0), Y(32) - Y(0));
-        if (fw > 1) nv.gap = Math.max(0, (Y(115) + Y(116) + Y(117) - Y(111) - Y(112) - Y(113)) / 3 / fw);
-      }
-    });
-    es.onerror = () => { if (es.readyState !== EventSource.OPEN) { nv.status = 'nobridge'; nv.detail = 'Мост не отвечает'; } };
-  }
-  // NVIDIA_FLIP_X: у NVIDIA и MediaPipe «левый» глаз может быть с разных сторон — проверено вживую, см. docs/MASKS.md
+  // Нет моста или трекера — всё от MediaPipe. ?nvidia=0 — не подключаться. Подробности — face-rig.js
+  const nv = connectNvidia({ bridge: BRIDGE, cam: source_?.srcObject?.getVideoTracks?.()[0]?.label || '',
+    enabled: qs.get('bridge') !== '0' && qs.get('nvidia') !== '0' });
+  // ?nvflip=1 / ?nvside=1: если у NVIDIA взгляд или стороны рта вышли наоборот (вживую проверено — не нужно)
   const NV_FLIP_X = qs.get('nvflip') === '1' ? -1 : 1, NV_FLIP_SIDE = qs.get('nvside') === '1' ? -1 : 1;
-  // открытость рта по NVIDIA в единицах MediaPipe (зазор губ / ширина лица): по точкам губ, а если их нет — по челюсти и нижней губе
-  const nvMouth = () => Math.max((nv.gap || 0) * 1.2, 0.2 * Math.max(nv.exp.jawOpen,
-    (nv.exp.mouthLowerDownLeft + nv.exp.mouthLowerDownRight) / 2 * 0.8 + (nv.exp.mouthUpperUpLeft + nv.exp.mouthUpperUpRight) / 2 * 0.3));
-  // открытость рта в тех же единицах, что расстояние между губами / ширина лица у MediaPipe (0.05 — говорит, 0.13 — широко)
-  const mouthOpen = faceW => window.masks._mouth ?? (nvLive() ? nvMouth()
-    : Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW);
-  function nvText() {
-    if (nvLive()) return `мимика NVIDIA ${nv.fps} к/с · зазор губ ${(nv.gap || 0).toFixed(3)}`;
-    const why = { off: 'выключен', wait: 'жду мост', nobridge: 'нет моста', starting: 'запускается', samecam: 'та же камера',
-      busy: 'занят VTube Studio', camerabusy: 'камера занята', nocamera: 'нет камеры', notfound: 'не найден', noface: 'не видит лицо', stopped: 'закрылся' }[nv.status] || nv.status;
-    return `мимика MediaPipe (NVIDIA: ${why})`;
-  }
-  // «Нейтральное лицо»: трекер запоминает текущее лицо как спокойное (смотришь в монитор, рот закрыт); мост сохраняет
-  window.masks.nvCalibrate = async () => {
-    const r = await fetch(BRIDGE + '/api/face/calibrate', { method: 'POST', headers: { 'X-Pain-Bridge': '1' } });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'не вышло');
-  };
+  // раскрытие рта по MediaPipe: расстояние между губами / ширина лица (0.05 — говорит, 0.13 — широко)
+  const mpMouth = faceW => Math.hypot(pts[13 * 3] - pts[14 * 3], pts[13 * 3 + 1] - pts[14 * 3 + 1]) / faceW;
+  // то же с учётом NVIDIA и ручной подстановки window.masks._mouth (для проверки)
+  const mouthOpen = faceW => window.masks._mouth ?? (nv.live() ? nv.mouth() : mpMouth(faceW));
+  window.masks.nvCalibrate = () => nv.calibrate();
   window.masks._nv = nv;
 
   // ---------- кадр ----------
@@ -1937,54 +1898,11 @@ async function main() {
           // рот: 1 — говорит (пыхтит чаще), 2 — широко открыт (гудок)
           const mo = mouthOpen(faceW);
           tr.lvl = mo > (tr.lvl === 2 ? 0.1 : 0.13) ? 2 : mo > (tr.lvl >= 1 ? 0.035 : 0.05) ? 1 : 0;
-          // нарисованное лицо повторяет стримера: рот, улыбка, взгляд, брови. Моргает Томас сам
-          // (моргание по трекеру в очках и с камерой над монитором срабатывало и ложно, и мимо — стример решил убрать)
-          const fs = tr.faceSt, kf = 1 - Math.exp(-sd * 25), C = THREE.MathUtils.clamp;
-          const nvOn = nvLive(), bs = n => (nvOn ? nv.exp[n] : blend?.[n]) || 0;
-          // сам моргает каждые 7–12 с, моргание около 0,15 с
-          if (t > tr.blinkAt + 0.15 || !tr.blinkAt) tr.blinkAt = (tr.blinkAt ? t : t + 2) + 7 + Math.random() * 5;
-          const blinkT = t >= tr.blinkAt && t < tr.blinkAt + 0.15 ? 1 : 0;
-          // закрывается быстро, открывается чуть мягче
-          fs.blink += (blinkT - fs.blink) * (blinkT > fs.blink ? 1 - Math.exp(-sd * 60) : 1 - Math.exp(-sd * 30));
-          // NVIDIA: рот открывается уже на разговоре (зазор 0.015 → закрыт, 0.11 → полностью)
-          const jawT = window.masks._mouth == null && nvOn ? C((mo - 0.015) / 0.095, 0, 1) : C((mo - 0.03) / 0.17, 0, 1);
-          fs.jaw += (jawT - fs.jaw) * (1 - Math.exp(-sd * 35));
-          const smile = (bs('mouthSmileLeft') + bs('mouthSmileRight')) / 2;
-          fs.smile += ((nvOn ? C((smile - 0.15) / 0.45, 0, 1) : C((smile - 0.25) / 0.5, 0, 1)) - fs.smile) * kf;
-          // форма рта: каждый уголок улыбки свой, «о», «у», грусть, растяжение, рот вбок, поджатые губы
-          // (сторона кадра — как у глаз: правая сторона стримера в незеркальном кадре слева)
-          const mSideR = (MIRROR ? -1 : 1) * (nvOn ? NV_FLIP_SIDE : 1) > 0;
-          const smT = v => nvOn ? C((v - 0.15) / 0.45, 0, 1) : C((v - 0.25) / 0.5, 0, 1);
-          const sL = smT(bs('mouthSmileLeft')), sR = smT(bs('mouthSmileRight'));
-          const avg2 = n => (bs(n + 'Left') + bs(n + 'Right')) / 2;
-          const glide = (k, v) => { fs[k] = (fs[k] || 0) + (v - (fs[k] || 0)) * kf; };
-          glide('smileA', mSideR ? sR : sL); glide('smileB', mSideR ? sL : sR);
-          glide('round', C((bs('mouthFunnel') - 0.1) / 0.4, 0, 1));
-          glide('pucker', C((bs('mouthPucker') - 0.15) / 0.45, 0, 1));
-          glide('frown', C((avg2('mouthFrown') - 0.1) / 0.4, 0, 1));
-          glide('stretch', C((avg2('mouthStretch') - 0.1) / 0.4, 0, 1));
-          glide('press', C((avg2('mouthPress') + (bs('mouthRollLower') + bs('mouthRollUpper')) / 2 - 0.2) / 0.5, 0, 1));
-          // mouthLeft/Right — сдвиг рта; в кадре знак как у взгляда
-          glide('side', C((bs('mouthRight') - bs('mouthLeft')) * 2, -1, 1) * (mSideR ? 1 : -1));
-          const lx = ((bs('eyeLookOutLeft') - bs('eyeLookInLeft')) + (bs('eyeLookInRight') - bs('eyeLookOutRight'))) / 2 * (MIRROR ? 1 : -1) * (nvOn ? NV_FLIP_X : 1);
-          const ly = ((bs('eyeLookDownLeft') + bs('eyeLookDownRight')) - (bs('eyeLookUpLeft') + bs('eyeLookUpRight'))) / 2;
-          fs.lookX += (C(lx * 1.6, -1, 1) - fs.lookX) * kf;
-          fs.lookY += (C(ly * 1.6, -1, 1) - fs.lookY) * kf;
-          // брови: каждая своя (A — слева в кадре). up — вся бровь вверх, down — нахмурился (внутренний конец вниз),
-          // inner — «домиком» (внутренний конец вверх). У NVIDIA значения бровей слабые (подъём 0.1–0.35), отсюда большое усиление.
-          // На гудок обе брови вверх
-          const whistle = tr.lvl === 2 ? 1 : 0, bk = 1 - Math.exp(-sd * 14);
-          for (const [side, nm] of [['A', mSideR ? 'Right' : 'Left'], ['B', mSideR ? 'Left' : 'Right']]) {
-            const inn = nvOn ? bs('browInnerUp' + nm) : bs('browInnerUp'), out = bs('browOuterUp' + nm), dn = bs('browDown' + nm);
-            const upT = Math.max(whistle, C(((inn + out) / 2 - 0.03) / 0.22, 0, 1));
-            const dnT = C((dn - 0.05) / 0.3, 0, 1), inT = C((inn - out - 0.05) / 0.2, 0, 1) * (1 - whistle);
-            fs['browUp' + side] = (fs['browUp' + side] || 0) + (upT - (fs['browUp' + side] || 0)) * bk;
-            fs['browDn' + side] = (fs['browDn' + side] || 0) + (dnT - (fs['browDn' + side] || 0)) * bk;
-            fs['browIn' + side] = (fs['browIn' + side] || 0) + (inT - (fs['browIn' + side] || 0)) * bk;
-          }
-          // перерисовка, только если лицо заметно изменилось
-          const key = [fs.browUpA, fs.browUpB, fs.browDnA, fs.browDnB, fs.browInA, fs.browInB, fs.blink, fs.smileA, fs.smileB, fs.round, fs.pucker, fs.frown, fs.stretch, fs.press, fs.side, fs.jaw, fs.smile, fs.lookX, fs.lookY].map(v => Math.round(v * 40)).join();
-          if (key !== tr.drawn) { tr.drawn = key; drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
+          // нарисованное лицо повторяет стримера: рот, улыбка, взгляд, брови (шаблон мимики — face-rig.js).
+          // Моргает Томас сам: по трекеру в очках выходило и ложно, и мимо — стример решил убрать
+          tr.rig ??= createFaceRig({ nv, mirror: MIRROR, flipX: NV_FLIP_X, flipSide: NV_FLIP_SIDE, blink: 'auto' });
+          const fs = tr.rig.update({ blend, open: mpMouth(faceW), mouth: window.masks._mouth ?? null, t, dt, browsUp: tr.lvl === 2 ? 1 : 0 });
+          if (tr.rig.changed()) { drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
           // колёса крутятся, быстрее когда говоришь
           tr.spin += sd * (2 + tr.lvl * 3);
           for (const w of tr.wheels) w.rotation.x = -tr.spin;
@@ -2037,7 +1955,7 @@ async function main() {
 
     applyCrop(dt);
     renderer.render(scene, camera);
-    hud.face(nvText(), nvLive() ? nv.exp : blend);
+    hud.face(nv.text(), nv.live() ? nv.exp : blend);
     hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
   }
 
