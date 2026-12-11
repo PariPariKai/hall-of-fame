@@ -760,7 +760,8 @@ function drawTrainMouth(g, c, u, st) {
   const mx = c + (st.side || 0) * 40 * u, my = 360 * u;
   // спокойный рот — почти прямая линия, открытый без улыбки — овал; улыбка только от улыбки стримера
   // ширина: улыбка и растяжение шире, «о» и «у» уже, открытый рот без улыбки чуть уже
-  const mw = (72 + sm * 45 + stretch * 35 - jaw * 18 * (1 - sm) - round * 35 - pucker * 20) * u;
+  // не уже 24: при «о» + «у» + широко открытом рте ширина уходила в минус, ellipse падал и вешал страницу (эфир 2026-12-11)
+  const mw = Math.max(24, 72 + sm * 45 + stretch * 35 - jaw * 18 * (1 - sm) - round * 35 - pucker * 20) * u;
   // уголки: вверх от улыбки (каждый свой), вниз от грусти
   const liftA = (smA * 30 - frown * 28) * u, liftB = (smB * 30 - frown * 28) * u;
   // прогиб линии губ: улыбка — чашка вниз, грусть — арка вверх, спокойно — чуть-чуть
@@ -1918,7 +1919,8 @@ async function main() {
           // Моргает Томас сам: по трекеру в очках выходило и ложно, и мимо — стример решил убрать
           tr.rig ??= createFaceRig({ nv, mirror: MIRROR, flipX: NV_FLIP_X, flipSide: NV_FLIP_SIDE, blink: 'auto' });
           const fs = tr.rig.update({ blend, open: mpMouth(faceW), mouth: window.masks._mouth ?? null, t, dt, browsUp: tr.lvl === 2 ? 1 : 0 });
-          if (tr.rig.changed()) { drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
+          // перерисовка лица не чаще 30 раз в секунду: мимика NVIDIA шумит и меняется почти каждый кадр
+          if (t - (tr.drawnAt || 0) > 1 / 30 && tr.rig.changed()) { tr.drawnAt = t; drawTrainFace(tr.face, 512, fs); tr.faceTex.needsUpdate = true; }
           // колёса крутятся, быстрее когда говоришь
           tr.spin += sd * (2 + tr.lvl * 3);
           for (const w of tr.wheels) w.rotation.x = -tr.spin;
@@ -1982,7 +1984,12 @@ async function main() {
     // если камера встала (нет кадров), всё равно дорисовываем исчезновение маски
     setInterval(() => { if (performance.now() - lastFrame > 250) frame(performance.now()); }, 250);
   } else {
-    const tick = now => { frame(now); requestAnimationFrame(tick); };
+    // ошибка в одном кадре не должна останавливать страницу: кадр пропускается, цикл живёт
+    let errAt = 0;
+    const tick = now => {
+      requestAnimationFrame(tick);
+      try { frame(now); } catch (e) { if (now - errAt > 5000) { errAt = now; console.error('кадр:', e); } }
+    };
     requestAnimationFrame(tick);
   }
 
