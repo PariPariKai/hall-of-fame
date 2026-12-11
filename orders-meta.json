@@ -803,6 +803,36 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10900341/d0ac9528-f093-4a15-9a8f-c27dcd36ca31/600x900",
       "source": "kinopoisk"
     },
+    "movies|зеркала": {
+      "list": "movies",
+      "title": "Зеркала",
+      "checked": "2026-12-11T16:48:35.820Z",
+      "found": true,
+      "kp": "263447",
+      "url": "https://www.kinopoisk.ru/film/263447/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/0c10db94-d416-4a9a-8757-b7d13719f425/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|эйс вентура": {
+      "list": "movies",
+      "title": "Эйс Вентура",
+      "checked": "2026-12-11T16:48:40.926Z",
+      "found": true,
+      "kp": "260988",
+      "url": "https://www.kinopoisk.ru/film/260988/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/4dd084ba-3b7c-46f0-a2a3-cc9519771d4b/600x900",
+      "source": "kinopoisk"
+    },
+    "movies|эйс вентура 2": {
+      "list": "movies",
+      "title": "Эйс Вентура 2",
+      "checked": "2026-12-11T16:48:44.948Z",
+      "found": true,
+      "kp": "3679",
+      "url": "https://www.kinopoisk.ru/film/3679/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/4e85be04-4fa5-488e-a4c5-2b57d90ad7ac/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
