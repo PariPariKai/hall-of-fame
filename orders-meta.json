@@ -783,6 +783,16 @@
       "found": false,
       "year": 2014
     },
+    "movies|барби: мечты большого города": {
+      "list": "movies",
+      "title": "Барби: Мечты большого города",
+      "checked": "2026-12-11T16:47:07.345Z",
+      "found": true,
+      "kp": "4543775",
+      "url": "https://www.kinopoisk.ru/film/4543775/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10671298/f5e3bfc6-de11-4917-9840-cd22a96aace6/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
