@@ -1338,7 +1338,7 @@ async function main() {
     if (name !== 'none' && sec > 0) { offAt = Date.now() + sec * 1000; offTimer = setTimeout(() => set('none'), sec * 1000); }
     hud.sync();
   }
-  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs, props }) };
+  window.masks = { set, list: () => Object.keys(MASKS), get current() { return want; }, _debug: () => ({ cur, fade, presence, rotMode, rotDeg, rotKnown, W, H, bg: bgU, fireballs, props, source: source_ }) };
   if (qs.get('time')) set(cur, +qs.get('time'));
 
   // ---------- маски с хаос-рулетки ----------
@@ -1501,9 +1501,18 @@ async function main() {
     else if (deg === 180) ctx.setTransform(-1, 0, 0, -1, w, h);
     else if (deg === 270) ctx.setTransform(0, -1, 1, 0, 0, h);
     else ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(source, 0, 0);
+    const [sw, sh] = frameSize();
+    ctx.drawImage(source, 0, 0, sw, sh);
   }
-  const rotSize = deg => { const [sw, sh] = srcSize(source); return deg % 180 ? [sh, sw] : [sw, sh]; };
+  // Кадр в работе не больше 1920 по длинной стороне (?maxres=N). Виртуальная камера OBS отдаёт разрешение
+  // вывода OBS (у стримера 2560×1440): лишние пиксели только съедают кадры в секунду, а на малой частоте
+  // MediaPipe теряет лицо на резких движениях (замер: 60 к/с — потерь нет, 30 — 6%, 20 — 32%)
+  const MAX_RES = +qs.get('maxres') || 1920;
+  const frameSize = () => {
+    const [sw, sh] = srcSize(source), k = Math.min(1, MAX_RES / Math.max(sw, sh, 1));
+    return [Math.round(sw * k), Math.round(sh * k)];
+  };
+  const rotSize = deg => { const [sw, sh] = frameSize(); return deg % 180 ? [sh, sw] : [sw, sh]; };
   function drawFrame() {
     const [w, h] = rotSize(rotDeg);
     if (!w || !h) return false;
@@ -1573,6 +1582,7 @@ async function main() {
     if (dt > 0) fps += (1 / dt - fps) * 0.1;
     if (!drawFrame()) return;
     const st = detect(now, dt);
+    window.masks._onFrame?.(st, raw, pts, source_?.currentTime);   // для замеров отставания (см. docs/MASKS.md)
     presence += ((st === 'ok' ? 1 : 0) - presence) * Math.min(1, dt * (st === 'ok' ? 10 : 4));
 
     // смена маски: старая гаснет, новая проявляется
@@ -1962,7 +1972,7 @@ async function main() {
     applyCrop(dt);
     renderer.render(scene, camera);
     hud.face(nv.text(), nv.live() ? nv.exp : blend);
-    hud.stat(fps, detMs, st, `${camMode()} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
+    hud.stat(fps, detMs, st, `${camMode()} · в работе ${W}×${H} · поворот ${rotDeg}°${rotMode === 'auto' ? ' (авто)' : ''}${segmenter && bgU.hasSeg.value && (gMode !== 'none' || mMix > 0) ? ` · фон ${segMs.toFixed(1)} мс` : ''}`);
   }
 
   // кадр по приходу нового кадра камеры, иначе по экрану
