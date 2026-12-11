@@ -734,7 +734,71 @@ const viewersSection = {
   filters: [{ id: 'all', label: 'Все', fn: () => true }, { id: 'noava', label: 'Без аватарки', fn: it => !it.avatar_url }],
   sorts: [{ id: 'title', label: 'А–Я', fn: (a, b) => a.nick.localeCompare(b.nick) }, { id: 'order', label: 'Как добавлены', fn: null }],
   match: (it, q) => low(it.nick).includes(q) || low(it.steam_nick).includes(q),
+  panel: renamePanel,
 };
+
+// ===================== смена ника =====================
+// Зритель сменил ник на Twitch (или ник вписали с опечаткой) — переносим всё на новый:
+// заказы, победы, билеты, приговоры и карточку зрителя. Если новый ник уже есть — сливаем в одного.
+const NICK_FILES = [
+  ['movies', 'data/movies.json', 'Фильмы'], ['anime', 'data/anime.json', 'Аниме'], ['series', 'data/series.json', 'Сериалы'],
+  ['games', 'data/games.json', 'Игры'], ['winners', 'data/winners.json', 'Зал славы'], ['tickets', 'data/tickets.json', 'Билеты'],
+  ['punishments', 'data/punishments.json', 'Приговоры'], ['viewers', 'data/viewers.json', 'Зрители'],
+];
+// Несколько записей одного ника после слияния → одна: у зрителя пустые поля берём у дубля, билеты складываем
+function mergeDupes(id, data, nick) {
+  const same = data.items.filter(x => low(x.nick) === low(nick));
+  if (same.length < 2 || (id !== 'viewers' && id !== 'tickets')) return;
+  const keep = same[0];
+  same.slice(1).forEach(x => {
+    if (id === 'tickets') ['silver', 'gold'].forEach(k => { keep[k] = String((parseInt(keep[k], 10) || 0) + (parseInt(x[k], 10) || 0)); });
+    else Object.keys(x).forEach(k => { if (k !== 'id' && !String(keep[k] || '').trim() && String(x[k] || '').trim()) keep[k] = x[k]; });
+  });
+  data.items = data.items.filter(x => x === keep || !same.includes(x));
+}
+async function renameNick(from, to, btn, intro) { // intro — из карточки зрителя: молча, если переносить нечего
+  from = from.trim(); to = to.trim();
+  if (!from || !to) return toast('Впиши старый и новый ник', true);
+  if (from === to) return toast('Ники одинаковые, менять нечего', true);
+  const hit = x => low(x.nick) === low(from) && x.nick !== to;
+  btn.disabled = true;
+  try {
+    for (const [id, path] of NICK_FILES) if (!files[id]) files[id] = await readFile(path);
+    const found = NICK_FILES.map(([id, path, label]) => ({ id, path, label, n: items(id).filter(hit).length })).filter(f => f.n);
+    if (!found.length) return intro ? null : toast(`Ник «${from}» нигде не найден`, true);
+    if (!confirm(`${intro || ''}«${from}» → «${to}»\n\n${found.map(f => `${f.label}: ${f.n}`).join('\n')}\n\nЕсли «${to}» уже есть, всё сольётся в одного зрителя. Переименовать?`)) return;
+    for (const f of found) {
+      files[f.id] = await writeFile(f.path, files[f.id], data => {
+        data.items.forEach(x => { if (hit(x)) x.nick = to; });
+        mergeDupes(f.id, data, to);
+      }, `${f.label}: ник «${from}» → «${to}»`);
+    }
+    render();
+    toast(`Готово: «${from}» теперь «${to}». На сайте примерно через минуту.`);
+  } catch (err) {
+    console.error(err);
+    toast(err.message + ' Часть файлов могла уже переименоваться: запусти ещё раз, доделает остальное.', true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+function renamePanel(sec, box) {
+  $('panel-title').innerHTML = icon('pencil') + 'Сменить ник';
+  const keep = id => esc((box.querySelector('#rn-' + id) || {}).value || ''); // панель перерисовывается при поиске — не теряем введённое
+  box.innerHTML = `<div class="quick">
+      <label class="field"><span>Старый ник</span><input class="inp" id="rn-from" list="nicks" autocomplete="off" value="${keep('from')}" placeholder="Как записан сейчас"></label>
+      <label class="field"><span>Новый ник</span><input class="inp" id="rn-to" list="nicks" autocomplete="off" value="${keep('to')}" placeholder="Как теперь на Twitch"></label>
+      <button type="button" class="btn btn--solid" id="rn-go">${icon('check')}Переименовать везде</button>
+    </div>
+    <p class="hint-inline" style="margin-top:10px">Заказы, победы, билеты, приговоры и карточка зрителя переедут на новый ник. Если новый ник уже есть, всё сольётся в одного. Регистр букв не важен.</p>`;
+  $('rn-go').addEventListener('click', e => renameNick($('rn-from').value, $('rn-to').value, e.currentTarget));
+}
+// Ник с другим регистром букв (SI_ve / Si_ve) → как уже записан у зрителя или в разделе, чтобы не плодить дублей
+function canonNick(nick, sec) {
+  const pool = items('viewers').concat(items(sec.id));
+  const known = pool.find(x => x.nick === nick) || pool.find(x => x.nick && low(x.nick) === low(nick));
+  return known ? known.nick : nick;
+}
 
 // ===================== зал славы и призы =====================
 const RANKS = [['artifact', 'Артефакт'], ['legendary', 'Легендарный'], ['epic', 'Эпический']];
@@ -1955,6 +2019,7 @@ form.addEventListener('submit', async e => {
   e.preventDefault();
   const { sec, it } = editing;
   const vals = Object.fromEntries(sec.fields.map(f => [f.k, readField(form, f)]));
+  sec.fields.forEach(f => { if (f.type === 'nick' && vals[f.k]) vals[f.k] = canonNick(vals[f.k], sec); });
   if (sec.normalize) sec.normalize(vals, it);
   const name = sec.title(vals);
   const ok = await save(sec, it ? `правка «${name}»` : `новая запись «${name}»`, data => {
@@ -1962,6 +2027,8 @@ form.addEventListener('submit', async e => {
     else data.items.push(blankItem(data, vals));
   }, [$('ed-save'), $('ed-delete')]);
   if (ok) closeEditor();
+  // Поменяли ник в карточке зрителя — предлагаем перенести на него и заказы
+  if (ok && sec.id === 'viewers' && it && it.nick !== vals.nick) renameNick(it.nick, vals.nick, $('ed-save'), 'Ник зрителя сменён. Перенести на новый ник и остальное?\n\n');
 });
 $('ed-delete').addEventListener('click', async () => {
   const { sec, it } = editing;
