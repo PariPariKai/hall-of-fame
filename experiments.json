@@ -1,5 +1,5 @@
 {
-  "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github (логотип облака), links[].size — размер на кнопке; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
+  "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
   "experiments": [
     {
       "id": "clip-factory",
@@ -35,7 +35,7 @@
       "id": "streamfit",
       "title": "StreamFit",
       "kind": "tool",
-      "status": "soon",
+      "status": "done",
       "date": "2026-11-18",
       "ai": [
         "Claude Opus 5.5"
@@ -48,19 +48,20 @@
       "summary": "Стример включил фильм 21:9, а стримит 16:9. Фу! А у тебя широкий монитор. StreamFit решает проблему! 1 клик, и фильм на ВЕСЬ ЭКРАН! Лимит 720p из-за какашек в галстуках? Уберём! Смотри хоть 2K, хоть 4K, зависит от стримера.",
       "features": [
         "Стример отзеркалил картинку? Развернём обратно",
-        "Масштаб запоминается для каждого канала",
-        "Alt+W - фильм на весь экран, Alt+M - анти-зеркало",
-        "Twitch, YouTube и Kick"
+        "Кадр не тот? Двигай и масштабируй вручную, всё запомнится для канала",
+        "Alt+W - фильм на весь экран, Alt+M - анти-зеркало, Alt+↑/↓ - масштаб",
+        "Twitch, YouTube и Kick, сам понимает, где ты"
       ],
       "requirements": [
-        "Бесплатно и без регистрации",
+        "Бесплатно, без регистрации и рекламы. Настройки живут только в твоём браузере",
         "Chrome, Brave, Яндекс Браузер, Edge или Opera"
       ],
       "links": [
         {
           "type": "download",
-          "label": "Добавить в браузер",
-          "url": ""
+          "host": "chrome",
+          "label": "Добавить в Chrome",
+          "url": "https://chromewebstore.google.com/detail/streamfit/gialhmgbaijleoamfkbgknjofgpidjbo"
         }
       ]
     },
