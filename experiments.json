@@ -1,5 +1,5 @@
 {
-  "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
+  "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; links[].browsers = edge|brave|yandex|opera — логотипы, выезжают при наведении; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
   "experiments": [
     {
       "id": "clip-factory",
@@ -60,8 +60,14 @@
         {
           "type": "download",
           "host": "chrome",
-          "label": "Добавить в Chrome",
-          "url": "https://chromewebstore.google.com/detail/streamfit/gialhmgbaijleoamfkbgknjofgpidjbo"
+          "label": "Добавить в браузер",
+          "url": "https://chromewebstore.google.com/detail/streamfit/gialhmgbaijleoamfkbgknjofgpidjbo",
+          "browsers": [
+            "edge",
+            "brave",
+            "yandex",
+            "opera"
+          ]
         }
       ]
     },

@@ -21,6 +21,14 @@ const LINKS = {
   page:     {icon: 'external', label: 'Открыть'},
 };
 // Облака для кнопок скачивания: логотип + название. host в experiments.json: gdrive | yadisk | itch | github | chrome
+// Браузеры на Chromium для кнопки расширения: links[].browsers = ['edge', 'brave', 'yandex', 'opera']
+const BROWSERS = {
+  edge: {name: 'Microsoft Edge', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0c74d5"/><path d="M3.2 15.6C4.4 10 9.6 7.4 13.6 8.6c3.2 1 4.6 3.6 3.6 5.6-.8 1.6-3.4 1.8-5.4 1-1.6-.6-2.2-2-1.4-3.2-3 .6-4.4 3.6-3.4 6.2C5.6 17.4 4 16.6 3.2 15.6Z" fill="#3fd34a"/></svg>'},
+  brave: {name: 'Brave', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7.5 3 4 6.5l.6 2-.6 1.6 2.4 8.4L12 22l5.6-3.5L20 10.1l-.6-1.6.6-2L16.5 3Z" fill="#fb542b"/><path d="M8.6 9.4 12 8l3.4 1.4-1 3.2-2.4 3-2.4-3Z" fill="#fff"/></svg>'},
+  yandex: {name: 'Яндекс Браузер', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fc3f1d"/><path d="M13.2 6.5h-1.3c-2.2 0-3.5 1.2-3.5 3.1 0 1.6.8 2.5 2.3 3.5L8.3 17.5h1.9l2.4-4h.6v4h1.7v-11Zm-.9 5.7h-.5c-1.2 0-1.8-.8-1.8-2.4s.7-2.1 1.8-2.1h.5Z" fill="#fff"/></svg>'},
+  opera: {name: 'Opera', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.5" ry="10" fill="#ff1b2d"/><ellipse cx="12" cy="12" rx="4.2" ry="7.4" fill="#fff"/></svg>'},
+};
+
 const HOSTS = {
   gdrive: {name: 'Google Диск', logo: '<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.5l5.85 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>'},
   itch: {name: 'itch.io', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#fa5c5c"/><path d="M5 9.5 6.5 5h11L19 9.5a1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 1-3.5 0Z" fill="#fff"/><path d="M6.5 12.2v6.3h11v-6.3" fill="#fff"/><circle cx="10" cy="15.3" r="1.1" fill="#fa5c5c"/><circle cx="14" cy="15.3" r="1.1" fill="#fa5c5c"/></svg>'},
@@ -130,6 +138,13 @@ function buildCard(x) {
       else a.append(iconEl(def.icon));
       a.append(l.label || (host ? `${def.label} · ${host.name}` : def.label));
       if (l.size) a.append(el('span', 'btn__size', '· ' + l.size));
+      const br = (Array.isArray(l.browsers) ? l.browsers : []).filter(k => BROWSERS[k]);
+      if (br.length) {
+        const row = el('span', 'btn__browsers');
+        br.forEach(k => { const m = el('span', 'btn__logo btn__logo--mini'); m.title = BROWSERS[k].name; m.innerHTML = BROWSERS[k].logo; row.append(m); });
+        a.append(row);
+        a.title = 'Chrome, ' + br.map(k => BROWSERS[k].name).join(', ');
+      }
       if (!ready) a.append(el('span', 'btn__size', '· скоро'));
       if (ready) {
         a.href = l.url;
