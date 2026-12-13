@@ -1089,6 +1089,18 @@ async function openSource() {
     .find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(want));
   let hit = await find();
   if (hit) return openCamera(hit.deviceId);
+  // названия уже видны (разрешение есть, как в OBS), а нужной камеры нет — ждём её и НЕ берём камеру по умолчанию:
+  // иначе после перезагрузки страница хватает настоящую вебку раньше OBS и держит её (в OBS чёрный экран)
+  const labels = async () => (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput' && d.label);
+  if (want && await labels()) {
+    for (let i = 0; !hit; i++) {
+      say(`Жду камеру «${qs.get('cam')}». Если это виртуальная камера OBS — запусти её`);
+      await new Promise(r => setTimeout(r, 1000));
+      hit = await find();
+    }
+    say('');
+    return openCamera(hit.deviceId);
+  }
   let video = null, err = null;
   try { video = await openCamera(); } catch (e) { err = e; }
   hit = await find();
