@@ -2314,6 +2314,27 @@
    "benchedAt": null,
    "rolls": 5,
    "lastRoll": 1797180383456
+  },
+  {
+   "id": "cmxqpay0ftree",
+   "text": "Повесить свой шарик на ёлку",
+   "rarity": "epic",
+   "group": null,
+   "kind": "reward",
+   "target": "viewer",
+   "weight": 1,
+   "active": true,
+   "pinned": false,
+   "pausedByGroup": false,
+   "durationSec": 0,
+   "mask": "",
+   "tags": [],
+   "note": "Шарик с аватаркой на ёлке на стриме. Вешаю в админке, вкладка Ёлка",
+   "createdAt": 1797460048815,
+   "activatedAt": 1797460048815,
+   "benchedAt": null,
+   "rolls": 0,
+   "lastRoll": null
   }
  ],
  "history": [
@@ -3027,5 +3048,5 @@
   "ids": []
  },
  "lastBackup": null,
- "savedAt": 1797434103150
+ "savedAt": 1797460048815
 }
