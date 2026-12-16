@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=25"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=26"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -341,7 +341,7 @@
   if (SEASON !== 'winter' || !window.siteSeason) return;
   // оверлеи для OBS — без зимы: страницы без меню и прозрачный фон (cards.html?stream&bg=transparent)
   if ((me && me.dataset.nav === 'off') || /[?&]bg=transparent\b/.test(location.search)) return;
-  const css = '<link rel="stylesheet" href="core/winter.css?v=2">';
+  const css = '<link rel="stylesheet" href="core/winter.css?v=3">';
   // Пока страница грузится — синхронно, чтобы не мелькнули старые цвета
   if (document.readyState === 'loading') document.write(css);
   else document.head.insertAdjacentHTML('beforeend', css);
@@ -373,14 +373,17 @@
           const ang = Math.atan2(ny * 0.8 + 0.45, nx * 0.8) * 180 / Math.PI - 90;
           const ci = k % LIGHT_COLORS.length, c = LIGHT_COLORS[ci], spark = k % 4 === 3;
           const style = `animation-delay:${f1(-(k * 0.23) - (spark ? Math.random() * 2 : 0))}s` + (spark ? `;animation-duration:${f1(1.5 + Math.random())}s` : '');
-          bulbs += `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(ang)})">` +
+          // xl-bulb: по лампочке можно кликнуть — она лопается (bulbPop ниже); xl-hit — невидимая зона клика побольше самой лампочки
+          bulbs += `<g class="xl-bulb" data-c="${c}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(ang)})">` +
+            `<ellipse class="xl-hit" cx="0" cy="11" rx="9" ry="12" fill="transparent"/>` +
             `<rect x="-2.6" y="-1" width="5.2" height="5.5" rx="1" fill="#2c4a36"/>` +
-            `<ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${dimHex(c)}"/>` +
+            `<path class="xl-broken" d="M-3.9 4.2 L-3.4 8.6 L-1.6 6.4 L-.2 9.8 L1.2 6.9 L2.6 8.9 L3.9 4.2 Z" fill="${dimHex(c)}"/>` +
+            `<g class="xl-glass"><ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${dimHex(c)}"/>` +
             `<g class="xl-on${spark ? ' xl-on--spark' : ''}" style="${style}">` +
               `<circle cx="0" cy="11.5" r="17" fill="url(#${id}g${ci})"/>` +
               `<ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${c}"/>` +
               `<ellipse cx="-1.5" cy="8.6" rx="1.4" ry="2.6" fill="#fff" fill-opacity=".8"/>` +
-            `</g></g>`;
+            `</g></g></g>`;
           k++;
         }
       }
@@ -389,6 +392,98 @@
       return { svg, k };
     },
   };
+
+  // ---- лампочки лопаются по клику; одна случайная лампочка — пасхалка ----
+  // Звуки сделаны в ElevenLabs (sound effects). Лопнувшая лампочка через BULB_BACK мс «вкручивается» обратно.
+  // Пасхалка: при каждой загрузке страницы секретной становится случайная лампочка из всех гирлянд страницы.
+  // Её взрыв — вспышка на весь экран. EGG_VIDEO — путь к ролику (например 'sounds/xmas-egg.mp4'):
+  // если задан, после вспышки ролик играет на весь экран со звуком; пусто — только вспышка.
+  const EGG_VIDEO = '';
+  const BULB_BACK = 12000;
+  const sfx = (src, vol) => {
+    const pool = [];
+    return () => {
+      let a = pool.find(x => x.paused || x.ended);
+      if (!a) { if (pool.length >= 4) return; a = new Audio(src); a.preload = 'auto'; pool.push(a); }
+      a.volume = vol;
+      a.preservesPitch = false;
+      a.playbackRate = 0.88 + Math.random() * 0.3; // каждая лампочка звучит чуть по-своему
+      a.currentTime = 0;
+      a.play().catch(() => {});
+    };
+  };
+  const popSound = sfx('sounds/xmas-pop.mp3', 0.55);
+  const eggSound = sfx('sounds/xmas-flash.mp3', 0.8);
+  let egg = null, eggDone = false;
+  const pickEgg = except => {
+    const all = [...document.querySelectorAll('.xl-bulb')].filter(b => b !== except && !b.classList.contains('is-popped'));
+    egg = all.length ? all[Math.random() * all.length | 0] : null;
+  };
+  window.addEventListener('load', () => setTimeout(() => pickEgg(), 300));
+
+  function bulbPop(b) {
+    b.classList.add('is-popped');
+    const g = b.querySelector('.xl-glass').getBoundingClientRect();
+    const cx = g.left + g.width / 2, cy = g.top + g.height / 2, color = b.dataset.c || '#fff';
+    popSound();
+    if (!still) {
+      // вспышка света и осколки стекла (летят по дуге и падают)
+      const fx = document.createElement('i');
+      fx.className = 'xl-burst';
+      fx.style.cssText = `left:${cx}px;top:${cy}px;--c:${color}`;
+      document.body.appendChild(fx);
+      fx.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }],
+        { duration: 320, easing: 'ease-out' }).onfinish = () => fx.remove();
+      for (let i = 0; i < 9; i++) {
+        const s = document.createElement('i');
+        s.className = 'xl-shard';
+        s.style.cssText = `left:${cx}px;top:${cy}px;background:${i % 3 ? color : '#fff'}`;
+        document.body.appendChild(s);
+        const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 60, vx = Math.cos(a) * v, vy = Math.sin(a) * v - 35;
+        const spin = (Math.random() - 0.5) * 900, T = 0.75 + Math.random() * 0.35, frames = [];
+        for (let f = 0; f <= 6; f++) {
+          const t = f / 6 * T;
+          frames.push({ transform: `translate(calc(-50% + ${f1(vx * t)}px), calc(-50% + ${f1(vy * t + 260 * t * t)}px)) rotate(${f1(spin * t)}deg)`, opacity: f < 4 ? 1 : 1 - (f - 3) / 3 });
+        }
+        s.animate(frames, { duration: T * 1000, easing: 'linear' }).onfinish = () => s.remove();
+      }
+    }
+    if (!egg || !egg.isConnected) pickEgg(b); // гирлянду перерисовали (поменялся размер окна) — новая секретная
+    if (b === egg && !eggDone) { eggDone = true; setTimeout(eggFlash, 90); }
+    setTimeout(() => {
+      b.classList.remove('is-popped');
+      b.classList.add('is-new');
+      setTimeout(() => b.classList.remove('is-new'), 700);
+    }, BULB_BACK);
+  }
+
+  function eggFlash() {
+    eggSound();
+    const fl = document.createElement('div');
+    fl.className = 'xl-flash';
+    document.body.appendChild(fl);
+    // одна вспышка, без мерцания: резкий свет и плавное затухание
+    fl.animate([{ opacity: 0 }, { opacity: still ? .6 : 1, offset: .06 }, { opacity: still ? .6 : 1, offset: .2 }, { opacity: 0 }],
+      { duration: 1700, easing: 'ease-out' }).onfinish = () => fl.remove();
+    if (EGG_VIDEO) setTimeout(() => {
+      const box = document.createElement('div');
+      box.className = 'xl-egg-video';
+      box.innerHTML = `<video src="${EGG_VIDEO}" autoplay playsinline></video>`;
+      const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+      const onKey = e => { if (e.key === 'Escape') close(); };
+      box.addEventListener('click', close);
+      document.addEventListener('keydown', onKey);
+      box.querySelector('video').addEventListener('ended', close);
+      document.body.appendChild(box);
+    }, 250);
+  }
+
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('.xl-bulb');
+    if (!b || b.classList.contains('is-popped') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    bulbPop(b);
+  });
 
   const nav = document.querySelector('.site-nav');
   if (nav) {
