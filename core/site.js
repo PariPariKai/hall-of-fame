@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=27"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=28"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -412,7 +412,7 @@
       a.play().catch(() => {});
     };
   };
-  const popSound = sfx('sounds/xmas-pop.mp3', 0.55);
+  const popSound = sfx('sounds/xmas-pop.mp3?v=2', 0.55);
   const eggSound = sfx('sounds/xmas-flash.mp3', 0.8);
   let egg = null, eggDone = false;
   const pickEgg = except => {
