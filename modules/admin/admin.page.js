@@ -1892,6 +1892,254 @@ const scheduleSection = {
   },
 };
 
+// ===================== ёлка (tree.html) =====================
+// data/tree.json: строка kind 'settings' и шарики kind 'ball'. Шарик добавляется и убирается сразу (коммитом),
+// настройки — черновиком с живым предпросмотром, в OBS после «Сохранить». Умолчания и поля — kits/tree-kit.js.
+const treeSection = { id: 'tree', label: 'Ёлка', icon: 'tree', group: 'Стрим', path: 'data/tree.json', form: true, panel: treePanel };
+const tr = { draft: null, base: null, dirty: false, bg: 'dark', demo: 0, root: null, frame: null, sendQ: 0 };
+
+function treeDraft() {
+  if (!tr.draft || tr.base !== files.tree) {
+    const keepDirty = tr.dirty && tr.draft;
+    const r = TreeKit.read(files.tree.data);
+    tr.draft = { settings: keepDirty ? tr.draft.settings : r.settings, balls: r.balls }; // несохранённые настройки не теряем при добавлении шарика
+    tr.base = files.tree;
+    if (!keepDirty) tr.dirty = false;
+  }
+  return tr.draft;
+}
+function trBalls() {
+  const d = treeDraft();
+  if (tr.demo <= d.balls.length) return d.balls;
+  const fake = ['Snegovik', 'kotik_42', 'MrsClaus', 'Elka_Palka', 'Mandarin', 'GrinchTV', 'olivie', 'Ded_Moroz', 'shampusik', 'Varezhka'];
+  const viewers = items('viewers').filter(v => v.avatar_url);
+  return d.balls.concat(Array.from({ length: tr.demo - d.balls.length }, (_, i) => {
+    const v = viewers[i % Math.max(1, viewers.length)];
+    return { id: 'demo-' + i, nick: v ? v.nick : fake[i % fake.length], avatar: v ? v.avatar_url : '', reason: 'donate', color: '' };
+  }));
+}
+function trSendNow() {
+  const w = tr.frame && tr.frame.contentWindow;
+  if (w) w.postMessage({ type: 'tree:set', settings: treeDraft().settings, balls: trBalls() }, location.origin);
+}
+function trSend() { cancelAnimationFrame(tr.sendQ); tr.sendQ = requestAnimationFrame(trSendNow); }
+function trDirty() {
+  tr.dirty = true;
+  const d = tr.root && tr.root.querySelector('.ck-dirty');
+  if (d) d.hidden = false;
+}
+window.addEventListener('beforeunload', e => { if (tr.dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !tr.frame || e.source !== tr.frame.contentWindow) return;
+  if (e.data.type === 'tree:ready') trSendNow();
+  if (e.data.type === 'tree:pos') {
+    const s = treeDraft().settings;
+    s.x = e.data.x; s.y = e.data.y;
+    ['x', 'y'].forEach(k => {
+      const el = tr.root.querySelector(`[data-tr="${k}"]`);
+      if (el) { el.value = s[k]; el.nextElementSibling.textContent = s[k] + ' %'; }
+    });
+    trDirty();
+  }
+});
+
+// Аватарка: из «Зрителей», иначе с Twitch (decapi.me отдаёт ссылку на картинку профиля по нику)
+async function trAvatar(nick) {
+  const v = items('viewers').find(x => low(x.nick) === low(nick));
+  if (v && v.avatar_url) return v.avatar_url;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch('https://decapi.me/twitch/avatar/' + encodeURIComponent(nick.replace(/^@/, '')), { signal: ctl.signal });
+    clearTimeout(t);
+    const url = (await res.text()).trim();
+    return /^https:\/\/\S+$/.test(url) ? url : '';
+  } catch (e) { return ''; }
+}
+
+function treePanel(sec, box) {
+  $('panel-title').innerHTML = icon('tree') + 'Ёлка на стриме';
+  treeDraft();
+  if (!box.querySelector('#tr-root')) {
+    box.innerHTML = `<div id="tr-root">
+      <div class="tr-add">
+        <label class="field" style="flex:1 1 200px"><span>Ник</span><input class="inp" id="tr-nick" list="nicks" placeholder="ник зрителя" autocomplete="off"></label>
+        <label class="field" style="flex:0 1 210px"><span>За что</span><select class="inp" id="tr-reason">${TreeKit.REASONS.map(([id, t]) => `<option value="${id}">${esc(t)}</option>`).join('')}</select></label>
+        <div class="field" style="flex:0 1 auto"><span>Цвет шарика</span><div class="tr-colors" id="tr-colors"></div></div>
+        <button type="button" class="btn btn--solid" id="tr-hang">${icon('plus')}Повесить шарик</button>
+      </div>
+      <p class="hint-inline" id="tr-stat" style="margin:10px 0 18px"></p>
+      <div class="ck-grid">
+        <div id="tr-form"></div>
+        <div class="ck-main">
+          <div class="ck-stage" id="tr-stage"><iframe id="tr-frame" title="Предпросмотр ёлки"></iframe></div>
+          <div class="ck-tools"><span class="tabs__label">Проверить</span>
+            <button type="button" class="chip" id="tr-test">${icon('sparkles')}Новый шарик</button>
+            <span class="tabs__label" style="margin-left:8px">Как будет</span>${[0, 4, 12, 25, 50].map(n =>
+              `<button type="button" class="chip${tr.demo === n ? ' is-active' : ''}" data-tr-demo="${n}">${n ? n : 'Сейчас'}</button>`).join('')}</div>
+          <div class="ck-tools"><span class="tabs__label">Фон</span>${[['dark', 'Тёмный'], ['light', 'Светлый'], ['check', 'Шахматка']].map(([id, l]) =>
+            `<button type="button" class="chip${tr.bg === id ? ' is-active' : ''}" data-tr-bg="${id}">${l}</button>`).join('')}</div>
+          <div class="quick"><label class="field"><span>Ссылка для OBS</span><input class="inp" id="tr-url" value="${esc(new URL('tree.html', location.href).href)}" readonly></label>
+            <button type="button" class="btn" id="tr-copy">${icon('copy')}Копировать</button></div>
+          <p class="hint-inline">Ёлку в предпросмотре можно тащить мышкой. В OBS: Browser source 1920×1080 на весь экран. «Как будет» показывает ненастоящие шарики, в OBS их нет.</p>
+        </div>
+      </div>
+      <div class="cfg-group" style="margin-top:26px"><h3>Шарики на ёлке</h3><div class="tr-list" id="tr-list"></div></div>
+      <div class="ck-save">
+        <button type="button" class="btn btn--solid" id="tr-save">${icon('check')}Сохранить настройки</button>
+        <span class="ck-dirty" hidden>Есть несохранённые правки</span>
+        <span class="hint-inline">Шарики сохраняются сразу. В OBS всё подхватится примерно через минуту.</span>
+      </div></div>`;
+    tr.root = box.querySelector('#tr-root');
+    tr.frame = box.querySelector('#tr-frame');
+    tr.frame.src = 'tree.html?embed&bg=' + tr.bg;
+    const stage = box.querySelector('#tr-stage');
+    new ResizeObserver(() => { tr.frame.style.transform = `scale(${stage.clientWidth / 1920})`; }).observe(stage);
+    tr.color = '';
+    trBind(sec);
+  }
+  $('nicks').innerHTML = items('viewers').map(v => v.nick).filter(Boolean).sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join('');
+  tr.root.querySelector('.ck-dirty').hidden = !tr.dirty;
+  trColors();
+  trForm();
+  trList();
+  trSend();
+}
+
+function trColors() {
+  tr.root.querySelector('#tr-colors').innerHTML = `<button type="button" class="tr-sw tr-sw--auto${tr.color ? '' : ' is-active'}" data-tr-color="" title="По нику">A</button>` +
+    TreeKit.COLORS.map(([id, name, hex]) => `<button type="button" class="tr-sw${tr.color === id ? ' is-active' : ''}" data-tr-color="${id}" title="${esc(name)}" style="--c:${hex}"></button>`).join('');
+}
+
+function trField(f, v) {
+  const k = `data-tr="${f.k}"`;
+  const label = `<span>${esc(f.label)}${f.hint ? ` <em>· ${esc(f.hint)}</em>` : ''}</span>`;
+  const out = val => (f.zero && Number(val) === 0 ? f.zero : val + ' ' + (f.unit || ''));
+  switch (f.type) {
+    case 'range': return `<label class="ck-f">${label}<input type="range" ${k} min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"><output>${esc(out(v))}</output></label>`;
+    case 'select': return `<label class="ck-f">${label}<select class="inp" ${k}>${f.opts.map(([id, t]) =>
+      `<option value="${esc(id)}"${String(id) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    case 'bool': return `<div class="ck-f">${label}<label class="check-line"><input type="checkbox" ${k}${v ? ' checked' : ''}>${esc(f.on || '')}</label></div>`;
+    default: return `<label class="ck-f">${label}<input class="inp" ${k} value="${esc(v)}" placeholder="${esc(f.ph || '')}"></label>`;
+  }
+}
+function trForm() {
+  const s = treeDraft().settings;
+  tr.root.querySelector('#tr-form').innerHTML = TreeKit.GROUPS.map(g =>
+    `<div class="ck-group"><h3>${esc(g.title)}</h3>${g.fields.map(f => trField(f, s[f.k])).join('')}</div>`).join('');
+}
+
+function trStat() {
+  const n = treeDraft().balls.length;
+  const size = TreeKit.sizeFor(n, treeDraft().settings);
+  const next = TreeKit.SIZES[TreeKit.SIZES.indexOf(size) + 1];
+  let t = `Шариков: ${n}. Сейчас ёлка «${size.name}», на ней до ${size.cap}.`;
+  if (n > size.cap) t += ` Не влезают ${n - size.cap}: ${treeDraft().settings.size === 'auto' ? 'больше шариков ёлка не держит' : 'выбери ёлку побольше или «Сама растёт»'}.`;
+  else if (treeDraft().settings.size === 'auto' && next) t += ` С ${size.cap + 1}-го вырастет в «${next.name}».`;
+  tr.root.querySelector('#tr-stat').textContent = t;
+}
+
+function trList() {
+  trStat();
+  const balls = treeDraft().balls;
+  tr.root.querySelector('#tr-list').innerHTML = balls.length ? balls.map((b, i) => {
+    const c = TreeKit.colorOf(b);
+    const reason = (TreeKit.REASONS.find(r => r[0] === b.reason) || [])[1] || '';
+    return `<div class="tr-ball" data-id="${esc(b.id)}">
+      <span class="tr-ball__n">${i + 1}</span>
+      <span class="tr-ball__ava" style="--c:${c}"${b.avatar ? ` ><img src="${esc(b.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `>${esc(b.nick.slice(0, 2).toUpperCase())}`}</span>
+      <span class="tr-ball__txt"><b>${esc(b.nick)}</b><small>${esc([reason, shortDay(b.date)].filter(Boolean).join(' · '))}</small></span>
+      <select class="inp tr-ball__color" data-tr-recolor title="Цвет шарика"><option value="">По нику</option>${TreeKit.COLORS.map(([id, name]) => `<option value="${id}"${b.color === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
+      <button type="button" class="btn btn--ghost btn--sm" data-tr-ava title="Взять аватарку с Twitch заново">${icon('refresh')}</button>
+      <button type="button" class="btn btn--danger btn--sm" data-tr-del title="Снять шарик">${icon('x')}</button>
+    </div>`;
+  }).join('') : '<p class="hint-inline">Пока ни одного. Впиши ник сверху и жми «Повесить шарик».</p>';
+}
+
+function trBind(sec) {
+  const root = tr.root;
+  const setting = el => {
+    const k = el.dataset.tr;
+    const f = TreeKit.GROUPS.flatMap(g => g.fields).find(x => x.k === k);
+    const s = treeDraft().settings;
+    s[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+    if (el.type === 'range') el.nextElementSibling.textContent = f.zero && s[k] === 0 ? f.zero : s[k] + ' ' + (f.unit || '');
+    if (k === 'size') trStat();
+    trDirty(); trSend();
+  };
+  root.addEventListener('input', e => { if (e.target.dataset.tr && e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') setting(e.target); });
+  root.addEventListener('change', async e => {
+    const el = e.target;
+    if (el.dataset.tr && (el.type === 'checkbox' || el.tagName === 'SELECT')) return setting(el);
+    if (el.hasAttribute('data-tr-recolor')) {
+      const id = el.closest('.tr-ball').dataset.id;
+      el.disabled = true;
+      await save(sec, 'цвет шарика', data => { byId(data, id).color = el.value; });
+      el.disabled = false;
+    }
+  });
+  root.querySelector('#tr-nick').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); root.querySelector('#tr-hang').click(); } });
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.trColor != null) { tr.color = b.dataset.trColor; trColors(); }
+    else if (b.dataset.trDemo != null) {
+      tr.demo = Number(b.dataset.trDemo);
+      root.querySelectorAll('[data-tr-demo]').forEach(x => x.classList.toggle('is-active', x === b));
+      trSendNow();
+    } else if (b.dataset.trBg) {
+      tr.bg = b.dataset.trBg;
+      root.querySelectorAll('[data-tr-bg]').forEach(x => x.classList.toggle('is-active', x === b));
+      tr.frame.src = 'tree.html?embed&bg=' + tr.bg;
+    } else if (b.id === 'tr-test') {
+      const v = items('viewers').filter(x => x.avatar_url);
+      const pick = v[Math.floor(Math.random() * v.length)];
+      tr.frame.contentWindow.postMessage({ type: 'tree:test', nick: pick ? pick.nick : '', avatar: pick ? pick.avatar_url : '', reason: $('tr-reason').value }, location.origin);
+    } else if (b.id === 'tr-copy') {
+      const url = root.querySelector('#tr-url');
+      try { await navigator.clipboard.writeText(url.value); } catch (err) { url.select(); document.execCommand('copy'); }
+      b.innerHTML = icon('check') + 'Скопировано';
+    } else if (b.id === 'tr-hang') {
+      const nick = root.querySelector('#tr-nick').value.trim().replace(/^@/, '');
+      if (!nick) { root.querySelector('#tr-nick').focus(); return toast('Впиши ник', true); }
+      if (treeDraft().balls.length >= TreeKit.MAX) return toast(`На ёлке уже ${TreeKit.MAX} шариков, больше не влезает`, true);
+      b.disabled = true;
+      const known = items('viewers').find(x => low(x.nick) === low(nick));
+      const name = known ? known.nick : nick;
+      const avatar = await trAvatar(name);
+      const row = { id: newId(), kind: 'ball', nick: name, avatar, reason: root.querySelector('#tr-reason').value, color: tr.color, date: todayStr(), note: '' };
+      const ok = await save(sec, 'шарик ' + name, data => { data.items.push(row); }, b);
+      if (ok) {
+        root.querySelector('#tr-nick').value = '';
+        if (!avatar) toast(`Шарик висит. Аватарку ${name} не нашёл: будут буквы ника.`);
+      }
+    } else if (b.hasAttribute('data-tr-del')) {
+      const id = b.closest('.tr-ball').dataset.id;
+      const ball = treeDraft().balls.find(x => x.id === id);
+      if (!ball || !confirm(`Снять шарик ${ball.nick} с ёлки?`)) return;
+      await save(sec, 'снят шарик ' + ball.nick, data => { data.items = data.items.filter(x => x.id !== id); }, b);
+    } else if (b.hasAttribute('data-tr-ava')) {
+      const id = b.closest('.tr-ball').dataset.id;
+      const ball = treeDraft().balls.find(x => x.id === id);
+      b.disabled = true;
+      const avatar = await trAvatar(ball.nick);
+      b.disabled = false;
+      if (!avatar) return toast('Аватарку не нашёл. Проверь ник или впиши ссылку во вкладке «Зрители».', true);
+      if (avatar === ball.avatar) return toast('Аватарка та же');
+      await save(sec, 'аватарка ' + ball.nick, data => { byId(data, id).avatar = avatar; }, b);
+    } else if (b.id === 'tr-save') {
+      if (!tr.dirty) return toast('Ничего не поменялось');
+      const s = Object.assign({}, treeDraft().settings);
+      const ok = await save(sec, 'настройки', data => {
+        const row = Object.assign({ id: 'settings', kind: 'settings' }, s);
+        const i = data.items.findIndex(x => x.kind === 'settings');
+        if (i >= 0) data.items[i] = row; else data.items.unshift(row);
+      }, b);
+      if (ok) { tr.dirty = false; tr.draft = null; root.querySelector('.ck-dirty').hidden = true; }
+    }
+  });
+}
+
 // ===================== список разделов =====================
 // ===================== рулетки =====================
 // Правят тот же data/config.json, что и «Настройки», — одна копия на оба.
@@ -1917,7 +2165,7 @@ const SECTIONS = [
   painSection,
   ticketsSection, viewersSection, winnersSection,
   prizesSection, friendsSection, pricesSection, scheduleSection, configSection, modulesSection, wheelsSection,
-  templatesSection, screensSection, chatSection,
+  templatesSection, screensSection, chatSection, treeSection,
 ];
 const SEC = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
 let current = SECTIONS[0];

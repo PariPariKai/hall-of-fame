@@ -39,6 +39,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 |---|---|
 | `wheel-kit.js`, `wheel-kit.css` | Колесо рулетки: рулетка заказов, чат-рулетка, «Боль», настройки рулеток в админке |
 | `chat-kit.js` | Настройки и режимы чат-оверлея: `chat.html` и вкладка «Чат» в админке |
+| `tree-kit.js` | Ёлка с шариками зрителей: размеры ёлок, настройки, раскладка мест; `tree.html` и вкладка «Ёлка» в админке |
 
 ### modules/ — разделы
 
@@ -66,6 +67,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 | `screen` | `screen.html` | Оверлей OBS: заставки; `pixel-city.js` — пиксельный город |
 | `mods` | `mods.html` | Оверлей OBS: модификаторы рулетки |
 | `iguana` | `iguana.html` | Оверлей OBS: игуана |
+| `tree` | `tree.html` | Оверлей OBS: ёлка, на которую зрители вешают шарики со своими аватарками (`data/tree.json`) |
 
 ## Как устроена страница
 
@@ -76,7 +78,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
   <script> /* настройки страницы (если есть): ссылки на данные, списки */ </script>
 </head>
 <body>
-  <script src="core/core.js?v=2"></script><script src="core/site.js?v=24"></script>
+  <script src="core/core.js?v=2"></script><script src="core/site.js?v=25"></script>
   ... разметка ...
   <script src="modules/hall/hall.page.js?v=1"></script>
 </body>
@@ -84,7 +86,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 
 `?v=N` — номер версии файла. Браузеры и OBS держат копии файлов; поменял файл — подними `?v=` во всех подключениях, иначе часть зрителей увидит старую версию.
 
-Оверлеи OBS (`chat`, `screen`, `mods`, `iguana`) держат в HTML строку `const VERSION = '...'`: оверлей сам сверяет её со свежей копией страницы и перезагружается. При правке оверлея подними и `VERSION`, и `?v=` у его `.page.js`.
+Оверлеи OBS (`chat`, `screen`, `mods`, `iguana`, `tree`) держат в HTML строку `const VERSION = '...'`: оверлей сам сверяет её со свежей копией страницы и перезагружается. При правке оверлея подними и `VERSION`, и `?v=` у его `.page.js`.
 
 ## Данные
 

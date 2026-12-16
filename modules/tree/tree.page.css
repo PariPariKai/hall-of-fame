@@ -1,0 +1,159 @@
+/* Стили страницы tree.html (раздел tree): ёлка с шариками для OBS. Подключаются из tree.html.
+   Все размеры — в пикселях экрана 1920×1080; .screen масштабируется под размер источника целиком. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+body { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+/* фон предпросмотра в админке */
+body.bg-dark { background: radial-gradient(ellipse at 30% 20%, #26324f, #0b0f1c 70%); }
+body.bg-light { background: linear-gradient(160deg, #e9eef5, #b9c4d3); }
+body.bg-check { background: repeating-conic-gradient(#2a2f3a 0 25%, #1c2029 0 50%) 0 0 / 40px 40px; }
+
+.screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.spot { position: absolute; transform-origin: 50% 100%; }
+.spot.is-drag { cursor: grabbing; }
+body.bg-dark .spot, body.bg-light .spot, body.bg-check .spot { cursor: grab; }
+.stage { position: relative; }
+.stage.is-grow { animation: grow 1.3s cubic-bezier(.25, 1.4, .5, 1) both; transform-origin: 50% 100%; }
+@keyframes grow { from { transform: scale(var(--from, .7)); } to { transform: none; } }
+.stage > svg, .tree > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.tree { position: absolute; inset: 0; }
+.tree.is-sway { animation: treeSway 6.5s ease-in-out infinite alternate; }
+@keyframes treeSway { from { transform: rotate(calc(var(--ta) * -1)); } to { transform: rotate(var(--ta)); } }
+
+/* ---------- гирлянда ---------- */
+.lights { position: absolute; inset: 0; }
+.bulb {
+  position: absolute; width: var(--s); height: calc(var(--s) * 1.35); border-radius: 50% 50% 45% 45%;
+  background: radial-gradient(circle at 40% 35%, #fff 0 18%, var(--c) 55%);
+  box-shadow: 0 0 calc(var(--s) * .7) calc(var(--s) * .25) var(--c), 0 0 calc(var(--s) * 2) calc(var(--s) * .4) var(--c);
+  will-change: opacity;
+}
+.bulb::before { content: ''; position: absolute; left: 22%; right: 22%; top: -26%; height: 30%; border-radius: 2px; background: #1b2a1d; }
+.mode-twinkle .bulb { animation: blink var(--d) ease-in-out var(--del) infinite; }
+.mode-chase .bulb { animation: chase var(--d) steps(1, end) var(--del) infinite; }
+.mode-wave .bulb { animation: wave var(--d) ease-in-out var(--del) infinite; }
+@keyframes blink { 0%, 100% { opacity: 1; } 45% { opacity: .95; } 60% { opacity: .22; } 75% { opacity: .9; } }
+@keyframes chase { 0% { opacity: 1; } 33.3% { opacity: .2; } }
+@keyframes wave { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+
+/* ---------- дождик ---------- */
+.tinsel { position: absolute; inset: 0; }
+.strand { position: absolute; transform-origin: 50% 0; animation: tinselSway var(--d) ease-in-out var(--del) infinite alternate; }
+.strand svg { display: block; opacity: .78; filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .5)); }
+@keyframes tinselSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+
+/* ---------- блеск ---------- */
+.glints { position: absolute; inset: 0; pointer-events: none; }
+.glint {
+  --g: 16px;
+  position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
+  background:
+    linear-gradient(90deg, transparent 44%, #fff 50%, transparent 56%),
+    linear-gradient(0deg, transparent 44%, #fff 50%, transparent 56%),
+    radial-gradient(circle, #fff 0 8%, rgba(255, 255, 255, .5) 16%, transparent 40%);
+  opacity: 0; transform: scale(0); animation: glint var(--d, 4s) ease-in-out var(--del, 0s) infinite;
+  will-change: transform, opacity;
+}
+.glint--sm { --g: 12px; }
+@keyframes glint { 0%, 78%, 100% { opacity: 0; transform: scale(0) rotate(0deg); } 86% { opacity: 1; transform: scale(1) rotate(45deg); } 94% { opacity: .4; transform: scale(.5) rotate(80deg); } }
+
+/* ---------- шарики зрителей ---------- */
+.balls { position: absolute; inset: 0; }
+.ball { position: absolute; width: 0; height: 0; z-index: 1; }
+.ball.is-spot { z-index: 3; }
+.ball__drop { position: absolute; left: 0; top: 0; }
+.ball__swing { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tree.is-sway .ball__swing { animation: swing var(--d) ease-in-out var(--del) infinite alternate; }
+@keyframes swing { from { transform: rotate(calc(var(--a) * -1)); } to { transform: rotate(var(--a)); } }
+.ball__str { position: absolute; left: -.75px; top: 0; width: 1.5px; height: var(--str); background: linear-gradient(#f6e3a1, #b9913b); }
+.ball__str::before { content: ''; position: absolute; left: -3px; top: -5px; width: 7.5px; height: 7.5px; border-radius: 50%; border: 1.5px solid #e8c96a; }
+.ball__cap {
+  position: absolute; left: calc(var(--r) * -.3); top: calc(var(--str) - 1px); width: calc(var(--r) * .6); height: var(--cap);
+  border-radius: 3px 3px 2px 2px; z-index: 2;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 2px, transparent 2px 5px),
+    linear-gradient(90deg, #8f6512, #ffe9a0 35%, #e2ac36 60%, #7a520c);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .35);
+}
+.ball__glass {
+  position: absolute; left: calc(var(--r) * -1); top: calc(var(--str) + var(--cap) - 3px);
+  width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, var(--cl), var(--c) 46%, var(--cd) 100%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .45), 0 0 18px -4px var(--c);
+  transform-origin: 50% 0; transition: transform .5s cubic-bezier(.3, 1.6, .5, 1);
+}
+.ball__pic { position: absolute; inset: 13%; border-radius: 50%; overflow: hidden; background: var(--cd);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .35); }
+.ball__pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ball__pic::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 calc(var(--r) * -.15) calc(var(--r) * .35) rgba(0, 0, 0, .55), inset 0 0 calc(var(--r) * .12) rgba(0, 0, 0, .4); }
+.ball__ini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--r) * .62); font-weight: 800; letter-spacing: .5px; color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, .6);
+  background: radial-gradient(circle at 40% 35%, var(--c), var(--cd)); }
+/* стекло: блик сверху слева, отражение по краю, тень снизу */
+.ball__glare { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background:
+    radial-gradient(ellipse 26% 16% at 32% 22%, rgba(255, 255, 255, .95), rgba(255, 255, 255, .35) 55%, transparent 100%),
+    radial-gradient(circle at 70% 78%, rgba(255, 255, 255, .22) 0 6%, transparent 18%),
+    radial-gradient(circle at 50% 50%, transparent 58%, rgba(255, 255, 255, .14) 66%, transparent 72%);
+  box-shadow: inset calc(var(--r) * -.18) calc(var(--r) * -.22) calc(var(--r) * .4) rgba(0, 0, 0, .45), inset calc(var(--r) * .08) calc(var(--r) * .08) calc(var(--r) * .2) rgba(255, 255, 255, .3); }
+.glint--ball { --g: calc(var(--r) * .9); left: 30%; top: 24%; }
+.ball__name {
+  position: absolute; left: 0; top: calc(var(--str) + var(--cap) + var(--r) * 2 + 4px); transform: translateX(-50%);
+  padding: 3px 10px 4px; border-radius: 999px; white-space: nowrap;
+  font-size: 15px; font-weight: 700; line-height: 1.2; color: #fff;
+  background: rgba(10, 16, 28, .78); border: 1px solid var(--c); box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+  opacity: 0; transition: opacity .4s ease, transform .4s ease;
+}
+.ball.has-name .ball__name { opacity: .92; font-size: 13px; }
+.ball.is-spot .ball__glass { transform: scale(1.35); }
+.ball.is-spot .ball__name { opacity: 1; transform: translateX(-50%) translateY(calc(var(--r) * .7)); font-size: 17px; }
+
+/* новый шарик падает сверху, качается сильнее и успокаивается */
+.ball.is-new { z-index: 4; }
+.ball.is-new .ball__drop { animation: drop 1.05s cubic-bezier(.45, 0, .7, 1.2) var(--nd) both; }
+.ball.is-new .ball__swing { animation: swingIn 2.8s ease-out calc(var(--nd) + .95s) both, swing var(--d) ease-in-out calc(var(--nd) + 3.75s) infinite alternate; }
+@keyframes drop { from { transform: translateY(-1400px); } 82% { transform: translateY(14px); } to { transform: none; } }
+@keyframes swingIn { 0% { transform: rotate(0); } 18% { transform: rotate(16deg); } 40% { transform: rotate(-10deg); } 60% { transform: rotate(6deg); } 80% { transform: rotate(-3deg); } 100% { transform: rotate(calc(var(--a) * -1)); } }
+.burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 5; }
+.burst i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 25%, #ffe28a 45%, transparent 70%);
+  animation: burst 1.1s cubic-bezier(.2, .7, .3, 1) var(--del) both; }
+@keyframes burst { from { transform: translate(0, 0) scale(1.6); opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(.2); opacity: 0; } }
+
+/* ---------- звезда ---------- */
+.star { position: absolute; width: 0; height: 0; z-index: 2; }
+.star svg { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 0 6px rgba(255, 210, 90, .8)); animation: starPulse 3s ease-in-out infinite; }
+.star__glow { position: absolute; left: calc(var(--R) * -2.2); top: calc(var(--R) * -2.2); width: calc(var(--R) * 4.4); height: calc(var(--R) * 4.4); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 220, 120, .55), rgba(255, 200, 80, .15) 40%, transparent 68%); animation: starGlow 3s ease-in-out infinite; }
+.star__rays { position: absolute; left: calc(var(--R) * -3); top: calc(var(--R) * -3); width: calc(var(--R) * 6); height: calc(var(--R) * 6); border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 230, 150, .28) 0 5deg, transparent 5deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 15%, transparent 68%); mask-image: radial-gradient(circle, #000 15%, transparent 68%);
+  animation: spin 40s linear infinite; }
+@keyframes starPulse { 50% { transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes starGlow { 50% { opacity: .55; transform: scale(.88); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- снегопад ---------- */
+.snow { position: absolute; left: -10%; right: -10%; top: 0; bottom: 0; pointer-events: none; overflow: hidden; }
+.flake { position: absolute; top: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .8);
+  animation: fall var(--d) linear var(--del) infinite; }
+@keyframes fall { 0% { transform: translate(0, 0); opacity: 0; } 8% { opacity: 1; } 50% { transform: translate(var(--dx), calc(var(--fall) / 2)); } 92% { opacity: 1; } 100% { transform: translate(0, var(--fall)); opacity: 0; } }
+
+/* ---------- плашка нового шарика ---------- */
+.banners { position: absolute; inset: 0; pointer-events: none; }
+.banner {
+  position: absolute; display: flex; align-items: center; gap: 16px; padding: 12px 26px 12px 12px; max-width: 760px;
+  border-radius: 999px; background: linear-gradient(135deg, rgba(14, 22, 40, .94), rgba(28, 18, 30, .94));
+  border: 2px solid var(--c); box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 26px -6px var(--c);
+  animation: bannerIn .7s cubic-bezier(.25, 1.5, .5, 1) both;
+}
+.banner.is-out { animation: bannerOut .55s ease-in both; }
+.banner__ava { position: relative; flex: 0 0 auto; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, var(--cl), var(--c) 50%, var(--cd)); box-shadow: 0 0 0 3px var(--c); }
+.banner__ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.banner__ava b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+.banner__main { font-size: 26px; font-weight: 600; line-height: 1.2; text-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+.banner__main b { color: var(--c); filter: brightness(1.35); font-weight: 800; }
+.banner__sub { margin-top: 3px; font-size: 16px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255, 255, 255, .65); }
+@keyframes bannerIn { from { opacity: 0; transform: translateY(-30px) scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes bannerOut { to { opacity: 0; transform: translateY(-20px) scale(.92); } }

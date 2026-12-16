@@ -1,0 +1,6 @@
+{
+  "columns": ["id","kind","nick","avatar","reason","color","date","note"],
+  "items": [
+    {"id":"settings","kind":"settings"}
+  ]
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Ёлка — оверлей</title>
+<meta name="robots" content="noindex,nofollow">
+<!--
+  Ёлка с шариками зрителей для OBS: browser source 1920×1080 на весь экран, прозрачный фон.
+    tree.html           — ёлка из data/tree.json (шарики и настройки правятся в админке, вкладка «Ёлка»)
+    tree.html?demo=12   — предпросмотр с 12 ненастоящими шариками
+  Ёлка сама растёт под число шариков: Росток (до 4), Ёлочка (до 12), Ель (до 25), Королева (до 50).
+  Новый шарик прилетает сверху с плашкой ника примерно через минуту после сохранения в админке.
+-->
+<link rel="stylesheet" href="modules/tree/tree.page.css?v=1">
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="spot" id="spot"><div class="stage" id="stage"></div></div>
+  <div class="banners" id="banners"></div>
+</div>
+
+<script src="core/core.js?v=2"></script>
+<script src="kits/tree-kit.js?v=1"></script>
+<script>
+const VERSION = '2026-12-16.1';
+</script>
+<script src="modules/tree/tree.page.js?v=1"></script>
+</body>
+</html>
