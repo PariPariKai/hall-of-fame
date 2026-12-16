@@ -47,7 +47,7 @@
 
   const DEFAULTS = {
     size: 'auto',
-    x: 86, y: 1, scale: 60,
+    anchor: 'left', x: 0, y: 1, scale: 60,
     sway: true, swayPower: 45,
     star: true,
     lights: true, lightsColor: 'multi', lightsMode: 'twinkle',
@@ -75,6 +75,8 @@
       { k: 'snowfall', label: 'Снегопад', type: 'bool', on: 'Снежинки вокруг ёлки' },
     ] },
     { title: 'Где на экране', fields: [
+      { k: 'anchor', label: 'Прижать', type: 'chips', opts: [['left', 'Слева'], ['center', 'По центру'], ['right', 'Справа']],
+        hint: 'растёт от этого края' },
       { k: 'x', label: 'По горизонтали', type: 'range', min: 0, max: 100, step: 0.5, unit: '%' },
       { k: 'y', label: 'От низа', type: 'range', min: -20, max: 80, step: 0.5, unit: '%' },
       { k: 'scale', label: 'Масштаб', type: 'range', min: 20, max: 140, step: 1, unit: '%' },

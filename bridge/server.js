@@ -686,6 +686,61 @@ async function handleMods(req, res, route) {
   return json(404, {error: 'Not found'});
 }
 
+// ---------- ёлка (админка сайта, вкладка «Ёлка» → оверлей tree.html) ----------
+// Админка шлёт ёлку целиком: настройки + шарики. Оверлей слушает /api/tree/events и получает новый шарик сразу,
+// без минуты ожидания GitHub Pages. Пропуск тот же, что у модификаторов.
+const TREE_FILE = path.join(DATA, 'tree.json');
+let tree = readJSON(TREE_FILE, {settings: {}, balls: [], updatedAt: 0});
+const treeClients = new Set();
+function cleanTree(body) {
+  const str = (v, n) => String(v ?? '').slice(0, n);
+  const settings = {};
+  for (const [k, v] of Object.entries(body.settings && typeof body.settings === 'object' ? body.settings : {}).slice(0, 60)) {
+    if (!/^[a-zA-Z]{1,30}$/.test(k)) continue;
+    if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) settings[k] = v;
+    else if (typeof v === 'string') settings[k] = v.slice(0, 200);
+  }
+  const balls = (Array.isArray(body.balls) ? body.balls : []).slice(0, 60).map(b => ({
+    id: str(b.id, 40), nick: str(b.nick, 40), avatar: /^https:\/\/\S+$/.test(b.avatar || '') ? str(b.avatar, 400) : '',
+    reason: str(b.reason, 20), color: str(b.color, 20), date: str(b.date, 20),
+  })).filter(b => b.id && b.nick);
+  return {settings, balls};
+}
+function treeBroadcast() {
+  const data = `data: ${JSON.stringify(tree)}\n\n`;
+  for (const res of treeClients) res.write(data);
+}
+setInterval(() => { for (const res of treeClients) res.write(': ping\n\n'); }, 20000);
+async function handleTree(req, res, route) {
+  const cors = modsCors(req);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, X-Pain-Bridge',
+      'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Max-Age': '600'});
+    return res.end();
+  }
+  const json = (code, body) => { res.writeHead(code, {...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}); res.end(JSON.stringify(body)); };
+  if (route === 'GET /api/tree/events') {
+    res.writeHead(200, {...cors, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive'});
+    res.write(`retry: 3000\ndata: ${JSON.stringify(tree)}\n\n`);
+    treeClients.add(res);
+    req.on('close', () => treeClients.delete(res));
+    return;
+  }
+  if (route === 'GET /api/tree') return json(200, tree);
+  if (route === 'POST /api/tree') {
+    if (req.headers['x-pain-bridge'] !== '1') return json(403, {error: 'Forbidden'});
+    const body = await readBody(req);
+    const updatedAt = Math.round(Number(body.updatedAt) || Date.now());
+    if (updatedAt > (tree.updatedAt || 0)) {
+      tree = {...cleanTree(body), updatedAt};
+      try { writeJSON(TREE_FILE, tree); } catch (error) { log('Ошибка сохранения ёлки:', error.message); }
+      treeBroadcast();
+    }
+    return json(200, {ok: true, updatedAt: tree.updatedAt});
+  }
+  return json(404, {error: 'Not found'});
+}
+
 // ---------- лицо NVIDIA для масок на вебку (face.js) ----------
 const face = require('./face')({log, readJSON, writeJSON, DATA, getConfig: () => config.face});
 
@@ -698,6 +753,7 @@ const server = http.createServer(async (req, res) => {
   const route = `${req.method} ${url.pathname}`;
   try {
     if (url.pathname === '/api/mods' || url.pathname === '/api/mods/events') return await handleMods(req, res, route);
+    if (url.pathname === '/api/tree' || url.pathname === '/api/tree/events') return await handleTree(req, res, route);
     // Пульт боли в админке сайта: тот же пропуск, что у модификаторов. Ключи (/api/config) сайту не отдаём.
     if (url.pathname.startsWith('/api/') && url.pathname !== '/api/config') {
       const cors = modsCors(req);

@@ -8,6 +8,10 @@
 const qs = new URLSearchParams(location.search);
 const EMBED = qs.has('embed');                 // предпросмотр в админке: данные приходят через postMessage
 const DEMO = Math.max(0, Math.min(TreeKit.MAX, parseInt(qs.get('demo'), 10) || 0));
+// Мост на ПК стримера (как у модификаторов): админка шлёт туда ёлку, оверлей получает её сразу.
+// ?bridge=http://127.0.0.1:3799 — другой порт, ?bridge=0 — без моста (только сайт, с задержкой ~1 мин)
+const BRIDGE = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(qs.get('bridge') || '') ? qs.get('bridge') : 'http://127.0.0.1:3777';
+let bridgeLive = false;     // мост на связи и знает ёлку — данные сайта не нужны
 const $ = id => document.getElementById(id);
 const screenEl = $('screen'), spot = $('spot'), stage = $('stage'), banners = $('banners');
 if (EMBED) document.body.classList.add('bg-' + (qs.get('bg') || 'dark'));
@@ -316,9 +320,12 @@ function visibleBalls() {
 
 function applyPos() {
   const S = state.settings;
+  // x — от левого края экрана; у ёлки, прижатой влево/вправо, это её левый/правый край, у центральной — середина
+  const a = S.anchor === 'right' ? 1 : S.anchor === 'center' ? 0.5 : 0;
   spot.style.left = (S.x / 100 * 1920) + 'px';
   spot.style.bottom = (S.y / 100 * 1080) + 'px';
-  spot.style.transform = `translateX(-50%) scale(${S.scale / 100})`;
+  spot.style.transformOrigin = `${a * 100}% 100%`;
+  spot.style.transform = `translateX(${-a * 100}%) scale(${S.scale / 100})`;
 }
 
 function fitScreen() {
@@ -486,15 +493,34 @@ if (EMBED) {
 }
 
 // ===================== с сайта =====================
+// Сайт и мост: побеждает тот, кто поменялся последним. Пока мост на связи, файл с сайта берём,
+// только если он изменился (например, шарик повесили с телефона, где моста нет).
+let siteKey = null;
 async function load(animate) {
   try {
     const d = await hof.json('data/tree.json', { fresh: true });
-    const r = TreeKit.read(d);
-    update(r, animate);
+    const k = JSON.stringify(d);
+    const changed = siteKey !== null && k !== siteKey;
+    siteKey = k;
+    if (bridgeLive && !changed) return;
+    update(TreeKit.read(d), animate);
   } catch (e) {
     console.warn('Нет data/tree.json, рисую пустую ёлку', e);
     if (!lastKey) update(state, false);
   }
+}
+
+function listenBridge() {
+  if (qs.get('bridge') === '0' || typeof EventSource === 'undefined') return;
+  const es = new EventSource(BRIDGE + '/api/tree/events');
+  es.onmessage = e => {
+    let d;
+    try { d = JSON.parse(e.data); } catch (err) { return; }
+    if (!d || !d.updatedAt) return; // мост ещё ни разу не получал ёлку — остаёмся на данных сайта
+    bridgeLive = true;
+    update({ settings: TreeKit.settings(d.settings), balls: TreeKit.read({ items: (d.balls || []).map(b => Object.assign({ kind: 'ball' }, b)) }).balls }, !!lastKey);
+  };
+  es.onerror = () => { bridgeLive = false; }; // EventSource переподключится сам, пока — сайт
 }
 
 // Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше
@@ -521,6 +547,7 @@ if (EMBED) {
 } else if (DEMO) {
   update({ settings: state.settings, balls: demoBalls(DEMO) }, false);
 } else {
+  listenBridge();
   load(false);
   setInterval(() => load(true), 20000);
   checkVersion();

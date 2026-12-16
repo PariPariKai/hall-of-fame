@@ -9,7 +9,8 @@ body.bg-light { background: linear-gradient(160deg, #e9eef5, #b9c4d3); }
 body.bg-check { background: repeating-conic-gradient(#2a2f3a 0 25%, #1c2029 0 50%) 0 0 / 40px 40px; }
 
 .screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-.spot { position: absolute; transform-origin: 50% 100%; }
+.spot { position: absolute; transform-origin: 50% 100%; transition: left .25s ease, bottom .25s ease, transform .25s ease; }
+.spot.is-drag { transition: none; }
 .spot.is-drag { cursor: grabbing; }
 body.bg-dark .spot, body.bg-light .spot, body.bg-check .spot { cursor: grab; }
 .stage { position: relative; }

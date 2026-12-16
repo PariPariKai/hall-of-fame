@@ -78,6 +78,7 @@ async function save(sec, message, mutate, btn) {
   btns.forEach(b => { b.disabled = true; });
   try {
     files[sec.id] = await writeFile(sec.path, files[sec.id], mutate, `${sec.label}: ${message}`);
+    if (sec.id === 'tree') trPush();
     if (sec.id === current.id) render();
     toast('Сохранено. На сайте — примерно через минуту.');
     return true;
@@ -1896,7 +1897,30 @@ const scheduleSection = {
 // data/tree.json: строка kind 'settings' и шарики kind 'ball'. Шарик добавляется и убирается сразу (коммитом),
 // настройки — черновиком с живым предпросмотром, в OBS после «Сохранить». Умолчания и поля — kits/tree-kit.js.
 const treeSection = { id: 'tree', label: 'Ёлка', icon: 'tree', group: 'Стрим', path: 'data/tree.json', form: true, panel: treePanel };
-const tr = { draft: null, base: null, dirty: false, bg: 'dark', demo: 0, root: null, frame: null, sendQ: 0 };
+const tr = { draft: null, base: null, dirty: false, bg: 'dark', demo: 0, root: null, frame: null, sendQ: 0, bridge: null, pushQ: 0, synced: false };
+const TR_POS = ['anchor', 'x', 'y', 'scale']; // место на экране уходит в OBS через мост сразу, ещё до «Сохранить»
+
+// Мост (как у модификаторов): ёлка целиком — сохранённые настройки и шарики, место на экране — из черновика.
+// Без моста OBS возьмёт ёлку с сайта примерно через минуту.
+function trPushNow() {
+  if (!files.tree) return;
+  const saved = TreeKit.read(files.tree.data);
+  const draft = treeDraft().settings;
+  TR_POS.forEach(k => { saved.settings[k] = draft[k]; });
+  fetch(PAIN_BRIDGE + '/api/tree', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pain-Bridge': '1' },
+    body: JSON.stringify({ settings: saved.settings, balls: saved.balls, updatedAt: Date.now() }) })
+    .then(r => { tr.bridge = r.ok; }, () => { tr.bridge = false; })
+    .then(trBridgeStat);
+}
+function trPush(delay) { clearTimeout(tr.pushQ); tr.pushQ = setTimeout(trPushNow, delay || 0); }
+function trBridgeStat() {
+  const el = tr.root && tr.root.querySelector('#tr-bridge');
+  if (!el) return;
+  el.className = 'tr-bridge' + (tr.bridge ? ' is-on' : tr.bridge === false ? ' is-off' : '');
+  el.textContent = tr.bridge ? 'Мост на связи: шарики и место ёлки в OBS меняются сразу.'
+    : tr.bridge === false ? 'Мост не отвечает: OBS возьмёт ёлку с сайта примерно через минуту после сохранения. Запусти мост или перезапусти, если он старой версии.'
+    : 'Проверяю мост...';
+}
 
 function treeDraft() {
   if (!tr.draft || tr.base !== files.tree) {
@@ -1940,6 +1964,7 @@ window.addEventListener('message', e => {
       if (el) { el.value = s[k]; el.nextElementSibling.textContent = s[k] + ' %'; }
     });
     trDirty();
+    trPush(150);
   }
 });
 
@@ -1981,6 +2006,7 @@ function treePanel(sec, box) {
             `<button type="button" class="chip${tr.bg === id ? ' is-active' : ''}" data-tr-bg="${id}">${l}</button>`).join('')}</div>
           <div class="quick"><label class="field"><span>Ссылка для OBS</span><input class="inp" id="tr-url" value="${esc(new URL('tree.html', location.href).href)}" readonly></label>
             <button type="button" class="btn" id="tr-copy">${icon('copy')}Копировать</button></div>
+          <p class="tr-bridge" id="tr-bridge"></p>
           <p class="hint-inline">Ёлку в предпросмотре можно тащить мышкой. В OBS: Browser source 1920×1080 на весь экран. «Как будет» показывает ненастоящие шарики, в OBS их нет.</p>
         </div>
       </div>
@@ -1998,6 +2024,8 @@ function treePanel(sec, box) {
     tr.color = '';
     trBind(sec);
   }
+  if (!tr.synced) { tr.synced = true; trPush(); } // мост мог пропустить правки с другого устройства
+  trBridgeStat();
   $('nicks').innerHTML = items('viewers').map(v => v.nick).filter(Boolean).sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join('');
   tr.root.querySelector('.ck-dirty').hidden = !tr.dirty;
   trColors();
@@ -2020,6 +2048,8 @@ function trField(f, v) {
     case 'select': return `<label class="ck-f">${label}<select class="inp" ${k}>${f.opts.map(([id, t]) =>
       `<option value="${esc(id)}"${String(id) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     case 'bool': return `<div class="ck-f">${label}<label class="check-line"><input type="checkbox" ${k}${v ? ' checked' : ''}>${esc(f.on || '')}</label></div>`;
+    case 'chips': return `<div class="ck-f">${label}<div class="tr-chips">${f.opts.map(([id, t]) =>
+      `<button type="button" class="chip${String(id) === String(v) ? ' is-active' : ''}" data-tr-chip="${f.k}" data-v="${esc(id)}">${esc(t)}</button>`).join('')}</div></div>`;
     default: return `<label class="ck-f">${label}<input class="inp" ${k} value="${esc(v)}" placeholder="${esc(f.ph || '')}"></label>`;
   }
 }
@@ -2066,6 +2096,7 @@ function trBind(sec) {
     if (el.type === 'range') el.nextElementSibling.textContent = f.zero && s[k] === 0 ? f.zero : s[k] + ' ' + (f.unit || '');
     if (k === 'size') trStat();
     trDirty(); trSend();
+    if (TR_POS.includes(k)) trPush(150);
   };
   root.addEventListener('input', e => { if (e.target.dataset.tr && e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') setting(e.target); });
   root.addEventListener('change', async e => {
@@ -2083,6 +2114,12 @@ function trBind(sec) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.trColor != null) { tr.color = b.dataset.trColor; trColors(); }
+    else if (b.dataset.trChip) {
+      const s = treeDraft().settings;
+      s[b.dataset.trChip] = b.dataset.v;
+      if (b.dataset.trChip === 'anchor') s.x = { left: 0, center: 50, right: 100 }[b.dataset.v]; // к самому краю, дальше можно подвинуть
+      trForm(); trDirty(); trSend(); trPush();
+    }
     else if (b.dataset.trDemo != null) {
       tr.demo = Number(b.dataset.trDemo);
       root.querySelectorAll('[data-tr-demo]').forEach(x => x.classList.toggle('is-active', x === b));
