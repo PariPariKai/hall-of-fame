@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=26"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=27"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -422,9 +422,13 @@
   window.addEventListener('load', () => setTimeout(() => pickEgg(), 300));
 
   function bulbPop(b) {
-    b.classList.add('is-popped');
+    // мерить ДО is-popped: у лопнувшей стекло скрыто, и его рамка — (0, 0)
     const g = b.querySelector('.xl-glass').getBoundingClientRect();
-    const cx = g.left + g.width / 2, cy = g.top + g.height / 2, color = b.dataset.c || '#fff';
+    b.classList.add('is-popped');
+    // на широких экранах у html есть zoom (site.css): переводим экранные пиксели в пиксели вёрстки
+    const nv = document.querySelector('.site-nav'), nr = nv && nv.getBoundingClientRect();
+    const k = nr && nr.width ? nv.offsetWidth / nr.width : 1;
+    const cx = (g.left + g.width / 2) * k, cy = (g.top + g.height / 2) * k, color = b.dataset.c || '#fff';
     popSound();
     if (!still) {
       // вспышка света и осколки стекла (летят по дуге и падают)
