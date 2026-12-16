@@ -1,7 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 100">
-  <!-- Новогодняя шапка на аватарку главной (зимой, modules/home/index.page.css → .hero__hat) -->
+  <!-- Новогодняя шапка на аватарку главной (зимой, modules/home/index.page.css → .hero__hat).
+       Idle-анимация, как у персонажей в играх, один цикл 3.2 с на всё:
+       .hat  — шапка «дышит» (лёгкое сжатие-растяжение) и покачивается вокруг меха;
+       .tip  — свисающий кончик повторяет движение с опозданием и размахом побольше (инерция);
+       .pom  — помпон опаздывает ещё сильнее и болтается на кончике. -->
+  <style>
+    .hat, .tip, .pom { transform-box: view-box; animation: 3.2s ease-in-out infinite; }
+    .hat { transform-origin: 59px 80px; animation-name: hat-idle; }
+    .tip { transform-origin: 88px 16px; animation-name: tip-idle; animation-delay: -2.85s; }
+    .pom { transform-origin: 112px 40px; animation-name: pom-idle; animation-delay: -2.6s; }
+    @keyframes hat-idle {
+      0%, 100% { transform: rotate(-2deg) scale(1, 1); }
+      25%      { transform: rotate(0deg) scale(1.025, .965); }
+      50%      { transform: rotate(2deg) scale(.99, 1.02); }
+      75%      { transform: rotate(0deg) scale(1.025, .965); }
+    }
+    @keyframes tip-idle {
+      0%, 100% { transform: rotate(-7deg); }
+      50%      { transform: rotate(9deg); }
+    }
+    @keyframes pom-idle {
+      0%, 100% { transform: rotate(-10deg); }
+      50%      { transform: rotate(12deg); }
+    }
+    @media (prefers-reduced-motion: reduce) { .hat, .tip, .pom { animation: none; } }
+  </style>
   <defs>
-    <linearGradient id="red" x1="0" y1="0" x2="1" y2="0.4">
+    <!-- один градиент на весь колпак (в координатах картинки), чтобы на сгибе не было шва -->
+    <linearGradient id="red" gradientUnits="userSpaceOnUse" x1="10" y1="20" x2="120" y2="60">
       <stop offset="0" stop-color="#f0434e"/>
       <stop offset="0.55" stop-color="#d42532"/>
       <stop offset="1" stop-color="#9c1220"/>
@@ -12,12 +38,20 @@
       <stop offset="1" stop-color="#c9dbe9"/>
     </radialGradient>
   </defs>
-  <!-- колпак: поднимается от меха и свисает вправо к помпону -->
-  <path d="M14 78 C10 46 30 16 64 11 C90 8 110 21 116 44 C109 40 101 40 95 45 C99 56 101 66 102 78 Z" fill="url(#red)"/>
-  <!-- складка у свисающего конца -->
-  <path d="M70 12 C90 14 106 25 113 41 C105 38 98 40 95 45 C92 32 84 20 70 12 Z" fill="#8a0d1a" fill-opacity=".45"/>
+  <g class="hat">
+  <!-- колпак до сгиба -->
+  <path d="M14 78 C10 46 30 16 64 11 C76 9 88 12 94 18 C97 36 100 58 102 78 Z" fill="url(#red)"/>
   <!-- блик -->
   <path d="M26 62 C26 44 38 26 58 19" fill="none" stroke="#ff8a8f" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
+  <!-- свисающий кончик с помпоном: качается -->
+  <g class="tip">
+    <path d="M72 10 C92 8 110 21 116 44 C109 40 101 40 95 45 C94 34 89 25 78 20 Z" fill="url(#red)"/>
+    <path d="M74 12 C92 14 106 25 113 41 C105 38 98 40 95 45 C92 32 86 21 74 12 Z" fill="#8a0d1a" fill-opacity=".45"/>
+    <g class="pom">
+      <circle cx="117" cy="49" r="12" fill="url(#fluff)"/>
+      <circle cx="112" cy="44" r="3.5" fill="#fff"/>
+    </g>
+  </g>
   <!-- мех по низу: изогнут по голове -->
   <path d="M8 82 Q58 66 110 78" fill="none" stroke="#c9dbe9" stroke-width="19" stroke-linecap="round"/>
   <path d="M8 80 Q58 64 110 76" fill="none" stroke="#f7fbff" stroke-width="16" stroke-linecap="round"/>
@@ -29,7 +63,5 @@
     <circle cx="16" cy="89" r="4.5"/><circle cx="30" cy="85.5" r="5"/><circle cx="45" cy="83" r="4.5"/><circle cx="60" cy="82" r="5"/>
     <circle cx="75" cy="82.5" r="4.5"/><circle cx="90" cy="84.5" r="5"/><circle cx="104" cy="87" r="4.5"/>
   </g>
-  <!-- помпон -->
-  <circle cx="117" cy="49" r="12" fill="url(#fluff)"/>
-  <circle cx="112" cy="44" r="3.5" fill="#fff"/>
+  </g>
 </svg>

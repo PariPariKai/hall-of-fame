@@ -683,12 +683,13 @@ body {
 .hero__avatar-box { position: relative; flex: 0 0 auto; }
 .hero__hat { display: none; }
 .season-winter .hero__hat {
-  display: block; position: absolute; left: -24%; top: -42%; width: 112%; aspect-ratio: 130 / 100;
-  background: url(santa-hat.svg) center / contain no-repeat;
-  transform: rotate(-16deg); transform-origin: 40% 80%; pointer-events: none;
+  /* мех шапки (центр — 45% ширины картинки) ровно над центром аватарки, сидит на макушке */
+  display: block; position: absolute; left: 5%; top: -40%; width: 100%; aspect-ratio: 130 / 100;
+  background: url(santa-hat.svg?v=3) center / contain no-repeat;
+  transform-origin: 45% 82%; transform: rotate(-7deg); pointer-events: none;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+  /* idle-анимация (дыхание, покачивание, инерция кончика и помпона) — внутри самой santa-hat.svg */
 }
-@media (max-width: 720px) { .season-winter .hero__hat { left: -12%; } } /* на телефоне аватарка у самого края экрана */
 /* у карточек разделов углы скругляет сама картинка, иначе сугроб сверху обрежется */
 .season-winter .page-card { overflow: visible; }
 .season-winter .page-card__art { border-radius: 15px 15px 0 0; }
