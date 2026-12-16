@@ -676,8 +676,19 @@ body {
 .xlights--l { left: 0; }
 .xlights--r { right: 0; transform: scaleX(-1); }
 .xlights svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.xl-on { animation: xl-wave 2.8s ease-in-out infinite; }
-.xl-on--spark { animation: xl-spark 1.9s linear infinite; }
-@keyframes xl-wave { 0%, 100% { opacity: 1; } 50% { opacity: .12; } }
-@keyframes xl-spark { 0%, 38%, 50%, 64%, 100% { opacity: 1; } 42% { opacity: .1; } 57% { opacity: .35; } 80% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .xl-on, .xl-on--spark { animation: none; } }
+/* мерцание лампочек (.xl-on) — общее для всех гирлянд, в core/winter.css */
+
+/* ===== Зима на главной: шапка на аватарке и снег на плоских верхах =====
+   Сугробы — класс snowcap (сама картинка и правило в core/winter.css): афиша, кнопка Twitch, дни расписания, карточки разделов. */
+.hero__avatar-box { position: relative; flex: 0 0 auto; }
+.hero__hat { display: none; }
+.season-winter .hero__hat {
+  display: block; position: absolute; left: -24%; top: -42%; width: 112%; aspect-ratio: 130 / 100;
+  background: url(santa-hat.svg) center / contain no-repeat;
+  transform: rotate(-16deg); transform-origin: 40% 80%; pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+@media (max-width: 720px) { .season-winter .hero__hat { left: -12%; } } /* на телефоне аватарка у самого края экрана */
+/* у карточек разделов углы скругляет сама картинка, иначе сугроб сверху обрежется */
+.season-winter .page-card { overflow: visible; }
+.season-winter .page-card__art { border-radius: 15px 15px 0 0; }

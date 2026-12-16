@@ -30,12 +30,12 @@
 </script>
 
 <link rel="stylesheet" href="core/site.css?v=11">
-<link rel="stylesheet" href="modules/home/index.page.css?v=3">
+<link rel="stylesheet" href="modules/home/index.page.css?v=4">
 </head>
 
 <body>
 
-<script src="core/core.js?v=2"></script><script src="core/site.js?v=22"></script>
+<script src="core/core.js?v=2"></script><script src="core/site.js?v=23"></script>
 
 <!-- Розыгрыш: виден, только когда в листе Config raffle_active = TRUE -->
 <section class="event" id="event" hidden aria-label="Розыгрыш">
@@ -51,39 +51,42 @@
 <main class="hero" id="hero">
   <div class="hero__id">
     <div class="hero__top">
-      <div class="hero__avatar-wrap">
-        <img id="hero-avatar" class="hero__avatar" alt="" style="display:none;">
-        <span id="hero-avatar-fallback">PK</span>
+      <div class="hero__avatar-box">
+        <div class="hero__avatar-wrap">
+          <img id="hero-avatar" class="hero__avatar" alt="" style="display:none;">
+          <span id="hero-avatar-fallback">PK</span>
+        </div>
+        <span class="hero__hat" aria-hidden="true"></span>
       </div>
       <h1 class="hero__name" id="hero-name">Stream</h1>
     </div>
     <p class="hero__intro" id="hero-intro">Добро пожаловать</p>
-    <a class="hero__cta hero__cta--hidden" id="hero-cta" href="#" target="_blank" rel="noopener"><svg class="ic ic--fill" aria-hidden="true"><use href="#i-play"></use></svg>Смотреть на Twitch</a>
+    <a class="hero__cta hero__cta--hidden snowcap" id="hero-cta" href="#" target="_blank" rel="noopener"><svg class="ic ic--fill" aria-hidden="true"><use href="#i-play"></use></svg>Смотреть на Twitch</a>
     <div class="week" id="week"></div>
   </div>
 
-  <aside class="now" aria-labelledby="now-label">
+  <aside class="now snowcap" aria-labelledby="now-label">
     <div class="now__label"><span class="now__dot" id="now-dot" hidden></span><span id="now-label">Афиша</span></div>
     <div class="now__list" id="now-list"><div class="now__skeleton"></div></div>
   </aside>
 </main>
 
 <section class="cards" id="cards" data-n="3" aria-label="Разделы сайта">
-  <a class="page-card page-card--tickets" id="card-tickets" href="tickets.html" hidden>
+  <a class="snowcap page-card page-card--tickets" id="card-tickets" href="tickets.html" hidden>
     <div class="page-card__art"><span class="page-card__icon"><svg class="ic" aria-hidden="true"><use href="#i-ticket"></use></svg></span></div>
     <div class="page-card__body">
       <h2 class="page-card__title">Билеты</h2>
       <p class="page-card__count" data-counter="tickets">…</p>
     </div>
   </a>
-  <a class="page-card" href="anime.html">
+  <a class="snowcap page-card" href="anime.html">
     <div class="page-card__art" id="art-anime"><span class="page-card__icon"><svg class="ic" aria-hidden="true"><use href="#i-torii"></use></svg></span></div>
     <div class="page-card__body">
       <h2 class="page-card__title">Аниме</h2>
       <p class="page-card__count" data-counter="anime">…</p>
     </div>
   </a>
-  <a class="page-card" href="movies.html">
+  <a class="snowcap page-card" href="movies.html">
     <div class="page-card__art" id="art-movies"><span class="page-card__icon"><svg class="ic" aria-hidden="true"><use href="#i-film"></use></svg></span></div>
     <div class="page-card__body">
       <h2 class="page-card__title">Фильмы</h2>
@@ -91,14 +94,14 @@
     </div>
   </a>
   <!-- Сериалы смотрим редко: карточка появляется, только когда сериал назначен или идёт -->
-  <a class="page-card" id="card-series" href="series.html" hidden>
+  <a class="snowcap page-card" id="card-series" href="series.html" hidden>
     <div class="page-card__art" id="art-series"><span class="page-card__icon"><svg class="ic" aria-hidden="true"><use href="#i-tv"></use></svg></span></div>
     <div class="page-card__body">
       <h2 class="page-card__title">Сериалы</h2>
       <p class="page-card__count" data-counter="series">…</p>
     </div>
   </a>
-  <a class="page-card" href="games.html">
+  <a class="snowcap page-card" href="games.html">
     <div class="page-card__art" id="art-games"><span class="page-card__icon"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"></use></svg></span></div>
     <div class="page-card__body">
       <h2 class="page-card__title">Игры</h2>
@@ -119,7 +122,7 @@
   </div>
 </section>
 
-<script src="modules/home/index.page.js?v=3"></script>
+<script src="modules/home/index.page.js?v=4"></script>
 
 </body>
 </html>

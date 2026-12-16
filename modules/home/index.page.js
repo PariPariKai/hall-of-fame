@@ -424,7 +424,7 @@ function renderWeek() {
   }
   const today = zparts(now, tz).wd;
   const days = [1, 2, 3, 4, 5, 6, 0].map(i => {
-    const cls = ['week__day'];
+    const cls = ['week__day', 'snowcap']; // snowcap — сугроб сверху зимой (core/winter.css)
     if (!byDay[i].length) cls.push('is-off');
     if (i === today) cls.push('is-today');
     const time = byDay[i].length ? byDay[i].map(t => `<span class="tz">${t}</span>`).join('') : 'отдых';
@@ -833,53 +833,19 @@ loadFriends();
 
 // ===== Новогодняя гирлянда по бокам (стили — .xlights выше) =====
 (function xmasLights() {
-  if (window.siteSeason !== 'winter') return;
-  const COLORS = ['#ff4d5e', '#ffc94a', '#4fd17d', '#55aaff', '#ff7ad9'];
+  // лампочки и провод рисует общий siteLights (core/site.js), мерцание — классы xl-on в core/winter.css
+  if (window.siteSeason !== 'winter' || !window.siteLights) return;
   const NS = 'http://www.w3.org/2000/svg';
-  const f = n => +n.toFixed(1);
-  // темнее цвет — «погасшая» лампочка
-  const dim = hex => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) * .4 | 0},${(n >> 8 & 255) * .4 | 0},${(n & 255) * .4 | 0})`; };
 
   function build(box, side) {
     const H = box.clientHeight;
     if (!H) return;
     const A = 6, D = 26;                 // провод крепится у самого края, провисает к странице на D
     const n = Math.max(2, Math.round((H + 40) / 160)), L = (H + 40) / n, top = -30;
-    const id = 'xl' + side;
-    let defs = '', wire = `M${A} ${top}`, nails = '', bulbs = '', k = 0;
-    COLORS.forEach((c, i) => {
-      defs += `<radialGradient id="${id}g${i}"><stop offset="0" stop-color="${c}" stop-opacity=".75"/><stop offset=".45" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
-    });
-    for (let s = 0; s < n; s++) {
-      const y0 = top + s * L, y1 = y0 + L, cx = A + 2 * D, cy = (y0 + y1) / 2;
-      wire += ` Q${cx} ${f(cy)} ${A} ${f(y1)}`;
-      nails += `<circle cx="${A}" cy="${f(y1)}" r="2.2" fill="#6d7f72"/>`;
-      for (const t of [0.22, 0.5, 0.78]) {
-        const u = 1 - t;
-        const x = u * u * A + 2 * u * t * cx + t * t * A, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-        const tx = 2 * u * (cx - A) + 2 * t * (A - cx), ty = 2 * u * (cy - y0) + 2 * t * (y1 - cy);
-        // нормаль к проводу в сторону страницы + немного вниз (лампочки тянет вес)
-        let nx = ty, ny = -tx; if (nx < 0) { nx = -nx; ny = -ny; }
-        const len = Math.hypot(nx, ny); nx /= len; ny /= len;
-        const ang = Math.atan2(ny * 0.8 + 0.45, nx * 0.8) * 180 / Math.PI - 90;
-        const ci = k % COLORS.length, c = COLORS[ci];
-        const spark = k % 4 === 3;
-        const style = `animation-delay:${f(-(k * 0.23) - (spark ? Math.random() * 2 : 0))}s` + (spark ? `;animation-duration:${f(1.5 + Math.random())}s` : '');
-        bulbs += `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)})">` +
-          `<rect x="-2.6" y="-1" width="5.2" height="5.5" rx="1" fill="#2c4a36"/>` +
-          `<ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${dim(c)}"/>` +
-          `<g class="xl-on${spark ? ' xl-on--spark' : ''}" style="${style}">` +
-            `<circle cx="0" cy="11.5" r="17" fill="url(#${id}g${ci})"/>` +
-            `<ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${c}"/>` +
-            `<ellipse cx="-1.5" cy="8.6" rx="1.4" ry="2.6" fill="#fff" fill-opacity=".8"/>` +
-          `</g></g>`;
-        k++;
-      }
-    }
-    box.innerHTML = `<svg xmlns="${NS}" viewBox="0 0 64 ${H}" preserveAspectRatio="xMinYMin meet" aria-hidden="true"><defs>${defs}</defs>` +
-      `<path d="${wire}" fill="none" stroke="#24402e" stroke-width="2.2" stroke-linecap="round"/>` +
-      `<path d="${wire}" fill="none" stroke="#5f8f6c" stroke-width=".7" stroke-opacity=".6" transform="translate(-.6 -.6)"/>` +
-      nails + bulbs + '</svg>';
+    const id = 'xl' + side, pts = [];
+    for (let s = 0; s <= n; s++) pts.push([A, top + s * L]);
+    const { svg } = siteLights.festoon({ id, points: pts, sag: [2 * D, 0] });
+    box.innerHTML = `<svg xmlns="${NS}" viewBox="0 0 64 ${H}" preserveAspectRatio="xMinYMin meet" aria-hidden="true"><defs>${siteLights.defs(id)}</defs>` + svg + '</svg>';
   }
 
   const boxes = ['l', 'r'].map(side => {

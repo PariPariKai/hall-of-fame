@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=22"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=23"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -323,10 +323,132 @@
   if (SEASON !== 'winter' || !window.siteSeason) return;
   // оверлеи для OBS — без зимы: страницы без меню и прозрачный фон (cards.html?stream&bg=transparent)
   if ((me && me.dataset.nav === 'off') || /[?&]bg=transparent\b/.test(location.search)) return;
-  const css = '<link rel="stylesheet" href="core/winter.css?v=1">';
+  const css = '<link rel="stylesheet" href="core/winter.css?v=2">';
   // Пока страница грузится — синхронно, чтобы не мелькнули старые цвета
   if (document.readyState === 'loading') document.write(css);
   else document.head.insertAdjacentHTML('beforeend', css);
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- гирлянды: общий рисовальщик (меню здесь, боковые на главной — modules/home) ----
+  // festoon(): провод провисает от точки к точке в сторону sag, по per лампочек на пролёт.
+  // Лампочки смотрят от провода в сторону провиса и чуть вниз (их тянет вес). Мерцание — классы xl-on в winter.css.
+  const LIGHT_COLORS = ['#ff4d5e', '#ffc94a', '#4fd17d', '#55aaff', '#ff7ad9'];
+  const f1 = n => +n.toFixed(1);
+  const dimHex = hex => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) * .4 | 0},${(n >> 8 & 255) * .4 | 0},${(n & 255) * .4 | 0})`; };
+  window.siteLights = {
+    COLORS: LIGHT_COLORS,
+    defs: id => LIGHT_COLORS.map((c, i) => `<radialGradient id="${id}g${i}"><stop offset="0" stop-color="${c}" stop-opacity=".75"/>` +
+      `<stop offset=".45" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join(''),
+    festoon({ id, points, sag, per = 3, k0 = 0 }) {
+      let wire = `M${f1(points[0][0])} ${f1(points[0][1])}`, nails = '', bulbs = '', k = k0;
+      for (let s = 0; s + 1 < points.length; s++) {
+        const [x0, y0] = points[s], [x1, y1] = points[s + 1];
+        const cx = (x0 + x1) / 2 + sag[0], cy = (y0 + y1) / 2 + sag[1];
+        wire += ` Q${f1(cx)} ${f1(cy)} ${f1(x1)} ${f1(y1)}`;
+        nails += `<circle cx="${f1(x1)}" cy="${f1(y1)}" r="2.2" fill="#6d7f72"/>`;
+        for (let j = 1; j <= per; j++) {
+          const t = j / (per + 1), u = 1 - t;
+          const x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+          const tx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), ty = 2 * u * (cy - y0) + 2 * t * (y1 - cy);
+          let nx = ty, ny = -tx; if (nx * sag[0] + ny * sag[1] < 0) { nx = -nx; ny = -ny; }
+          const len = Math.hypot(nx, ny) || 1; nx /= len; ny /= len;
+          const ang = Math.atan2(ny * 0.8 + 0.45, nx * 0.8) * 180 / Math.PI - 90;
+          const ci = k % LIGHT_COLORS.length, c = LIGHT_COLORS[ci], spark = k % 4 === 3;
+          const style = `animation-delay:${f1(-(k * 0.23) - (spark ? Math.random() * 2 : 0))}s` + (spark ? `;animation-duration:${f1(1.5 + Math.random())}s` : '');
+          bulbs += `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(ang)})">` +
+            `<rect x="-2.6" y="-1" width="5.2" height="5.5" rx="1" fill="#2c4a36"/>` +
+            `<ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${dimHex(c)}"/>` +
+            `<g class="xl-on${spark ? ' xl-on--spark' : ''}" style="${style}">` +
+              `<circle cx="0" cy="11.5" r="17" fill="url(#${id}g${ci})"/>` +
+              `<ellipse cx="0" cy="11.5" rx="4.6" ry="7.6" fill="${c}"/>` +
+              `<ellipse cx="-1.5" cy="8.6" rx="1.4" ry="2.6" fill="#fff" fill-opacity=".8"/>` +
+            `</g></g>`;
+          k++;
+        }
+      }
+      const svg = `<path d="${wire}" fill="none" stroke="#24402e" stroke-width="2.2" stroke-linecap="round"/>` +
+        `<path d="${wire}" fill="none" stroke="#5f8f6c" stroke-width=".7" stroke-opacity=".6" transform="translate(-.6 -.6)"/>` + nails + bulbs;
+      return { svg, k };
+    },
+  };
+
+  const nav = document.querySelector('.site-nav');
+  if (nav) {
+    // ---- гирлянда вдоль низа меню (на всех страницах с меню) ----
+    const lights = document.createElement('div');
+    lights.className = 'nav-lights';
+    lights.setAttribute('aria-hidden', 'true');
+    nav.appendChild(lights);
+    let lastW = 0;
+    const buildLights = () => {
+      const W = nav.clientWidth;
+      if (!W || W === lastW) return;
+      lastW = W;
+      const n = Math.max(2, Math.round(W / 150)), L = W / n, pts = [];
+      for (let i = 0; i <= n; i++) pts.push([i * L, 1]);
+      const { svg } = siteLights.festoon({ id: 'nl', points: pts, sag: [0, 28] });
+      lights.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="48" viewBox="0 0 ${W} 48"><defs>${siteLights.defs('nl')}</defs>${svg}</svg>`;
+    };
+    buildLights();
+    let lt = 0;
+    window.addEventListener('resize', () => { clearTimeout(lt); lt = setTimeout(buildLights, 150); });
+
+    // ---- кнопки меню — ледяные блоки: при нажатии трескаются от места нажатия, летят осколки ----
+    const crack = (el, ev) => {
+      const r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !r.width) return;
+      const k = w / r.width; // поправка на html{zoom}
+      const ox = ev.clientX ? (ev.clientX - r.left) * k : w / 2, oy = ev.clientY ? (ev.clientY - r.top) * k : h / 2;
+      const rays = 5 + (Math.random() * 3 | 0), reach = Math.max(w, h), paths = [];
+      for (let i = 0; i < rays; i++) {
+        let a = (i / rays) * Math.PI * 2 + (Math.random() - 0.5) * 0.8, x = ox, y = oy, len = 0;
+        const max = (0.25 + Math.random() * 0.45) * reach;
+        let d = `M${f1(x)} ${f1(y)}`;
+        while (len < max && x > -2 && x < w + 2 && y > -2 && y < h + 2) {
+          const step = 4 + Math.random() * 7;
+          a += (Math.random() - 0.5) * 0.9;
+          x += Math.cos(a) * step; y += Math.sin(a) * step; len += step;
+          d += ` L${f1(x)} ${f1(y)}`;
+          if (Math.random() < 0.25) { // веточка
+            const b = a + (Math.random() < 0.5 ? 1 : -1) * (0.6 + Math.random() * 0.6), bl = 3 + Math.random() * 6;
+            d += ` M${f1(x)} ${f1(y)} l${f1(Math.cos(b) * bl)} ${f1(Math.sin(b) * bl)} M${f1(x)} ${f1(y)}`;
+          }
+        }
+        paths.push(d);
+      }
+      el.querySelectorAll('.ice-crack').forEach((old, i, all) => { if (i < all.length - 1) old.remove(); });
+      el.insertAdjacentHTML('beforeend', `<svg class="ice-crack" viewBox="0 0 ${w} ${h}" aria-hidden="true">` +
+        paths.map(d => `<path class="ice-crack__shade" d="${d}" pathLength="1"/>`).join('') +
+        paths.map(d => `<path class="ice-crack__line" d="${d}" pathLength="1"/>`).join('') + '</svg>');
+      const svg = el.lastElementChild;
+      svg.getBoundingClientRect(); // зафиксировать начальное состояние, чтобы трещины «побежали»
+      svg.classList.add('is-on');
+      setTimeout(() => svg.classList.add('is-fading'), 1100);
+      setTimeout(() => svg.remove(), 1600);
+      if (still) return;
+      el.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-1px,1px) scale(.97)' }, { transform: 'translate(1px,0) scale(.98)' }, { transform: 'none' }], { duration: 180 });
+      // осколки — в меню, поверх блока (сам блок обрезает всё по краям)
+      const nr = nav.getBoundingClientRect(), nk = nav.offsetWidth / nr.width;
+      const px = ev.clientX ? (ev.clientX - nr.left) * nk : (r.left - nr.left) * nk + w / 2;
+      const py = ev.clientY ? (ev.clientY - nr.top) * nk : (r.top - nr.top) * nk + h / 2;
+      for (let i = 0; i < 6; i++) {
+        const s = document.createElement('i');
+        s.className = 'ice-shard';
+        s.style.left = px + 'px'; s.style.top = py + 'px';
+        nav.appendChild(s);
+        const dx = (Math.random() - 0.5) * 70, up = -6 - Math.random() * 16, rot = (Math.random() - 0.5) * 540;
+        s.animate([
+          { transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${f1(dx * 0.5)}px), calc(-50% + ${f1(up)}px)) rotate(${f1(rot / 2)}deg)`, opacity: 1, offset: 0.35 },
+          { transform: `translate(calc(-50% + ${f1(dx)}px), calc(-50% + ${f1(up + 34)}px)) rotate(${f1(rot)}deg)`, opacity: 0 },
+        ], { duration: 650 + Math.random() * 250, easing: 'cubic-bezier(.3,.6,.6,1)' }).onfinish = () => s.remove();
+      }
+    };
+    nav.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.site-nav__links > li > a, .site-nav__links > li > .site-nav__dd-btn');
+      if (el && (e.button === 0 || e.pointerType !== 'mouse')) crack(el, e);
+    });
+  }
 
   // ---- снег: canvas позади содержимого ----
   const cv = document.createElement('canvas');
@@ -335,7 +457,6 @@
   document.body.insertBefore(cv, document.body.firstChild);
   const ctx = cv.getContext('2d');
   if (!ctx) return;
-  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, dpr = 1, flakes = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
   // z — «глубина»: дальние снежинки мельче, бледнее и медленнее
