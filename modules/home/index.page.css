@@ -685,11 +685,12 @@ body {
 .season-winter .hero__hat {
   /* мех шапки (центр — 45% ширины картинки) ровно над центром аватарки, сидит на макушке */
   display: block; position: absolute; left: 5%; top: -40%; width: 100%; aspect-ratio: 130 / 100;
-  background: url(santa-hat.svg?v=3) center / contain no-repeat;
+  background: url(santa-hat.svg?v=4) center / contain no-repeat;
   transform-origin: 45% 82%; transform: rotate(-7deg); pointer-events: none;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
-  /* idle-анимация (дыхание, покачивание, инерция кончика и помпона) — внутри самой santa-hat.svg */
+  /* idle-анимация (дыхание, покачивание, изгиб кончика, помпон) — внутри santa-hat.svg, её собирает tools/santa-hat.mjs */
 }
+@media (prefers-reduced-motion: reduce) { .season-winter .hero__hat { background-image: url(santa-hat-still.svg?v=1); } }
 /* у карточек разделов углы скругляет сама картинка, иначе сугроб сверху обрежется */
 .season-winter .page-card { overflow: visible; }
 .season-winter .page-card__art { border-radius: 15px 15px 0 0; }

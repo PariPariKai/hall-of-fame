@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 100">
+  <!-- Сгенерировано tools/santa-hat.mjs — правь генератор, а не этот файл. Неподвижная версия. -->
+  <defs>
+    <linearGradient id="red" gradientUnits="userSpaceOnUse" x1="10" y1="20" x2="120" y2="60">
+      <stop offset="0" stop-color="#f0434e"/><stop offset="0.55" stop-color="#d42532"/><stop offset="1" stop-color="#9c1220"/>
+    </linearGradient>
+    <radialGradient id="fluff" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#eef5fb"/><stop offset="1" stop-color="#c9dbe9"/>
+    </radialGradient>
+    <clipPath id="hatClip"><path d="M14 78 C10 46 30 16 64 11 C84 8 110 21 116 44 C109 40 101 40 95 45 C97 56 100 66 102 78Z"></path></clipPath>
+  </defs>
+  <g>
+  <g transform="translate(59 80)"><g><g transform="translate(-59 -80)">
+    <!-- колпак вместе с кончиком: один контур -->
+    <path d="M14 78 C10 46 30 16 64 11 C84 8 110 21 116 44 C109 40 101 40 95 45 C97 56 100 66 102 78Z" fill="url(#red)"></path>
+    <path d="M26 62 C26 44 38 26 58 19" fill="none" stroke="#ff8a8f" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
+    <g clip-path="url(#hatClip)"><path d="M74 12 C92 14 106 25 113 41 C105 38 98 40 95 45 C92 32 86 21 74 12Z" fill="#8a0d1a" fill-opacity=".45"></path></g>
+    <!-- помпон -->
+    <g>
+      <circle cx="117" cy="49" r="12" fill="url(#fluff)"/>
+      <circle cx="112" cy="44" r="3.5" fill="#fff"/>
+    </g>
+    <!-- мех по низу -->
+    <path d="M8 82 Q58 66 110 78" fill="none" stroke="#c9dbe9" stroke-width="19" stroke-linecap="round"/>
+    <path d="M8 80 Q58 64 110 76" fill="none" stroke="#f7fbff" stroke-width="16" stroke-linecap="round"/>
+    <g fill="#f7fbff">
+      <circle cx="12" cy="73" r="5"/><circle cx="24" cy="69" r="5.5"/><circle cx="37" cy="66" r="5"/><circle cx="50" cy="64.5" r="5.5"/>
+      <circle cx="63" cy="64.5" r="5"/><circle cx="76" cy="65.5" r="5.5"/><circle cx="89" cy="68" r="5"/><circle cx="101" cy="71" r="5.5"/>
+    </g>
+    <g fill="#e6f0f8">
+      <circle cx="16" cy="89" r="4.5"/><circle cx="30" cy="85.5" r="5"/><circle cx="45" cy="83" r="4.5"/><circle cx="60" cy="82" r="5"/>
+      <circle cx="75" cy="82.5" r="4.5"/><circle cx="90" cy="84.5" r="5"/><circle cx="104" cy="87" r="4.5"/>
+    </g>
+  </g></g></g>
+  </g>
+</svg>
