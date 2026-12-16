@@ -1904,13 +1904,9 @@ const TR_POS = ['anchor', 'x', 'y', 'scale']; // место на экране у
 // Без моста OBS возьмёт ёлку с сайта примерно через минуту.
 function trPushNow() {
   if (!files.tree) return;
-  const saved = TreeKit.read(files.tree.data);
   const draft = treeDraft().settings;
-  TR_POS.forEach(k => { saved.settings[k] = draft[k]; });
-  fetch(PAIN_BRIDGE + '/api/tree', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pain-Bridge': '1' },
-    body: JSON.stringify({ settings: saved.settings, balls: saved.balls, updatedAt: Date.now() }) })
-    .then(r => { tr.bridge = r.ok; }, () => { tr.bridge = false; })
-    .then(trBridgeStat);
+  TreeKit.push(files.tree.data, Object.fromEntries(TR_POS.map(k => [k, draft[k]])))
+    .then(ok => { tr.bridge = ok; trBridgeStat(); });
 }
 function trPush(delay) { clearTimeout(tr.pushQ); tr.pushQ = setTimeout(trPushNow, delay || 0); }
 function trBridgeStat() {
@@ -1968,19 +1964,7 @@ window.addEventListener('message', e => {
   }
 });
 
-// Аватарка: из «Зрителей», иначе с Twitch (decapi.me отдаёт ссылку на картинку профиля по нику)
-async function trAvatar(nick) {
-  const v = items('viewers').find(x => low(x.nick) === low(nick));
-  if (v && v.avatar_url) return v.avatar_url;
-  try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 6000);
-    const res = await fetch('https://decapi.me/twitch/avatar/' + encodeURIComponent(nick.replace(/^@/, '')), { signal: ctl.signal });
-    clearTimeout(t);
-    const url = (await res.text()).trim();
-    return /^https:\/\/\S+$/.test(url) ? url : '';
-  } catch (e) { return ''; }
-}
+const trAvatar = nick => TreeKit.avatar(nick, items('viewers')); // из «Зрителей», иначе с Twitch
 
 function treePanel(sec, box) {
   $('panel-title').innerHTML = icon('tree') + 'Ёлка на стриме';

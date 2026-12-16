@@ -286,5 +286,62 @@
     return out;
   }
 
-  window.TreeKit = { SIZES, MAX, REASONS, COLORS, DEFAULTS, GROUPS, settings, read, sizeFor, layout, colorOf, isOn };
+  // ===================== повесить шарик (админка, чат-рулетка) =====================
+  // Мост на ПК стримера: ?bridge=http://127.0.0.1:PORT в адресе страницы — другой порт
+  const bridgeUrl = () => {
+    const b = new URLSearchParams(location.search).get('bridge') || '';
+    return /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(b) ? b : 'http://127.0.0.1:3777';
+  };
+  // Аватарка по нику: из «Зрителей», иначе с Twitch (decapi.me отдаёт ссылку на картинку профиля)
+  async function avatar(nick, viewers) {
+    const low = s => String(s || '').toLowerCase();
+    const v = (viewers || []).find(x => low(x.nick) === low(nick));
+    if (v && v.avatar_url) return v.avatar_url;
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 6000);
+      const res = await fetch('https://decapi.me/twitch/avatar/' + encodeURIComponent(String(nick).replace(/^@/, '')), { signal: ctl.signal });
+      clearTimeout(t);
+      const url = (await res.text()).trim();
+      return /^https:\/\/\S+$/.test(url) ? url : '';
+    } catch (e) { return ''; }
+  }
+  // Ёлку целиком — в мост, оверлей в OBS получит её сразу. pos — место на экране поверх сохранённого (черновик админки).
+  async function push(data, pos) {
+    const r = read(data);
+    if (pos) Object.assign(r.settings, pos);
+    try {
+      const res = await fetch(bridgeUrl() + '/api/tree', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pain-Bridge': '1' },
+        body: JSON.stringify({ settings: r.settings, balls: r.balls, updatedAt: Date.now() }) });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+  function today() {
+    const pad = n => String(n).padStart(2, '0');
+    if (window.siteTime) { const p = siteTime.parts(new Date()); return `${pad(p.d)}.${pad(p.mo + 1)}.${p.y}`; }
+    const d = new Date();
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  }
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('');
+  const PATH = 'data/tree.json';
+  // Шарик для страниц без админки: читает файл, дописывает строку коммитом, шлёт ёлку в мост.
+  // → { ball, count, bridge }. Нужен siteGit (github.js) с токеном записи.
+  async function hang(opts) {
+    if (!window.siteGit) throw new Error('Нет github.js');
+    const file = await siteGit.readFile(PATH);
+    if (read(file.data).balls.length >= MAX) throw new Error(`На ёлке уже ${MAX} шариков, больше не влезает`);
+    let viewers = [];
+    try { viewers = await hof.table('viewers', { fresh: true }); } catch (e) { /* без «Зрителей» — аватарка с Twitch */ }
+    const low = s => String(s || '').toLowerCase();
+    const known = viewers.find(x => low(x.nick) === low(opts.nick));
+    const nick = known ? known.nick : String(opts.nick).trim().replace(/^@/, '');
+    const ball = { id: newId(), kind: 'ball', nick, avatar: opts.avatar || await avatar(nick, viewers), reason: opts.reason || 'other',
+      color: opts.color || '', date: today(), note: opts.note || '' };
+    const saved = await siteGit.writeFile(PATH, file, data => { data.items.push(ball); }, 'Ёлка: шарик ' + nick + (opts.from ? ' (' + opts.from + ')' : ''));
+    return { ball, count: read(saved.data).balls.length, bridge: await push(saved.data), file: saved };
+  }
+  const hasBall = (data, nick) => read(data).balls.some(b => b.nick.toLowerCase() === String(nick).toLowerCase());
+
+  window.TreeKit = { SIZES, MAX, REASONS, COLORS, DEFAULTS, GROUPS, settings, read, sizeFor, layout, colorOf, isOn,
+    bridgeUrl, avatar, push, hang, hasBall, PATH };
 })();

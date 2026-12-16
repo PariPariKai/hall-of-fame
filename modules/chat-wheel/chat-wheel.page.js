@@ -862,6 +862,7 @@ function showWinner(user) {
   document.getElementById('winner-nick').textContent = user.name;
   document.getElementById('winner-sub').innerHTML =
     user.isSub ? icon('star', 'ic--fill') + ' С подпиской' : 'Без подписки';
+  treeReset();
   document.getElementById('winner-overlay').classList.add('show');
   launchConfetti();
   playFanfare();
@@ -873,6 +874,44 @@ function hideWinner() {
   refreshAll();
 }
 document.getElementById('winner-close-btn').addEventListener('click', hideWinner);
+
+// «Повесить шарик»: победитель — шарик на ёлке (tree.html в OBS). Коммит в data/tree.json + мост, как во вкладке «Ёлка» админки.
+// Нужен токен GitHub с правом записи; по одному коду стримера записать нельзя.
+const treeBtn = document.getElementById('winner-tree-btn');
+const treeMsg = document.getElementById('winner-tree-msg');
+const TREE_BTN = treeBtn.innerHTML;
+function treeReset() {
+  treeBtn.disabled = false;
+  treeBtn.classList.remove('is-done');
+  treeBtn.innerHTML = TREE_BTN;
+  treeMsg.hidden = true;
+}
+function treeSay(text, err) {
+  treeMsg.textContent = text;
+  treeMsg.classList.toggle('is-err', !!err);
+  treeMsg.hidden = false;
+}
+treeBtn.addEventListener('click', async () => {
+  const user = lastWinner;
+  if (!user || treeBtn.classList.contains('is-done')) return;
+  treeBtn.disabled = true;
+  treeBtn.textContent = 'Вешаю...';
+  try {
+    const file = await siteGit.readFile(TreeKit.PATH);
+    if (TreeKit.hasBall(file.data, user.name) && !confirm(`У ${user.name} уже есть шарик на ёлке. Повесить ещё один?`)) { treeReset(); return; }
+    const r = await TreeKit.hang({ nick: user.name, reason: 'wheel', from: 'чат-рулетка' });
+    if (lastWinner !== user) return;
+    treeBtn.classList.add('is-done');
+    treeBtn.innerHTML = icon('check') + 'Шарик висит';
+    treeSay(`Это ${r.count}-й шарик на ёлке. ` + (r.bridge ? 'В OBS уже летит.' : 'Мост не отвечает: в OBS появится примерно через минуту.'));
+  } catch (err) {
+    console.error(err);
+    treeBtn.disabled = false;
+    treeBtn.innerHTML = TREE_BTN;
+    const noToken = err.status === 401 || err.status === 403 || err.status === 404;
+    treeSay(noToken ? 'Нужен токен GitHub: открой админку сайта в этом браузере или вставь токен вместо кода при входе.' : err.message, true);
+  }
+});
 document.getElementById('winner-remove-btn').addEventListener('click', () => {
   if (lastWinner) manualExcluded.add(lastWinner.login);
   hideWinner();
