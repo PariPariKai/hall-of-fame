@@ -1480,6 +1480,7 @@ function wheelSettingsBind(sec, box, c) {
 // Включить/выключить раздел, переименовать в меню, разложить по группам (выпадающие списки меню) перетаскиванием. Меню на сайте строит site.js.
 // Выключенный раздел пропадает из меню, ссылки на него прячутся, а страница показывает «Раздел закрыт».
 const LOCKED_MODULES = ['admin'];   // админку не выключить, иначе сюда не попасть
+// Разделитель — строка без страницы с id «sep-…»: в выпадающем списке меню рисуется чертой с маленькой подписью
 const modulesSection = {
   id: 'modules', label: 'Разделы', icon: 'sliders', group: 'Сайт', path: 'data/modules.json', form: true,
   panel(sec, box) {
@@ -1518,9 +1519,18 @@ const modulesSection = {
       normalize();
     };
 
+    const removed = new Set();   // удалённые разделители: при сохранении их не возвращаем
     const root = document.createElement('div');
     box.replaceChildren(root);
+    const moveBtns = (b, r, last) => `<span class="mods__move"><button type="button" class="btn btn--sm" data-move="-1" title="Выше"${b || r ? '' : ' disabled'}>↑</button><button type="button" class="btn btn--sm" data-move="1" title="Ниже"${last ? ' disabled' : ''}>↓</button></span>`;
     const rowHtml = (m, b, r, last) => {
+      if (siteModules.isSeparator(m)) return `<div class="mods__row mods__row--sep" data-b="${b}" data-r="${r}">
+        <span class="mods__grip" draggable="true" title="Перетащить разделитель"></span>
+        <span class="mods__sep-label">Разделитель</span>
+        <input class="inp" data-f="title" value="${esc(m.title)}" placeholder="Подпись над чертой, можно пусто" aria-label="Подпись разделителя">
+        <span class="mods__page"><button type="button" class="btn btn--sm" data-del-sep title="Убрать разделитель">${icon('x')}Убрать</button></span>
+        ${moveBtns(b, r, last)}
+      </div>`;
       const locked = LOCKED_MODULES.includes(m.id);
       const on = siteModules.isOn(m);
       return `<div class="mods__row${on ? '' : ' is-off'}" data-b="${b}" data-r="${r}">
@@ -1528,13 +1538,14 @@ const modulesSection = {
         <label class="check-line" title="${locked ? 'Админку не выключить' : 'Раздел на сайте'}"><input type="checkbox" data-f="on"${on ? ' checked' : ''}${locked ? ' disabled' : ''}>${on ? 'Включён' : 'Выключен'}</label>
         <input class="inp" data-f="title" value="${esc(m.title)}" aria-label="Название в меню">
         <span class="mods__page">${on ? `<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.page)}</a>` : esc(m.page)}</span>
-        <span class="mods__move"><button type="button" class="btn btn--sm" data-move="-1" title="Выше"${b || r ? '' : ' disabled'}>↑</button><button type="button" class="btn btn--sm" data-move="1" title="Ниже"${last ? ' disabled' : ''}>↓</button></span>
+        ${moveBtns(b, r, last)}
       </div>`;
     };
     const gap = k => `<div class="mods__gap" data-gap="${k}"></div>`;
     const draw = () => {
       root.innerHTML = `<p class="hint-inline" style="margin-bottom:14px">Выключенный раздел пропадает из меню и со всех страниц, а по прямой ссылке показывает «Раздел закрыт». Данные раздела не удаляются: включишь обратно, и всё на месте.<br>
         Группа на сайте превращается в выпадающий список меню. Разделы перетаскивай за точки слева, группу за точки в её заголовке. Пустая группа не сохраняется.<br>
+        «Разделитель» отделяет часть выпадающего списка чертой с маленькой подписью, например рулетки от остального. Его тоже можно перетаскивать.<br>
         «Только для меня»: посетители не видят группу в меню. Ты видишь её в браузере, где входил в админку или вводил код рулеток. На новом устройстве зажми своё имя в левом углу меню на секунду, откроется админка.</p>
         <div class="mods">${blocks.map((b, k) => gap(k) + (b.name === null
           ? `<section class="mods__group mods__group--loose" data-b="${k}"><div class="mods__head"><span class="mods__label">Отдельные ссылки в меню</span></div>`
@@ -1543,6 +1554,7 @@ const modulesSection = {
               <input class="inp mods__name" data-name="${k}" value="${esc(b.name)}" placeholder="Название группы" aria-label="Название группы">
               <span class="mods__label">выпадающий список</span>
               <label class="check-line mods__priv" title="Посетители не видят эту группу в меню"><input type="checkbox" data-priv="${k}"${b.priv ? ' checked' : ''}>Только для меня</label>
+              <button type="button" class="btn btn--sm" data-add-sep="${k}" title="Черта с подписью внутри списка">${icon('plus')}Разделитель</button>
               <button type="button" class="btn btn--sm" data-ungroup="${k}" title="Разделы станут отдельными ссылками в меню">${icon('x')}Убрать группу</button>
             </div>`)
           + `<div class="mods__rows" data-b="${k}">${b.items.length
@@ -1647,6 +1659,24 @@ const modulesSection = {
         else if (d > 0 && b < blocks.length - 1) moveRow(b, r, b + 1, 0);
         return draw();
       }
+      const addSep = e.target.closest('[data-add-sep]');
+      if (addSep) {
+        let id;
+        do id = 'sep-' + Math.random().toString(16).slice(2, 8); while (blocks.some(b => b.items.some(m => m.id === id)));
+        const k = +addSep.dataset.addSep;
+        blocks[k].items.push({ id, title: '', page: '', group: blocks[k].name, on: 'TRUE' });
+        draw();
+        const inps = root.querySelectorAll(`.mods__rows[data-b="${k}"] .mods__row--sep [data-f="title"]`);
+        if (inps.length) inps[inps.length - 1].focus();
+        return;
+      }
+      if (e.target.closest('[data-del-sep]')) {
+        const row = e.target.closest('[data-r]');
+        const [m] = blocks[+row.dataset.b].items.splice(+row.dataset.r, 1);
+        removed.add(m.id);
+        normalize();
+        return draw();
+      }
       const un = e.target.closest('[data-ungroup]');
       if (un) { blocks[+un.dataset.ungroup].name = null; normalize(); return draw(); }
       if (e.target.closest('#mods-group')) {
@@ -1663,21 +1693,22 @@ const modulesSection = {
       if (named.some(b => !b.name)) return toast('У группы должно быть название', true);
       if (new Set(named.map(b => b.name)).size < named.length) return toast('Две группы с одинаковым названием: переименуй одну', true);
       const list = flat();
-      if (list.some(m => !m.title)) return toast('У каждого раздела должно быть название', true);
+      if (list.some(m => !m.title && !siteModules.isSeparator(m))) return toast('У каждого раздела должно быть название', true);
       const before = items('modules');
       const changed = list.map(m => {
-        const was = before.find(x => x.id === m.id) || {};
+        const was = before.find(x => x.id === m.id);
+        if (!was) return 'добавлен разделитель';
         if (was.on !== m.on) return (siteModules.isOn(m) ? 'включён ' : 'выключен ') + m.title;
-        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private) return 'изменён ' + m.title;
+        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private) return 'изменён ' + (m.title || 'разделитель');
         return '';
-      }).filter(Boolean);
+      }).filter(Boolean).concat(before.some(x => removed.has(x.id)) ? ['убран разделитель'] : []);
       const moved = list.map(m => m.id).join() !== before.map(m => m.id).join();
       if (!changed.length && !moved) return toast('Ничего не поменялось');
       save(sec, changed.concat(moved ? ['порядок'] : []).join(', '), data => {
         // Порядок и значения — как в редакторе; разделы, которых тут нет (добавлены с другого устройства), — в конец
         if (!data.columns.includes('private')) data.columns.push('private');
         const fresh = list.map(m => Object.assign(data.items.find(x => x.id === m.id) || {}, m));
-        data.items = fresh.concat(data.items.filter(x => !list.some(m => m.id === x.id)));
+        data.items = fresh.concat(data.items.filter(x => !list.some(m => m.id === x.id) && !removed.has(x.id)));
       }, e.target.closest('#mods-save'));
     });
   },

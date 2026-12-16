@@ -179,6 +179,8 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .mods__row { position: relative; display: grid; grid-template-columns: 18px 130px minmax(160px, 1fr) 150px auto; gap: 10px; align-items: center;
   padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.02); }
 .mods__row.is-off { opacity: 0.55; }
+.mods__row--sep { border-style: dashed; background: none; }
+.mods__sep-label { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); }
 .mods__row.is-dragged { opacity: 0.3; }
 .mods__row.drop-before::before, .mods__row.drop-after::after { content: ''; position: absolute; left: 8px; right: 8px; height: 3px; border-radius: 2px; background: var(--gold); }
 .mods__row.drop-before::before { top: -6px; }

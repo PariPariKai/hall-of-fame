@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=23"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=24"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -13,6 +13,7 @@
 //   siteModules.pageOn('movies.html') — страница открыта?  siteModules.on('movies') — то же по id раздела
 //   siteModules.list() — разделы по порядку; siteModules.ready — промис свежих данных; siteModules.onChange(fn)
 //   siteModules.isPrivate(m) — раздел «только для меня»; siteModules.streamer() — этот браузер вошёл (токен или код)
+//   siteModules.isSeparator(m) — разделитель внутри выпадающего списка (id «sep-…», без страницы, title — подпись)
 //   siteProfile.name / .channel / .twitchUrl / .tz / .season / .donateUrl
 //   В разметке: data-module="movies" — блок спрячется, если раздел выключен.
 (function () {
@@ -21,13 +22,14 @@
     ['hall', 'Зал Славы', 'hall.html', ''], ['tickets', 'Билеты', 'tickets.html', ''],
     ['anime', 'Аниме', 'anime.html', 'Заказы зрителя'], ['movies', 'Фильмы', 'movies.html', 'Заказы зрителя'],
     ['series', 'Сериалы', 'series.html', 'Заказы зрителя'], ['games', 'Игры', 'games.html', 'Заказы зрителя'],
-    ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'], ['picker', 'Рулетка заказов', 'picker.html', 'Заказы зрителя'],
+    ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
     ['prices', 'Прейскурант', 'prices.html', ''],
-    ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
-    ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
-    ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
-    ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'],
+    ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
+    ['sep-wheels', 'Рулетки', '', 'Для стримера'],
+    ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
+    ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
+    ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
   ].map(([id, title, page, group]) => ({ id, title, page, group, on: 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '' }));
   const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
@@ -36,6 +38,7 @@
   const truthy = v => /^(true|1|yes|да)$/i.test(String(v == null ? '' : v).trim());
   const isOn = m => String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on);
   const isPrivate = m => truthy(m.private);
+  const isSeparator = m => /^sep-/.test(String(m.id || '')) && !m.page;
   // «Свой» браузер: здесь входили в админку (токен) или вводили код рулеток. Только он видит разделы «только для меня» в меню.
   // Это не защита (страницы открываются по прямой ссылке и всё равно просят вход), а просто не дразним посетителей.
   const streamer = () => { try { return !!(localStorage.getItem('hof-gh-token') || localStorage.getItem('hof-code') || localStorage.getItem('pain.code')); } catch (e) { return false; } };
@@ -102,7 +105,7 @@
     on: id => { const m = state.modules.find(x => x.id === id); return !m || isOn(m); },
     pageOn: href => !closedPages().includes(fileOf(href)),
     onChange: fn => listeners.push(fn),
-    isOn, isPrivate, streamer,
+    isOn, isPrivate, isSeparator, streamer,
     ready: null,
   };
 
@@ -194,14 +197,28 @@
   // Разделы «только для меня» видны только в браузере, где стример вошёл (siteModules.streamer()).
   function navLinks() {
     const out = [], groups = {}, mine = siteModules.streamer();
-    siteModules.list().filter(m => m.page && siteModules.isOn(m) && (mine || !siteModules.isPrivate(m))).forEach(m => {
-      const li = `<li><a href="${esc(m.page)}">${esc(m.title)}</a></li>`;
+    siteModules.list().filter(m => (m.page || siteModules.isSeparator(m)) && siteModules.isOn(m) && (mine || !siteModules.isPrivate(m))).forEach(m => {
+      const sep = siteModules.isSeparator(m);
+      if (sep && !m.group) return;   // разделитель имеет смысл только внутри выпадающего списка
+      const li = sep ? { sep: m.title } : `<li><a href="${esc(m.page)}">${esc(m.title)}</a></li>`;
       if (!m.group) { out.push(li); return; }
       if (!groups[m.group]) { groups[m.group] = { title: m.group, items: [] }; out.push(groups[m.group]); }
       groups[m.group].items.push(li);
     });
     return out.map(x => typeof x === 'string' ? x
-      : `<li class="site-nav__dd"><button type="button" class="site-nav__dd-btn" aria-haspopup="true" aria-expanded="false">${esc(x.title)} <span class="site-nav__caret">▾</span></button><ul class="site-nav__menu">${x.items.join('')}</ul></li>`).join('');
+      : `<li class="site-nav__dd"><button type="button" class="site-nav__dd-btn" aria-haspopup="true" aria-expanded="false">${esc(x.title)} <span class="site-nav__caret">▾</span></button><ul class="site-nav__menu">${menuItems(x.items)}</ul></li>`).join('');
+  }
+  // Пункты выпадающего списка: разделитель в начале, в конце или сразу за другим разделителем не рисуем
+  // (так бывает, когда разделы под ним выключены или скрыты)
+  function menuItems(items) {
+    const out = [];
+    items.forEach((it, i) => {
+      if (typeof it === 'string') { out.push(it); return; }
+      const next = items.slice(i + 1).find(x => typeof x === 'string');
+      if (!out.length || !next || typeof out[out.length - 1] !== 'string') return;
+      out.push(`<li class="site-nav__sep" role="separator">${it.sep ? `<span>${esc(it.sep)}</span>` : ''}</li>`);
+    });
+    return out.join('');
   }
 
   // Базовый вид иконок — и для страниц без site.css (рулетки со своими стилями).

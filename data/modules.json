@@ -8,16 +8,17 @@
     {"id":"series","title":"Сериалы","page":"series.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"games","title":"Игры","page":"games.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"pain-games","title":"Боль","page":"pain-games.html","group":"Заказы зрителя","on":"TRUE","private":""},
-    {"id":"picker","title":"Рулетка заказов","page":"picker.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"experiments","title":"Эксперименты","page":"experiments.html","group":"","on":"TRUE","private":""},
     {"id":"rules","title":"Правила","page":"rules.html","group":"","on":"TRUE","private":""},
     {"id":"prices","title":"Прейскурант","page":"prices.html","group":"","on":"TRUE","private":""},
     {"id":"admin","title":"Админка сайта","page":"admin.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
-    {"id":"cards","title":"Админка-рулетка","page":"cards.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
-    {"id":"cards-stream","title":"Хаос-рулетка","page":"cards.html?stream","group":"Для стримера","on":"TRUE","private":"TRUE"},
+    {"id":"templates","title":"Шаблоны","page":"templates.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
+    {"id":"sep-wheels","title":"Рулетки","page":"","group":"Для стримера","on":"TRUE","private":"TRUE"},
+    {"id":"picker","title":"Рулетка заказов","page":"picker.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"chat-wheel","title":"Чат-рулетка","page":"chat-wheel.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"court","title":"Рулетка наказаний","page":"court.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"pain","title":"Боль стримера за шекели","page":"pain.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
-    {"id":"templates","title":"Шаблоны","page":"templates.html","group":"Для стримера","on":"TRUE","private":"TRUE"}
+    {"id":"cards-stream","title":"Хаос-рулетка","page":"cards.html?stream","group":"Для стримера","on":"TRUE","private":"TRUE"},
+    {"id":"cards","title":"Админка-рулетка","page":"cards.html","group":"Для стримера","on":"TRUE","private":"TRUE"}
   ]
 }

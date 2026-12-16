@@ -71,12 +71,12 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 
 ```html
 <head>
-  <link rel="stylesheet" href="core/site.css?v=11">            <!-- или theme/nav/gate.css у рулеток -->
+  <link rel="stylesheet" href="core/site.css?v=12">            <!-- или theme/nav/gate.css у рулеток -->
   <link rel="stylesheet" href="modules/hall/hall.page.css?v=1">
   <script> /* настройки страницы (если есть): ссылки на данные, списки */ </script>
 </head>
 <body>
-  <script src="core/core.js?v=2"></script><script src="core/site.js?v=22"></script>
+  <script src="core/core.js?v=2"></script><script src="core/site.js?v=24"></script>
   ... разметка ...
   <script src="modules/hall/hall.page.js?v=1"></script>
 </body>
@@ -90,7 +90,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 
 - `data/*.json` — всё, что правится в админке. Формат: `{ "columns": [...], "items": [{...}, ...] }`, одна запись на строку.
 - `data/config.json` — настройки сайта и профиль стримера (ключи `streamer_*`, `site_season`, расписание, рулетки).
-- `data/modules.json` — разделы: название в меню, группа, порядок, включён ли, `private` (видит в меню только вошедший стример; тайный вход в админку: зажать имя в меню на секунду).
+- `data/modules.json` — разделы: название в меню, группа, порядок, включён ли, `private` (видит в меню только вошедший стример; тайный вход в админку: зажать имя в меню на секунду). Строка с id `sep-…` и пустой `page` — разделитель внутри выпадающего списка, `title` — его подпись.
 - `data/cards.json` — копия базы рулетки хаоса (пишет сама `cards.html`).
 - Новому коду: `hof.table('anime')` — записи раздела, `hof.config()` — настройки.
 

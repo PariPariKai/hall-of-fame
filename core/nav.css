@@ -1,7 +1,7 @@
 /* =====================================================================
    Верхнее меню сайта (строит core/site.js). Единственное место его стилей.
    Страницы на site.css получают его сами (@import), рулетки без site.css подключают
-   <link rel="stylesheet" href="core/nav.css?v=2"> перед своими стилями и правят у себя только отличия.
+   <link rel="stylesheet" href="core/nav.css?v=3"> перед своими стилями и правят у себя только отличия.
    ===================================================================== */
 .site-nav {
   position: sticky; top: 0; z-index: 100; margin: 0 -20px 28px;
@@ -55,6 +55,9 @@
 }
 .site-nav__links .site-nav__menu a:hover { background: rgba(255,255,255,0.06); color: var(--gold); }
 .site-nav__links .site-nav__menu a.is-active { color: var(--gold); background: rgba(var(--gold-rgb),0.08); }
+/* Разделитель внутри выпадающего списка (раздел «sep-…» в data/modules.json): черта и маленькая подпись */
+.site-nav__menu .site-nav__sep { margin: 6px 8px 2px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.09); }
+.site-nav__sep span { display: block; padding: 0 6px 2px; font-size: 10.5px; letter-spacing: 1.8px; text-transform: uppercase; color: rgba(255,255,255,0.38); white-space: nowrap; }
 /* ----- Поиск в меню (поле рисует site.js, поиск — core/search.js) -----
    Почти невидим: видна только бледная лупа. При наведении и в фокусе проявляется поле с подсказкой. */
 .site-search { position: relative; flex: 1 1 200px; max-width: 340px; display: flex; align-items: center; }
