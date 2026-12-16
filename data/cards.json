@@ -1462,7 +1462,7 @@
    "kind": "chaos",
    "target": "streamer",
    "weight": 1,
-   "active": true,
+   "active": false,
    "pinned": false,
    "pausedByGroup": false,
    "durationSec": 30,
@@ -1471,7 +1471,7 @@
    "note": "",
    "createdAt": 1789229351305,
    "activatedAt": 1789229351305,
-   "benchedAt": null,
+   "benchedAt": 1797460188247,
    "rolls": 20,
    "lastRoll": 1797350923368
   },
@@ -2318,7 +2318,7 @@
   {
    "id": "cmxqpay0ftree",
    "text": "Повесить свой шарик на ёлку",
-   "rarity": "epic",
+   "rarity": "common",
    "group": null,
    "kind": "reward",
    "target": "viewer",
@@ -3044,9 +3044,9 @@
   "modHideMin": 60
  },
  "cycle": {
-  "day": "2026-12-16",
+  "day": "2026-12-17",
   "ids": []
  },
  "lastBackup": null,
- "savedAt": 1797460048815
+ "savedAt": 1797460200575
 }
