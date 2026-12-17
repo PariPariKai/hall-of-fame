@@ -833,6 +833,17 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/4e85be04-4fa5-488e-a4c5-2b57d90ad7ac/600x900",
       "source": "kinopoisk"
     },
+    "movies|время ведьм": {
+      "list": "movies",
+      "title": "Время ведьм",
+      "checked": "2026-12-17T23:20:41.365Z",
+      "found": true,
+      "year": 2010,
+      "kp": "197243",
+      "url": "https://www.kinopoisk.ru/film/197243/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/9bf7d047-5dc6-4944-b2de-549295b740b6/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
