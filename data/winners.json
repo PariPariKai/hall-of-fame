@@ -49,6 +49,7 @@
     {"nick":"assura2k","prize":"Добавить награду за баллы канала","chance":"0.3","rank":"artifact","quote":"Пока не решил","date":"20.11.2026","unique":"FALSE","prize_image_url":"","id":"1149d162"},
     {"nick":"Kathran","prize":"Спец-стрим по теме от победителя","chance":"0.08","rank":"artifact","quote":"Стрим Path of Exile 2 (13.12.2026)","date":"02.12.2026","unique":"FALSE","prize_image_url":"","id":"c6d12bf3"},
     {"nick":"Rebel_dragons","prize":"Ещё счас стрима","chance":"0.7","rank":"epic","quote":"","date":"11.12.2026","unique":"FALSE","prize_image_url":"","id":"dbbc94bd"},
-    {"nick":"65_hamieav__66","prize":"Джекпот: ещё 2 крутки подрряд","chance":"0.19%","rank":"legendary","quote":"","date":"16.12.2026","unique":"FALSE","prize_image_url":"","id":"16092dcc"}
+    {"nick":"65_hamieav__66","prize":"Джекпот: ещё 2 крутки подрряд","chance":"0.19%","rank":"legendary","quote":"","date":"16.12.2026","unique":"FALSE","prize_image_url":"","id":"16092dcc"},
+    {"nick":"65_hamieav__66","prize":"Мут до конца стрима","chance":"0.08%","rank":"artifact","quote":"БВАХВАХАХАХА!!!/","date":"17.12.2026","unique":"FALSE","prize_image_url":"","id":"29045b04"}
   ]
 }
