@@ -1908,11 +1908,21 @@ function trPushNow() {
   const draft = treeDraft().settings;
   TR_POS.forEach(k => { saved.settings[k] = draft[k]; });
   fetch(PAIN_BRIDGE + '/api/tree', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pain-Bridge': '1' },
-    body: JSON.stringify({ settings: saved.settings, balls: saved.balls, updatedAt: Date.now() }) })
+    body: JSON.stringify({ settings: saved.settings, balls: saved.balls.filter(b => TreeKit.alive(b)), updatedAt: Date.now() }) })
     .then(r => { tr.bridge = r.ok; }, () => { tr.bridge = false; })
     .then(trBridgeStat);
 }
 function trPush(delay) { clearTimeout(tr.pushQ); tr.pushQ = setTimeout(trPushNow, delay || 0); }
+
+// Закрепить места висящих шариков в файле: снятый или упавший шарик оставляет дырку, соседи не перескакивают
+function trFreeze(data) {
+  ['until', 'slot'].forEach(c => { if (data.columns && !data.columns.includes(c)) data.columns.push(c); });
+  const r = TreeKit.read(data);
+  TreeKit.place(r.balls, r.settings).placed.forEach(p => { const it = data.items.find(x => x.id === p.ball.id); if (it) it.slot = p.slot; });
+}
+const trUntil = ms => (Number(ms) ? Date.now() + Number(ms) : '');
+const trDurOpts = (label) => `<option value="" selected>${esc(label)}</option>` +
+  TreeKit.DURATIONS.map(([ms, t]) => `<option value="${ms}">${ms ? 'Ещё ' + esc(t.toLowerCase()) : 'Висит всегда'}</option>`).join('');
 function trBridgeStat() {
   const el = tr.root && tr.root.querySelector('#tr-bridge');
   if (!el) return;
@@ -1934,10 +1944,11 @@ function treeDraft() {
 }
 function trBalls() {
   const d = treeDraft();
-  if (tr.demo <= d.balls.length) return d.balls;
+  const alive = d.balls.filter(b => TreeKit.alive(b)).length;
+  if (tr.demo <= alive) return d.balls;
   const fake = ['Snegovik', 'kotik_42', 'MrsClaus', 'Elka_Palka', 'Mandarin', 'GrinchTV', 'olivie', 'Ded_Moroz', 'shampusik', 'Varezhka'];
   const viewers = items('viewers').filter(v => v.avatar_url);
-  return d.balls.concat(Array.from({ length: tr.demo - d.balls.length }, (_, i) => {
+  return d.balls.concat(Array.from({ length: tr.demo - alive }, (_, i) => {
     const v = viewers[i % Math.max(1, viewers.length)];
     return { id: 'demo-' + i, nick: v ? v.nick : fake[i % fake.length], avatar: v ? v.avatar_url : '', reason: 'donate', color: '' };
   }));
@@ -1990,6 +2001,8 @@ function treePanel(sec, box) {
       <div class="tr-add">
         <label class="field" style="flex:1 1 200px"><span>Ник</span><input class="inp" id="tr-nick" list="nicks" placeholder="ник зрителя" autocomplete="off"></label>
         <label class="field" style="flex:0 1 210px"><span>За что</span><select class="inp" id="tr-reason">${TreeKit.REASONS.map(([id, t]) => `<option value="${id}">${esc(t)}</option>`).join('')}</select></label>
+        <label class="field" style="flex:0 1 150px"><span>Сколько висит</span><select class="inp" id="tr-dur">${TreeKit.DURATIONS.map(([ms, t]) =>
+          `<option value="${ms}"${String(ms) === (localStorage.getItem('hof-tree-dur') || '0') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         <div class="field" style="flex:0 1 auto"><span>Цвет шарика</span><div class="tr-colors" id="tr-colors"></div></div>
         <button type="button" class="btn btn--solid" id="tr-hang">${icon('plus')}Повесить шарик</button>
       </div>
@@ -2011,6 +2024,8 @@ function treePanel(sec, box) {
         </div>
       </div>
       <div class="cfg-group" style="margin-top:26px"><h3>Шарики на ёлке</h3><div class="tr-list" id="tr-list"></div></div>
+      <div class="cfg-group" id="tr-fallen-box" style="margin-top:18px" hidden><h3>Упали с ёлки</h3>
+        <p class="hint-inline" style="margin:-4px 0 10px">Срок вышел, на стриме они разбились. Можно повесить снова: выбери срок.</p><div class="tr-list" id="tr-fallen"></div></div>
       <div class="ck-save">
         <button type="button" class="btn btn--solid" id="tr-save">${icon('check')}Сохранить настройки</button>
         <span class="ck-dirty" hidden>Есть несохранённые правки</span>
@@ -2060,7 +2075,7 @@ function trForm() {
 }
 
 function trStat() {
-  const n = treeDraft().balls.length;
+  const n = treeDraft().balls.filter(b => TreeKit.alive(b)).length;
   const size = TreeKit.sizeFor(n, treeDraft().settings);
   const next = TreeKit.SIZES[TreeKit.SIZES.indexOf(size) + 1];
   let t = `Шариков: ${n}. Сейчас ёлка «${size.name}», на ней до ${size.cap}.`;
@@ -2071,20 +2086,35 @@ function trStat() {
 
 function trList() {
   trStat();
-  const balls = treeDraft().balls;
-  tr.root.querySelector('#tr-list').innerHTML = balls.length ? balls.map((b, i) => {
+  const now = Date.now();
+  const all = treeDraft().balls;
+  const balls = all.filter(b => TreeKit.alive(b, now)), fallen = all.filter(b => !TreeKit.alive(b, now));
+  const row = (b, i) => {
     const c = TreeKit.colorOf(b);
     const reason = (TreeKit.REASONS.find(r => r[0] === b.reason) || [])[1] || '';
-    return `<div class="tr-ball" data-id="${esc(b.id)}">
-      <span class="tr-ball__n">${i + 1}</span>
+    const left = b.until ? (b.until > now ? TreeKit.leftText(b.until, now) : 'упал ' + new Date(b.until).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'висит всегда';
+    const down = b.until && b.until <= now;
+    return `<div class="tr-ball${down ? ' is-fallen' : ''}" data-id="${esc(b.id)}">
+      <span class="tr-ball__n">${i == null ? '' : i + 1}</span>
       <span class="tr-ball__ava" style="--c:${c}"${b.avatar ? ` ><img src="${esc(b.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `>${esc(b.nick.slice(0, 2).toUpperCase())}`}</span>
       <span class="tr-ball__txt"><b>${esc(b.nick)}</b><small>${esc([reason, shortDay(b.date)].filter(Boolean).join(' · '))}</small></span>
-      <select class="inp tr-ball__color" data-tr-recolor title="Цвет шарика"><option value="">По нику</option>${TreeKit.COLORS.map(([id, name]) => `<option value="${id}"${b.color === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
-      <button type="button" class="btn btn--ghost btn--sm" data-tr-ava title="Взять аватарку с Twitch заново">${icon('refresh')}</button>
-      <button type="button" class="btn btn--danger btn--sm" data-tr-del title="Снять шарик">${icon('x')}</button>
+      <select class="inp tr-ball__color${b.until && !down && b.until - now < 3600e3 ? ' is-soon' : ''}" data-tr-until title="Сколько ещё висит">${trDurOpts(left)}</select>
+      ${down ? '' : `<select class="inp tr-ball__color" data-tr-recolor title="Цвет шарика"><option value="">По нику</option>${TreeKit.COLORS.map(([id, name]) => `<option value="${id}"${b.color === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select>
+      <button type="button" class="btn btn--ghost btn--sm" data-tr-ava title="Взять аватарку с Twitch заново">${icon('refresh')}</button>`}
+      <button type="button" class="btn btn--danger btn--sm" data-tr-del title="${down ? 'Убрать из списка' : 'Снять шарик: на стриме он упадёт и разобьётся'}">${icon('x')}</button>
     </div>`;
-  }).join('') : '<p class="hint-inline">Пока ни одного. Впиши ник сверху и жми «Повесить шарик».</p>';
+  };
+  tr.root.querySelector('#tr-list').innerHTML = balls.length ? balls.map(row).join('') : '<p class="hint-inline">Пока ни одного. Впиши ник сверху и жми «Повесить шарик».</p>';
+  tr.root.querySelector('#tr-fallen-box').hidden = !fallen.length;
+  tr.root.querySelector('#tr-fallen').innerHTML = fallen.sort((a, b) => b.until - a.until).map(b => row(b, null)).join('');
 }
+// «ещё 3 ч» тикает, упавшие переезжают в свой список
+setInterval(() => {
+  if (!tr.root || !tr.root.isConnected || current.id !== 'tree') return;
+  const a = document.activeElement;
+  if (a && tr.root.contains(a) && a.tagName === 'SELECT') return;
+  trList();
+}, 30e3);
 
 function trBind(sec) {
   const root = tr.root;
@@ -2102,6 +2132,22 @@ function trBind(sec) {
   root.addEventListener('change', async e => {
     const el = e.target;
     if (el.dataset.tr && (el.type === 'checkbox' || el.tagName === 'SELECT')) return setting(el);
+    if (el.hasAttribute('data-tr-until')) {
+      if (el.value === '') return;
+      const id = el.closest('.tr-ball').dataset.id;
+      const ball = treeDraft().balls.find(x => x.id === id);
+      const back = ball && !TreeKit.alive(ball);
+      if (back && treeDraft().balls.filter(x => TreeKit.alive(x)).length >= TreeKit.MAX) { el.value = ''; return toast(`На ёлке уже ${TreeKit.MAX} шариков, больше не влезает`, true); }
+      el.disabled = true;
+      await save(sec, (back ? 'снова висит ' : 'срок шарика ') + (ball ? ball.nick : ''), data => {
+        const it = byId(data, id);
+        it.until = trUntil(el.value);
+        if (back) it.slot = ''; // место могли занять — возьмёт свободное
+        trFreeze(data);
+      });
+      el.disabled = false;
+      return;
+    }
     if (el.hasAttribute('data-tr-recolor')) {
       const id = el.closest('.tr-ball').dataset.id;
       el.disabled = true;
@@ -2139,13 +2185,15 @@ function trBind(sec) {
     } else if (b.id === 'tr-hang') {
       const nick = root.querySelector('#tr-nick').value.trim().replace(/^@/, '');
       if (!nick) { root.querySelector('#tr-nick').focus(); return toast('Впиши ник', true); }
-      if (treeDraft().balls.length >= TreeKit.MAX) return toast(`На ёлке уже ${TreeKit.MAX} шариков, больше не влезает`, true);
+      if (treeDraft().balls.filter(x => TreeKit.alive(x)).length >= TreeKit.MAX) return toast(`На ёлке уже ${TreeKit.MAX} шариков, больше не влезает`, true);
       b.disabled = true;
       const known = items('viewers').find(x => low(x.nick) === low(nick));
       const name = known ? known.nick : nick;
       const avatar = await trAvatar(name);
-      const row = { id: newId(), kind: 'ball', nick: name, avatar, reason: root.querySelector('#tr-reason').value, color: tr.color, date: todayStr(), note: '' };
-      const ok = await save(sec, 'шарик ' + name, data => { data.items.push(row); }, b);
+      const dur = root.querySelector('#tr-dur').value;
+      localStorage.setItem('hof-tree-dur', dur);
+      const row = { id: newId(), kind: 'ball', nick: name, avatar, reason: root.querySelector('#tr-reason').value, color: tr.color, date: todayStr(), note: '', until: trUntil(dur), slot: '' };
+      const ok = await save(sec, 'шарик ' + name, data => { trFreeze(data); data.items.push(row); trFreeze(data); }, b);
       if (ok) {
         root.querySelector('#tr-nick').value = '';
         if (!avatar) toast(`Шарик висит. Аватарку ${name} не нашёл: будут буквы ника.`);
@@ -2153,8 +2201,10 @@ function trBind(sec) {
     } else if (b.hasAttribute('data-tr-del')) {
       const id = b.closest('.tr-ball').dataset.id;
       const ball = treeDraft().balls.find(x => x.id === id);
-      if (!ball || !confirm(`Снять шарик ${ball.nick} с ёлки?`)) return;
-      await save(sec, 'снят шарик ' + ball.nick, data => { data.items = data.items.filter(x => x.id !== id); }, b);
+      if (!ball) return;
+      const fallen = !TreeKit.alive(ball);
+      if (!confirm(fallen ? `Убрать ${ball.nick} из списка упавших?` : `Снять шарик ${ball.nick}? На стриме он упадёт и разобьётся.`)) return;
+      await save(sec, (fallen ? 'убран упавший шарик ' : 'снят шарик ') + ball.nick, data => { trFreeze(data); data.items = data.items.filter(x => x.id !== id); }, b);
     } else if (b.hasAttribute('data-tr-ava')) {
       const id = b.closest('.tr-ball').dataset.id;
       const ball = treeDraft().balls.find(x => x.id === id);

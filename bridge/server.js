@@ -703,6 +703,8 @@ function cleanTree(body) {
   const balls = (Array.isArray(body.balls) ? body.balls : []).slice(0, 60).map(b => ({
     id: str(b.id, 40), nick: str(b.nick, 40), avatar: /^https:\/\/\S+$/.test(b.avatar || '') ? str(b.avatar, 400) : '',
     reason: str(b.reason, 20), color: str(b.color, 20), date: str(b.date, 20),
+    until: Number(b.until) > 0 ? Math.round(Number(b.until)) : 0,                        // когда шарик упадёт, 0 — висит всегда
+    slot: Number.isInteger(b.slot) && b.slot >= 0 && b.slot < 60 ? b.slot : null,        // своё место на ёлке
   })).filter(b => b.id && b.nick);
   return {settings, balls};
 }

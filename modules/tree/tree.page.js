@@ -312,10 +312,10 @@ function snowHTML(L, S) {
 }
 
 // ===================== сборка =====================
+// Шарики с истёкшим сроком уже упали. У каждого своё место, чтобы при падении соседа никто не перескакивал.
 function visibleBalls() {
-  const balls = state.balls.slice(0, TreeKit.MAX);
-  const size = TreeKit.sizeFor(balls.length, state.settings);
-  return { size, balls: balls.slice(0, size.cap) };
+  const { size, placed } = TreeKit.place(state.balls, state.settings);
+  return { size, placed, balls: placed.map(p => p.ball) };
 }
 
 function applyPos() {
@@ -335,18 +335,19 @@ function fitScreen() {
 // fresh: id → {delay} для шариков, которые прилетают с анимацией
 function render(fresh, growFrom) {
   const S = state.settings;
-  const { size, balls } = visibleBalls();
+  const { size, placed, balls } = visibleBalls();
   const L = TreeKit.layout(size.id);
   const swayA = S.sway ? 0.15 + 0.9 * (S.swayPower / 100) : 0;
   stage.style.width = L.W + 'px';
   stage.style.height = L.stageH + 'px';
-  const empty = S.decor ? L.slots.slice(balls.length) : [];
+  const taken = new Set(placed.map(p => p.slot));
+  const empty = S.decor ? L.slots.filter((_, i) => !taken.has(i)) : [];
   stage.innerHTML = `
     <svg class="back" width="${L.W}" height="${L.stageH}"><ellipse cx="${L.cx}" cy="${L.stageH - 16}" rx="${f1(L.HW * 0.95)}" ry="${f1(L.r * 0.5)}" fill="#000" fill-opacity=".35" style="filter:blur(6px)"/></svg>
     <div class="tree${S.sway ? ' is-sway' : ''}" style="--ta:${f1(swayA)}deg;transform-origin:${px(L.cx)} ${px(L.base + L.trunkH * 0.6)}">
       ${bodySVG(L, S)}${emptySVG(L, empty)}
       ${tinselHTML(L, S)}${lightsHTML(L, S)}${glintsHTML(L, S)}
-      <div class="balls">${balls.map((b, i) => ballHTML(L, S, b, L.slots[i], i, fresh && fresh[b.id])).join('')}</div>
+      <div class="balls">${placed.map(p => ballHTML(L, S, p.ball, L.slots[p.slot], p.slot, fresh && fresh[p.ball.id])).join('')}</div>
       ${starHTML(L, S)}
     </div>
     ${frontSVG(L, S)}${snowHTML(L, S)}`;
@@ -428,7 +429,7 @@ function spotlight() {
 
 // ===================== данные → экран =====================
 const posKeys = ['x', 'y', 'scale'];
-const keyOf = () => JSON.stringify([Object.entries(state.settings).filter(([k]) => !posKeys.includes(k)), state.balls]);
+const keyOf = () => JSON.stringify([Object.entries(state.settings).filter(([k]) => !posKeys.includes(k)), visibleBalls().placed]);
 
 function update(next, animate) {
   const prevSize = shownSize;
@@ -438,6 +439,11 @@ function update(next, animate) {
   const prevSpot = lastKey ? JSON.parse(lastKey)[0].find(x => x[0] === 'spotlight') : null;
   lastKey = key;
   const { size, balls } = visibleBalls();
+  // кого больше нет на ёлке (сняли в админке или вышел срок) — падают и бьются
+  if (seen && animate) {
+    const ids = new Set(balls.map(b => b.id));
+    seen.forEach(id => { if (!ids.has(id)) shatter(id); });
+  }
   let fresh = null;
   if (seen && animate) {
     const news = balls.filter(b => !seen.has(b.id));
@@ -453,7 +459,110 @@ function update(next, animate) {
     grow = f1(TreeKit.layout(prevSize.id).stageH / TreeKit.layout(size.id).stageH * 1000) / 1000;
   }
   render(fresh, grow);
+  expiryTimer();
   if (!prevSpot || prevSpot[1] !== state.settings.spotlight) spotlight();
+}
+
+// Срок вышел — перерисовка уронит шарик. Ждём ближайший срок (не дольше часа, таймеры дальше не точны).
+let expTimer = 0;
+function expiryTimer() {
+  clearTimeout(expTimer);
+  const now = Date.now();
+  const next = Math.min(...state.balls.map(b => b.until).filter(t => t > now));
+  if (isFinite(next)) expTimer = setTimeout(() => update(state, true), Math.min(next - now + 200, 3600e3));
+}
+
+// ===================== шарик падает и разбивается =====================
+const fx = document.createElement('div');
+fx.className = 'fx';
+screenEl.appendChild(fx);
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function shatter(id) {
+  const el = stage.querySelector(`.ball[data-id="${CSS.escape(id)}"]`);
+  const glass = el && el.querySelector('.ball__glass');
+  if (!glass) return;
+  const k = innerWidth / 1920;
+  const g = glass.getBoundingClientRect(), sp = spot.getBoundingClientRect();
+  const D = g.width / k, r = D / 2;
+  const x = (g.left + g.width / 2) / k, y = (g.top + g.height / 2) / k;
+  const floor = Math.min(1080 - r * 0.6, sp.bottom / k - 6); // пол под ёлкой, но не за краем экрана
+  const drop = Math.max(0, floor - r * 0.55 - y);
+  const vars = ['--c', '--cl', '--cd'].map(v => `${v}:${el.style.getPropertyValue(v)}`).join(';');
+  el.style.visibility = 'hidden';                           // перерисовка уберёт его совсем
+
+  // 1. шарик дёргается на нитке, нитка рвётся, падает с поворотом
+  const ball = document.createElement('div');
+  ball.className = 'fall';
+  ball.style.cssText = `left:${f1(x)}px;top:${f1(y)}px;--r:${f1(r)}px;${vars}`;
+  const pic = glass.querySelector('.ball__pic');
+  ball.innerHTML = `<i class="fall__cap"></i><div class="fall__glass">${pic ? pic.outerHTML : ''}<i class="ball__glare"></i></div>`;
+  fx.appendChild(ball);
+  const tilt = rnd(-1, 1);
+  const shake = ball.animate([
+    { transform: 'rotate(0)' }, { transform: 'rotate(9deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(0)' }],
+    { duration: 520, easing: 'ease-in-out' });
+  const fallMs = 380 + Math.sqrt(drop / 1000) * 620;
+  const fall = ball.animate([
+    { transform: 'translate(0, 0) rotate(0)' },
+    { transform: `translate(${f1(tilt * 26)}px, ${f1(drop)}px) rotate(${f1(tilt * 70)}deg)` }],
+    { duration: fallMs, delay: 560, easing: 'cubic-bezier(.5, 0, 1, .6)', fill: 'forwards' });
+  fall.onfinish = () => { ball.remove(); boom(x + tilt * 26, floor, r, vars, pic); };
+}
+
+// 2. удар об пол: вспышка, осколки стекла, кусочки аватарки, блёстки
+function boom(x, floor, r, vars, pic) {
+  const box = document.createElement('div');
+  box.className = 'shards';
+  box.style.cssText = `left:${f1(x)}px;top:${f1(floor)}px;--r:${f1(r)}px;${vars}`;
+  fx.appendChild(box);
+  const fly = (node, dx, up, rot, ms, rest) => {
+    box.appendChild(node);
+    node.animate([
+      { transform: 'translate(0, 0) rotate(0)', offset: 0 },
+      { transform: `translate(${f1(dx * 0.55)}px, ${f1(-up)}px) rotate(${f1(rot * 0.5)}deg)`, offset: 0.42, easing: 'cubic-bezier(.35, 0, .65, 1)' },
+      { transform: `translate(${f1(dx)}px, ${f1(rest)}px) rotate(${f1(rot)}deg)`, offset: 1 }],
+      { duration: ms, easing: 'cubic-bezier(.2, .6, .4, 1)', fill: 'forwards' });
+  };
+  box.insertAdjacentHTML('beforeend', '<i class="shards__flash"></i>');
+  // осколки стекла: неровные треугольники и четырёхугольники
+  const n = Math.round(12 + r / 6);
+  for (let i = 0; i < n; i++) {
+    const s = rnd(0.22, 0.55) * r;
+    const corners = Math.random() < 0.5 ? 3 : 4;
+    const pts = Array.from({ length: corners }, (_, j) => {
+      const ang = (j / corners) * Math.PI * 2 + rnd(-0.5, 0.5), d = rnd(0.55, 1);
+      return `${f1(50 + Math.cos(ang) * 50 * d)}% ${f1(50 + Math.sin(ang) * 50 * d)}%`;
+    }).join(',');
+    const sh = document.createElement('i');
+    sh.className = 'shard';
+    sh.style.cssText = `width:${f1(s)}px;height:${f1(s)}px;margin:${f1(-s / 2)}px;clip-path:polygon(${pts});--sx:${f1(rnd(10, 90))}%;--sy:${f1(rnd(10, 90))}%`;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    fly(sh, side * rnd(r * 0.4, r * 4.2), rnd(r * 0.6, r * 3), side * rnd(90, 540), rnd(650, 1050), rnd(-2, 4));
+  }
+  // аватарка ломается на клинья
+  if (pic) {
+    const parts = 5, off = rnd(0, Math.PI * 2);
+    for (let i = 0; i < parts; i++) {
+      const a0 = off + (i / parts) * Math.PI * 2, a1 = off + ((i + 1) / parts) * Math.PI * 2;
+      const pts = ['50% 50%'];
+      for (let t = 0; t <= 4; t++) { const a = a0 + (a1 - a0) * t / 4; pts.push(`${f1(50 + Math.cos(a) * 52)}% ${f1(50 + Math.sin(a) * 52)}%`); }
+      const w = document.createElement('div');
+      w.className = 'shard-pic';
+      w.style.clipPath = `polygon(${pts.join(',')})`;
+      w.innerHTML = pic.outerHTML;
+      const mid = (a0 + a1) / 2;
+      fly(w, Math.cos(mid) * rnd(r * 0.8, r * 2.2), rnd(r * 0.5, r * 1.6), rnd(-160, 160), rnd(700, 950), rnd(-r * 0.62, -r * 0.5));
+    }
+  }
+  // блёстки
+  for (let i = 0; i < 16; i++) {
+    const sp = document.createElement('i');
+    sp.className = 'spark';
+    const a = rnd(Math.PI, Math.PI * 2), d = rnd(r * 0.6, r * 3.2);
+    fly(sp, Math.cos(a) * d, -Math.sin(a) * d * 0.7, 0, rnd(400, 800), rnd(-1, 3));
+  }
+  box.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 3200, fill: 'forwards' }).onfinish = () => box.remove();
 }
 
 // Ненастоящие шарики для ?demo и предпросмотра

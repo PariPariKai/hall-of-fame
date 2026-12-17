@@ -121,9 +121,43 @@
     const items = (data && data.items) || [];
     const row = items.find(x => x.kind === 'settings') || {};
     const balls = items.filter(x => x.kind === 'ball' && String(x.nick || '').trim())
-      .map(x => ({ id: String(x.id), nick: String(x.nick).trim(), avatar: x.avatar || '', reason: x.reason || '', color: x.color || '', date: x.date || '', note: x.note || '' }));
+      .map(x => ({ id: String(x.id), nick: String(x.nick).trim(), avatar: x.avatar || '', reason: x.reason || '', color: x.color || '', date: x.date || '', note: x.note || '',
+        until: Number(x.until) > 0 ? Number(x.until) : 0, slot: x.slot === '' || x.slot == null || !Number.isInteger(Number(x.slot)) ? null : Number(x.slot) }));
     return { settings: settings(row), balls };
   }
+  // Срок: until — время (мс), когда шарик падает с ёлки; 0 — висит всегда
+  const alive = (b, now) => !b.until || b.until > (now || Date.now());
+  const DURATIONS = [[0, 'Всегда'], [3600e3, '1 час'], [3 * 3600e3, '3 часа'], [6 * 3600e3, '6 часов'], [12 * 3600e3, '12 часов'],
+    [864e5, '1 день'], [3 * 864e5, '3 дня'], [7 * 864e5, 'Неделю'], [14 * 864e5, '2 недели']];
+  function leftText(until, now) { // «ещё 3 ч 20 мин», «ещё 2 дн»
+    const ms = until - (now || Date.now());
+    if (ms <= 0) return 'упал';
+    const m = Math.ceil(ms / 60e3), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d >= 2) return `ещё ${d} дн${h % 24 ? ' ' + (h % 24) + ' ч' : ''}`;
+    if (h >= 1) return `ещё ${h} ч${m % 60 ? ' ' + (m % 60) + ' мин' : ''}`;
+    return `ещё ${m} мин`;
+  }
+  // Места шариков: у шарика своё место (slot), чтобы при падении соседа никто не перескакивал.
+  // Без места или место занято/не влезает в ёлку — первое свободное по порядку.
+  // → { size, placed: [{ball, slot}], free: [номера пустых мест] }
+  function place(balls, s, now) {
+    const active = balls.filter(b => alive(b, now)).slice(0, MAX);
+    const size = sizeFor(active.length, s);
+    const taken = new Set(), placed = [], rest = [];
+    active.forEach(b => {
+      if (Number.isInteger(b.slot) && b.slot >= 0 && b.slot < size.cap && !taken.has(b.slot)) { taken.add(b.slot); placed.push({ ball: b, slot: b.slot }); }
+      else rest.push(b);
+    });
+    let k = 0;
+    rest.forEach(b => {
+      while (k < size.cap && taken.has(k)) k++;
+      if (k < size.cap) { taken.add(k); placed.push({ ball: b, slot: k }); }
+    });
+    const free = [];
+    for (let i = 0; i < size.cap; i++) if (!taken.has(i)) free.push(i);
+    return { size, placed, free };
+  }
+
   function sizeFor(n, s) {
     const fixed = SIZES.find(x => x.id === (s && s.size));
     if (fixed) return fixed;
@@ -286,5 +320,5 @@
     return out;
   }
 
-  window.TreeKit = { SIZES, MAX, REASONS, COLORS, DEFAULTS, GROUPS, settings, read, sizeFor, layout, colorOf, isOn };
+  window.TreeKit = { SIZES, MAX, REASONS, COLORS, DEFAULTS, GROUPS, DURATIONS, settings, read, sizeFor, place, alive, leftText, layout, colorOf, isOn };
 })();
