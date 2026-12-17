@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=31"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=34"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -571,9 +571,12 @@
       const W = nav.clientWidth;
       if (!W || W === lastW) return;
       lastW = W;
-      const n = Math.max(2, Math.round(W / 150)), L = W / n, pts = [];
+      // пролёт ~150px на компьютере; на узком экране (телефон) пролёты короче и провисают меньше —
+      // иначе на 375px влезает всего 6 лампочек
+      const narrow = W < 700, span = narrow ? 80 : 150;
+      const n = Math.max(2, Math.round(W / span)), L = W / n, pts = [];
       for (let i = 0; i <= n; i++) pts.push([i * L, 1]);
-      const { svg } = siteLights.festoon({ id: 'nl', points: pts, sag: [0, 28] });
+      const { svg } = siteLights.festoon({ id: 'nl', points: pts, sag: [0, narrow ? 22 : 28] });
       lights.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="48" viewBox="0 0 ${W} 48"><defs>${siteLights.defs('nl')}</defs>${svg}</svg>`;
     };
     buildLights();
