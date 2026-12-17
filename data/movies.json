@@ -247,6 +247,7 @@
     {"id":"f19adb92","nick":"Si_ve","title":"Барби: Академия принцесс","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"4da1f5af","nick":"l_depresso_l","title":"Зеркала","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"61625da1","nick":"l_depresso_l","title":"Эйс Вентура","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
-    {"id":"84ed89a1","nick":"l_depresso_l","title":"Эйс Вентура 2","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
+    {"id":"84ed89a1","nick":"l_depresso_l","title":"Эйс Вентура 2","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
+    {"id":"1fc3e827","nick":"Rebel_dragons","title":"Время ведьм","year":"2010","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"18.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""}
   ]
 }
