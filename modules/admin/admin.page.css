@@ -342,3 +342,4 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .tr-panel__side { flex: 1 1 280px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .tr-panel__side .field { width: 100%; }
 .tr-panel__side textarea { resize: vertical; font-size: 13px; line-height: 1.45; }
+.tr-panel__btns { display: flex; flex-wrap: wrap; gap: 8px; }

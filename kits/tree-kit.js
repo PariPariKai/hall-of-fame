@@ -66,6 +66,8 @@
     bannerText: '{nick} вешает шарик на ёлку',
     bannerSec: 7,
     priceHour: 10, priceDay: 67, priceSeason: 777, seasonEnd: '',
+    // плашка с ценами для Twitch (правится на вкладке «Ёлка»); panelText пусто — текст собирается из цен
+    panelTitle: 'Шарик на ёлке', panelSub: 'Твоя аватарка висит на ёлке прямо на стриме', panelHow: 'В донате напиши: шарик', panelText: '',
   };
 
   const GROUPS = [

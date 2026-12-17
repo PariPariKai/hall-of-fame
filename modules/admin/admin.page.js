@@ -2033,12 +2033,17 @@ function treePanel(sec, box) {
       <div class="cfg-group" id="tr-fallen-box" style="margin-top:18px" hidden><h3>Упали с ёлки</h3>
         <p class="hint-inline" style="margin:-4px 0 10px">Срок вышел, на стриме они разбились. Можно повесить снова: выбери срок.</p><div class="tr-list" id="tr-fallen"></div></div>
       <div class="cfg-group tr-panel" style="margin-top:18px"><h3>Плашка под стрим</h3>
-        <p class="hint-inline" style="margin:-4px 0 12px">Картинка для панели на Twitch. Цены берутся из настроек ёлки (группа «Цены»), поменял цену, плашка перерисовалась. Скачай и загрузи в «Изменить панели» под стримом.</p>
+        <p class="hint-inline" style="margin:-4px 0 12px">Картинка для панели на Twitch. Цены берутся из настроек ёлки (группа «Цены»), тексты правь справа. Не забудь «Сохранить настройки», потом скачай картинку и загрузи в «Изменить панели» под стримом.</p>
         <div class="tr-panel__row"><canvas id="tr-panel" width="640" height="720"></canvas>
           <div class="tr-panel__side">
+            <label class="field"><span>Заголовок</span><input class="inp" data-trp="panelTitle" maxlength="40"></label>
+            <label class="field"><span>Под заголовком</span><input class="inp" data-trp="panelSub" maxlength="60"></label>
+            <label class="field"><span>Как заказать</span><input class="inp" data-trp="panelHow" maxlength="50"></label>
             <button type="button" class="btn btn--solid" id="tr-panel-dl">${icon('download')}Скачать картинку</button>
-            <label class="field"><span>Текст под картинкой</span><textarea class="inp" id="tr-panel-text" rows="5" readonly></textarea></label>
-            <button type="button" class="btn" id="tr-panel-copy">${icon('copy')}Копировать текст</button>
+            <label class="field"><span>Текст под картинкой</span><textarea class="inp" id="tr-panel-text" data-trp="panelText" rows="8"></textarea></label>
+            <p class="hint-inline" id="tr-panel-auto"></p>
+            <div class="tr-panel__btns"><button type="button" class="btn" id="tr-panel-copy">${icon('copy')}Копировать текст</button>
+              <button type="button" class="btn btn--ghost" id="tr-panel-reset">${icon('refresh')}Собрать заново из цен</button></div>
             <label class="field"><span>Ссылка с картинки</span><input class="inp" id="tr-panel-url" value="https://www.donationalerts.com/r/pariparikai" readonly></label>
           </div></div>
       </div>
@@ -2165,10 +2170,12 @@ function trPrice() {
 
 // ===== Плашка с ценами для панели Twitch: canvas 640 в ширину (Twitch показывает панель в 320, на чётких экранах будет резко) =====
 function trPanelText(s) {
+  if (String(s.panelText || '').trim()) return s.panelText;
   const rows = TreeKit.priceRows(s);
+  const how = String(s.panelHow || '').trim();
   return `Повесь свой шарик на ёлку! Твоя аватарка в стеклянном шарике висит на ёлке прямо на стриме.\n\n` +
     rows.map(r => `${r.name}: ${r.price} ₽`).join('\n') +
-    `\n\nВ донате напиши: шарик. Цены складываются: ${s.priceDay + s.priceHour * 3} ₽ = день и 3 часа. Срок вышел, шарик падает и разбивается.`;
+    `\n\n${how ? how.replace(/[.!]?$/, '. ') : ''}Цены складываются: ${s.priceDay + s.priceHour * 3} ₽ = день и 3 часа. Срок вышел, шарик падает и разбивается.`;
 }
 function trPanel() {
   const cv = tr.root && tr.root.querySelector('#tr-panel');
@@ -2235,10 +2242,10 @@ function trPanel() {
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   c.fillStyle = '#FAC775'; c.font = F(700, 23);
   if ('letterSpacing' in c) c.letterSpacing = '3px';
-  c.fillText('ШАРИК НА ЁЛКЕ', W / 2 + 1.5, 162);
+  c.fillText(String(s.panelTitle || '').toUpperCase(), W / 2 + 1.5, 162, W - 24);
   if ('letterSpacing' in c) c.letterSpacing = '0px';
   c.fillStyle = 'rgba(255,255,255,0.72)'; c.font = F(400, 12.5);
-  c.fillText('Твоя аватарка висит на ёлке прямо на стриме', W / 2, 184);
+  c.fillText(s.panelSub || '', W / 2, 184, W - 24);
   // цены
   let y = 202;
   rows.forEach(r => {
@@ -2257,14 +2264,21 @@ function trPanel() {
   // как заказать
   c.textAlign = 'center';
   c.fillStyle = '#fff'; c.font = F(600, 13.5);
-  c.fillText('В донате напиши: шарик', W / 2, y + 18);
+  c.fillText(s.panelHow || '', W / 2, y + 18, W - 24);
   c.fillStyle = 'rgba(255,255,255,0.5)'; c.font = F(400, 11.5);
   if (mix) { c.fillText(`Цены складываются: ${s.priceDay + s.priceHour * 3} ₽ = день и 3 часа`, W / 2, y + 38); y += 19; }
   c.fillText('Срок вышел, шарик падает и разбивается', W / 2, y + 38);
   c.restore();
   rr(1, 1, W - 2, H - 2, 16);
   c.strokeStyle = 'rgba(250,199,117,0.35)'; c.lineWidth = 1.2; c.stroke();
-  tr.root.querySelector('#tr-panel-text').value = trPanelText(s);
+  // поля справа: не трогаем то, что сейчас печатают
+  tr.root.querySelectorAll('[data-trp]').forEach(el => {
+    if (el === document.activeElement) return;
+    el.value = el.dataset.trp === 'panelText' ? trPanelText(s) : s[el.dataset.trp];
+  });
+  const own = !!String(s.panelText || '').trim();
+  tr.root.querySelector('#tr-panel-auto').textContent = own ? 'Текст твой: цены в нём сами не меняются. Кнопка ниже соберёт его заново из цен.' : 'Текст собран из цен и меняется вместе с ними. Поправишь его, и он станет твоим.';
+  tr.root.querySelector('#tr-panel-reset').hidden = !own;
 }
 
 function trBind(sec) {
@@ -2281,6 +2295,12 @@ function trBind(sec) {
     if (TR_POS.includes(k)) trPush(150);
   };
   root.addEventListener('input', e => { if (e.target.dataset.tr && e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') setting(e.target); });
+  root.addEventListener('input', e => {
+    const k = e.target.dataset.trp;
+    if (!k) return;
+    treeDraft().settings[k] = e.target.value;
+    trDirty(); trPanel();
+  });
   root.addEventListener('change', async e => {
     const el = e.target;
     if (el.dataset.tr && (el.type === 'checkbox' || el.tagName === 'SELECT')) return setting(el);
@@ -2342,6 +2362,9 @@ function trBind(sec) {
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       }, 'image/png');
+    } else if (b.id === 'tr-panel-reset') {
+      treeDraft().settings.panelText = '';
+      trDirty(); trPanel();
     } else if (b.id === 'tr-panel-copy') {
       const t = root.querySelector('#tr-panel-text');
       try { await navigator.clipboard.writeText(t.value); } catch (err) { t.select(); document.execCommand('copy'); }
