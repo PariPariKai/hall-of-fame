@@ -327,3 +327,16 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .tr-bridge.is-on::before { background: var(--green); box-shadow: 0 0 6px var(--green); }
 .tr-bridge.is-off { color: var(--gold); }
 .tr-bridge.is-off::before { background: var(--red); }
+/* Ёлка: цены и плашка под стрим */
+.tr-price { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.tr-price b { color: var(--text); font-weight: 600; }
+.tr-price.is-ok { color: var(--green); }
+.tr-price.is-ok b { color: var(--green); }
+.tr-price.is-bad { color: var(--red); }
+#tr-dur:disabled { opacity: .45; }
+.ck-f input[type=number], .ck-f input[type=date] { max-width: 150px; }
+.tr-panel__row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.tr-panel__row canvas { width: 320px; max-width: 100%; height: auto; border-radius: 16px; flex: 0 0 auto; }
+.tr-panel__side { flex: 1 1 280px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.tr-panel__side .field { width: 100%; }
+.tr-panel__side textarea { resize: vertical; font-size: 13px; line-height: 1.45; }

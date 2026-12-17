@@ -6,6 +6,7 @@
 //   TreeKit.DEFAULTS       — настройки по умолчанию; TreeKit.GROUPS — как они выглядят в админке
 //   TreeKit.read(data)     — {settings, balls} из data/tree.json
 //   TreeKit.sizeFor(n, s)  — какая ёлка нужна под n шариков (s.size: 'auto' или id ёлки)
+//   TreeKit.forSum(₽, s)   — сколько висит шарик за такой донат (цены в настройках: priceHour, priceDay, priceSeason)
 //   TreeKit.layout(id)     — раскладка ёлки: силуэт ярусов, места шариков в порядке заполнения, игрушки, гирлянды
 (function () {
   'use strict';
@@ -64,6 +65,7 @@
     banner: true,
     bannerText: '{nick} вешает шарик на ёлку',
     bannerSec: 7,
+    priceHour: 10, priceDay: 67, priceSeason: 777, seasonEnd: '',
   };
 
   const GROUPS = [
@@ -103,6 +105,12 @@
       { k: 'bannerText', label: 'Текст плашки', type: 'text', ph: '{nick} вешает шарик на ёлку', hint: '{nick}' },
       { k: 'bannerSec', label: 'Плашка висит', type: 'range', min: 3, max: 20, step: 1, unit: 'с' },
     ] },
+    { title: 'Цены', fields: [
+      { k: 'priceHour', label: 'Час', type: 'num', unit: '₽' },
+      { k: 'priceDay', label: 'День', type: 'num', unit: '₽', hint: 'целый стрим' },
+      { k: 'priceSeason', label: 'До конца', type: 'num', unit: '₽', hint: '0 = нет' },
+      { k: 'seasonEnd', label: 'Конец сезона', type: 'date', hint: 'пусто = 31 декабря' },
+    ] },
   ];
 
   const isOn = v => v === true || /^(true|1|yes|да)$/i.test(String(v == null ? '' : v).trim());
@@ -122,7 +130,7 @@
     const row = items.find(x => x.kind === 'settings') || {};
     const balls = items.filter(x => x.kind === 'ball' && String(x.nick || '').trim())
       .map(x => ({ id: String(x.id), nick: String(x.nick).trim(), avatar: x.avatar || '', reason: x.reason || '', color: x.color || '', date: x.date || '', note: x.note || '',
-        until: Number(x.until) > 0 ? Number(x.until) : 0, slot: x.slot === '' || x.slot == null || !Number.isInteger(Number(x.slot)) ? null : Number(x.slot) }));
+        until: Number(x.until) > 0 ? Number(x.until) : 0, sum: Number(x.sum) > 0 ? Number(x.sum) : 0, slot: x.slot === '' || x.slot == null || !Number.isInteger(Number(x.slot)) ? null : Number(x.slot) }));
     return { settings: settings(row), balls };
   }
   // Срок: until — время (мс), когда шарик падает с ёлки; 0 — висит всегда
@@ -137,6 +145,45 @@
     if (h >= 1) return `ещё ${h} ч${m % 60 ? ' ' + (m % 60) + ' мин' : ''}`;
     return `ещё ${m} мин`;
   }
+  // ===== Цены: донат → сколько висит шарик =====
+  // Сначала целые дни (priceDay), остаток часами (priceHour). priceSeason и больше — до конца сезона.
+  // Конец сезона — seasonEnd (последний день, YYYY-MM-DD), пусто — до конца года. Дольше конца сезона не висит.
+  const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+  const seasonDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((s && s.seasonEnd) || '').trim()); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+  function seasonEnd(s, now) { // мс: полночь после последнего дня
+    const d = seasonDate(s);
+    return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() : new Date(new Date(now || Date.now()).getFullYear() + 1, 0, 1).getTime();
+  }
+  function seasonName(s) {
+    const d = seasonDate(s);
+    return !d || (d.getMonth() === 11 && d.getDate() === 31) ? 'До конца года' : 'До ' + d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  }
+  function durText(ms) { // «1 день 3 ч», «6 ч», «2 дня»
+    const h = Math.round(ms / 3600e3), d = Math.floor(h / 24), r = h % 24;
+    return [d ? d + ' ' + plural(d, 'день', 'дня', 'дней') : '', r ? r + ' ч' : ''].filter(Boolean).join(' ') || 'меньше часа';
+  }
+  // → { until, text, season } или null, если денег не хватило даже на час
+  function forSum(sum, s, now) {
+    now = now || Date.now();
+    s = s || DEFAULTS;
+    sum = Math.floor(Number(sum) || 0);
+    const end = seasonEnd(s, now), inSeason = end > now;
+    const season = { until: end, text: seasonName(s).toLowerCase(), season: true };
+    if (inSeason && s.priceSeason > 0 && sum >= s.priceSeason) return season;
+    const days = s.priceDay > 0 ? Math.floor(sum / s.priceDay) : 0;
+    const hours = s.priceHour > 0 ? Math.floor((sum - days * s.priceDay) / s.priceHour) : 0;
+    const ms = days * 864e5 + hours * 3600e3;
+    if (!ms) return null;
+    if (inSeason && now + ms >= end) return season;
+    return { until: now + ms, text: durText(ms), season: false };
+  }
+  // Строки ценника (плашка, подсказка в админке)
+  const priceRows = s => [
+    s.priceHour > 0 && { name: '1 час', price: s.priceHour },
+    s.priceDay > 0 && { name: '1 день', note: 'целый стрим', price: s.priceDay },
+    s.priceSeason > 0 && { name: seasonName(s), note: 'выгоднее всего', price: s.priceSeason, best: true },
+  ].filter(Boolean);
+
   // Места шариков: у шарика своё место (slot), чтобы при падении соседа никто не перескакивал.
   // Без места или место занято/не влезает в ёлку — первое свободное по порядку.
   // → { size, placed: [{ball, slot}], free: [номера пустых мест] }
@@ -320,5 +367,5 @@
     return out;
   }
 
-  window.TreeKit = { SIZES, MAX, REASONS, COLORS, DEFAULTS, GROUPS, DURATIONS, settings, read, sizeFor, place, alive, leftText, layout, colorOf, isOn };
+  window.TreeKit = { SIZES, MAX, REASONS, COLORS, DEFAULTS, GROUPS, DURATIONS, settings, read, sizeFor, place, alive, leftText, forSum, durText, seasonEnd, seasonName, priceRows, layout, colorOf, isOn };
 })();
