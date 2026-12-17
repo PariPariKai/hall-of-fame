@@ -16,6 +16,7 @@
     { "id": "wow", "title": "Удивлёныш", "on": true, "durationSec": 300 },
     { "id": "ghost", "title": "Плакса-куб", "on": true, "durationSec": 300 },
     { "id": "train", "title": "Томас", "on": true, "durationSec": 300 },
-    { "id": "snowman", "title": "Снеговик", "on": true, "durationSec": 300 }
+    { "id": "snowman", "title": "Снеговик", "on": true, "durationSec": 300 },
+    { "id": "badsnowman", "title": "Плохой снеговик", "on": true, "durationSec": 300 }
   ]
 }

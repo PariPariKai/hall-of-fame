@@ -60,6 +60,8 @@ const MASKS = {
   // голова внутри снежного кома: глаза-угольки, брови-веточки, рот из угольков и морковка повторяют мимику,
   // сверху ведро, внизу шарф, вокруг падает снег; широко открыл рот — ведро подпрыгивает
   snowman: { title: 'Снеговик', props: 'snowman' },
+  // снежный грим на живом лице (губы и глаза свои), надкушенная морковка из носа, ведро на голове с болтающейся ручкой
+  badsnowman: { title: 'Плохой снеговик', paint: 'badsnowman', props: 'badsnowman' },
   // ещё умеет (сейчас ни у одной маски): face mode 4 — лицо раздуто, брыли; milk — белёсые глаза; faceOcc: 'surface' — лицо-преграда
   // прямо под гримом; noseColor/noseShape — цвет и форма носа; mouth: 'cover' + mouthColor — рот закрашен (свои зубы не видны)
 };
@@ -259,6 +261,41 @@ function paintSailor(uv) {
   return h.c;
 }
 
+// грим «Плохой снеговик»: снег с голубыми тенями и искрами, румянец от мороза; глаза и губы свои
+function paintBadSnowman(uv) {
+  const h = painter(uv), { g, P, avg, norm, soft } = h;
+  h.base('rgba(247, 250, 253, 0.96)');
+  // голубая тень по краю лица и искры снега (только внутри овала)
+  g.save(); h.path(h.scaled(OVAL, 0.95)); g.clip();
+  soft(22, () => { g.strokeStyle = 'rgba(150, 185, 225, 0.55)'; g.lineWidth = 60; h.path(h.scaled(OVAL, 0.95)); g.stroke(); });
+  const rnd = pixRng(41);
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * 1024, y = rnd() * 1024, r = 0.8 + rnd() * 2.2;
+    g.fillStyle = rnd() < 0.5 ? 'rgba(175, 205, 240, 0.55)' : 'rgba(255, 255, 255, 0.9)';
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  // румянец от мороза
+  const faceC = avg(OVAL.map(P));
+  for (const [{ ec, w }, mc] of [[h.eyes[0], P_MOUTH_A], [h.eyes[1], P_MOUTH_B]]) {
+    const m = P(mc);
+    let ch = [ec[0] + (m[0] - ec[0]) * 0.55, ec[1] + (m[1] - ec[1]) * 0.55];
+    const out = norm([ch[0] - faceC[0], ch[1] - faceC[1]]);
+    ch = [ch[0] + out[0] * w * 0.25, ch[1] + out[1] * w * 0.25];
+    const rg = g.createRadialGradient(ch[0], ch[1], 0, ch[0], ch[1], w * 0.7);
+    rg.addColorStop(0, 'rgba(240, 110, 140, 0.45)'); rg.addColorStop(1, 'rgba(240, 110, 140, 0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(ch[0], ch[1], w * 0.7, 0, Math.PI * 2); g.fill();
+  }
+  // голубоватые веки — глаза как будто в инее
+  for (const { eye } of h.eyes) soft(10, () => { g.fillStyle = 'rgba(140, 175, 220, 0.45)'; h.path(h.scaled(eye, 1.5, 2.0)); g.fill(); });
+  // губы свои: вырезаем по внешнему контуру губ
+  g.globalCompositeOperation = 'destination-out';
+  soft(2, () => { g.fillStyle = '#000'; h.path(h.scaled(LIPS_OUT, 1.02, 1.05)); g.fill(); });
+  g.globalCompositeOperation = 'source-over';
+  h.cut();
+  return h.c;
+}
+
 // ---------- 3D-предметы на голову ----------
 // Единица длины — ширина лица (от уха до уха), X — к уху, Y — вверх, Z — на камеру.
 // Пушистость: вершины сдвигаются по нормали шумом от координаты (одинаковые точки на шве сдвигаются одинаково).
@@ -375,6 +412,65 @@ function buildSnowman() {
   }
   g.userData.noOcc = true;
   g.userData.snowman = { eyes, mouth, brows, carrot, bucket, handle, tail, flakes, hAng: 0, hVel: 0, hop: 0, hopV: 0, lvl: 0, tailA: 0, tailV: 0 };
+  return g;
+}
+
+// Плохой снеговик: перевёрнутое оцинкованное ведро со снегом наверху и болтающейся ручкой, надкушенная морковка из носа
+function buildBadSnowman() {
+  const g = new THREE.Group();
+  const tin = new THREE.MeshStandardMaterial({ color: 0xaeb7bf, metalness: 0.35, roughness: 0.4, side: THREE.DoubleSide });
+  const tinDark = new THREE.MeshStandardMaterial({ color: 0x7d868e, metalness: 0.35, roughness: 0.5 });
+  const bucket = new THREE.Group();
+  const R0 = 0.49, R1 = 0.35, H = 0.56;
+  bucket.add(new THREE.Mesh(new THREE.CylinderGeometry(R1, R0, H, 56, 1, true).translate(0, H / 2, 0), tin));
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(R1, 48).rotateX(-Math.PI / 2).translate(0, H, 0), tin);
+  bucket.add(lid);
+  // загнутые края и рёбра жёсткости
+  for (const [y, tube] of [[0.01, 0.022], [H * 0.33, 0.012], [H * 0.66, 0.012], [H, 0.018]]) {
+    const r = R0 + (R1 - R0) * (y / H);
+    bucket.add(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 10, 64).rotateX(Math.PI / 2).translate(0, y, 0), tinDark));
+  }
+  // ушки ручки и сама ручка (качается на оси между ушками)
+  for (const s of [-1, 1]) bucket.add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), tinDark).translateX(s * (R0 - 0.02)).translateY(0.09));
+  const handle = new THREE.Group(); handle.position.set(0, 0.09, 0);
+  handle.add(new THREE.Mesh(new THREE.TorusGeometry(R0 + 0.02, 0.011, 8, 48, Math.PI).rotateX(Math.PI).rotateY(0), tinDark));
+  bucket.add(handle);
+  // снег на дне ведра
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf6f9fc, roughness: 1 });
+  const cap = new THREE.Mesh(fluffy(new THREE.SphereGeometry(R1 + 0.03, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.025), snowMat);
+  cap.scale.y = 0.38; cap.position.y = H - 0.01; bucket.add(cap);
+  bucket.userData.hat = { y: 0.02, z: -0.58, rx: -0.1, rz: 0.2, front: 0.5 };
+  g.add(bucket);
+  // морковка: вращение профиля, с бороздками, кончик откушен наискосок (срез смотрит в камеру); ось — к камере (+Z)
+  const CUT = 0.55, SL = 0.75, tanS = Math.tan(SL), prof = [];
+  const rAt = z => Math.max(0.005, 0.1 * Math.pow(1 - z / 0.8, 0.85)) * (1 + 0.06 * Math.sin(z / 0.8 * 44));
+  const zMax = CUT + rAt(CUT) * tanS + 0.01;
+  for (let i = 0; i <= 24; i++) { const z = i / 24 * zMax; prof.push(new THREE.Vector2(rAt(z), z)); }
+  const cg = new THREE.LatheGeometry(prof, 32).rotateX(Math.PI / 2);
+  const bend = z => -0.09 * (z / 0.8) ** 2;
+  const cp = cg.attributes.position;
+  for (let i = 0; i < cp.count; i++) {
+    // всё, что за плоскостью укуса (z = CUT + x·tg), прижимаем к ней
+    const x = cp.getX(i), zp = CUT + x * tanS;
+    if (cp.getZ(i) > zp) cp.setZ(i, zp);
+    cp.setY(i, cp.getY(i) + bend(cp.getZ(i)));
+  }
+  cg.computeVertexNormals();
+  const carrot = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: 0xf2751c, roughness: 0.55, side: THREE.DoubleSide }));
+  // место укуса: светлая мякоть с сердцевиной, край со следами зубов (эллипс по косому срезу)
+  const rEnd = rAt(CUT), bite = new THREE.Shape();
+  for (let k = 0; k <= 60; k++) {
+    const an = k / 60 * Math.PI * 2, notch = 1 - 0.28 * Math.pow(Math.max(0, Math.sin(an * 6)), 8);
+    const x = Math.cos(an) * rEnd * notch / Math.cos(SL), y = Math.sin(an) * rEnd * notch;
+    k ? bite.lineTo(x, y) : bite.moveTo(x, y);
+  }
+  const flesh = new THREE.Mesh(new THREE.ShapeGeometry(bite), new THREE.MeshStandardMaterial({ color: 0xffae66, roughness: 0.7, side: THREE.DoubleSide }));
+  flesh.position.set(0, bend(CUT), CUT + 0.002); flesh.rotation.set(0.15, -SL, 0);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(rEnd * 0.45, 24), new THREE.MeshStandardMaterial({ color: 0xffd39a, roughness: 0.7 }));
+  core.scale.x = 1 / Math.cos(SL); core.position.z = 0.001; flesh.add(core);
+  carrot.add(flesh);
+  g.add(carrot);
+  g.userData.badsnowman = { bucket, handle, carrot, hAng: 0, hVel: 0, cAng: 0, cVel: 0 };
   return g;
 }
 
@@ -1339,6 +1435,7 @@ async function main() {
     clown: new THREE.CanvasTexture(paintClown(mesh.uv)),
     sad: new THREE.CanvasTexture(paintSadClown(mesh.uv)),
     sailor: new THREE.CanvasTexture(paintSailor(mesh.uv)),
+    badsnowman: new THREE.CanvasTexture(paintBadSnowman(mesh.uv)),
   };
   for (const t of Object.values(paints)) { t.anisotropy = 4; }
   const paintU = {
@@ -1402,7 +1499,7 @@ async function main() {
   const occluder = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ colorWrite: false }));
   occluder.scale.set(0.5, 0.72, 0.62); occluder.position.set(0, 0.15, -0.35);
   headG.add(occluder);
-  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), train: buildTrain(), snowman: buildSnowman() };
+  const props = { santa: buildSanta(), dog: buildDog(), cat: buildCat(), afro: buildAfro(), sadclown: buildSadClown(), sailor: buildSailor(), ghost: buildGhost(), train: buildTrain(), snowman: buildSnowman(), badsnowman: buildBadSnowman() };
   props.santa.userData.hat = { y: 0.04, z: -0.6, rx: -0.18, rz: -0.06 };
   // материалы предмета; «мягкие» (живые глаза и рот Плаксы-куба) со своей прозрачностью пропускаем
   const mats = o => (!o.material ? [] : Array.isArray(o.material) ? o.material : [o.material]).filter(mt => !mt.userData.soft);
@@ -2013,6 +2110,21 @@ async function main() {
             f.m.scale.setScalar(f.r);
             f.m.material.opacity = Math.min(1, ap * 2) * 0.9;
           }
+        } else if (m.props === 'badsnowman') {
+          const sm = pr.userData.badsnowman, sd = Math.min(Math.max(dt, 1 / 120), 1 / 20);
+          const roll = Math.atan2(hX.y, hX.x), vx = (hMid.x - prevMid.x) / faceW / sd, vy = (hMid.y - prevMid.y) / faceW / sd;
+          // ручка ведра лежит на передней стенке и болтается вбок от наклонов и рывков головы
+          const hAcc = (-roll * 0.6 - sm.hAng) * 40 - sm.hVel * 3 + THREE.MathUtils.clamp(-vx, -6, 6) * 4;
+          sm.hVel += hAcc * sd; sm.hAng = THREE.MathUtils.clamp(sm.hAng + sm.hVel * sd, -0.5, 0.5);
+          sm.handle.rotation.set(-2.15, sm.hAng, 0);
+          // морковка из кончика носа, пружинит от кивков
+          const cAcc = -sm.cAng * 90 - sm.cVel * 6 + THREE.MathUtils.clamp(vy, -6, 6) * 3;
+          sm.cVel += cAcc * sd; sm.cAng = THREE.MathUtils.clamp(sm.cAng + sm.cVel * sd, -0.25, 0.25);
+          const nl = loc(P_NOSE);
+          sm.carrot.position.set(nl.x, nl.y - 0.012, nl.z - 0.035);
+          // чуть вниз и вбок, иначе спереди морковка видна только кружком
+          sm.carrot.rotation.set(0.3 + sm.cAng, 0.5, 0);
+          sm.carrot.scale.set(ease, ease, ease * (0.2 + 0.8 * ease));
         } else if (m.props === 'afro') {
           // кудри появляются «пуфом» из-за головы
           pr.position.set(0, top.y - 0.2, top.z - 0.78);
