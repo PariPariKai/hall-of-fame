@@ -2,6 +2,7 @@
   "columns": ["id","kind","nick","avatar","reason","color","date","note","until","slot","sum"],
   "items": [
     {"id":"settings","kind":"settings","size":"auto","anchor":"left","x":0,"y":0,"scale":97,"sway":true,"swayPower":40,"star":true,"lights":true,"lightsColor":"multi","lightsMode":"twinkle","tinsel":false,"tinselColor":"multi","beads":true,"decor":false,"twinkle":true,"snowBranches":false,"stand":"snow","gifts":true,"snowfall":false,"names":false,"spotlight":25,"banner":true,"bannerText":"{nick} вешает шарик на ёлку","bannerSec":7,"priceHour":10,"priceDay":67,"priceSeason":777,"seasonEnd":"","panelTitle":"Шарик на ёлке","panelSub":"Твоя аватарка висит на ёлке прямо на стриме","panelHow":"В донате напиши: повесь меня!","panelText":"Повесь себя на ёлку! \n\n1 час: 10 ₽\n1 день: 67 ₽\nДо конца года: 777 ₽\n\nВ донате напиши: повесь меня!. "},
-    {"id":"c5f1bb0a","kind":"ball","nick":"runorn","avatar":"https://static-cdn.jtvnw.net/jtv_user_pictures/a7a9ffb8-bc76-487c-8dcd-4c52b56a0ab8-profile_image-70x70.png","reason":"wheel","color":"","date":"17.12.2026","note":"","until":1797544282971,"slot":0,"sum":""}
+    {"id":"c5f1bb0a","kind":"ball","nick":"runorn","avatar":"https://static-cdn.jtvnw.net/jtv_user_pictures/a7a9ffb8-bc76-487c-8dcd-4c52b56a0ab8-profile_image-70x70.png","reason":"wheel","color":"","date":"17.12.2026","note":"","until":1797544282971,"slot":0,"sum":""},
+    {"id":"d903811e","kind":"ball","nick":"AnyaLan","avatar":"https://static-cdn.jtvnw.net/jtv_user_pictures/5a2873bc-133f-4182-93c4-28d52dcabac9-profile_image-70x70.png","reason":"gift","color":"","date":"17.12.2026","note":"","until":1797527849067,"slot":1,"sum":""}
   ]
 }
