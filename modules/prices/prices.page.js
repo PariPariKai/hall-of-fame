@@ -357,7 +357,7 @@ async function load() {
     animate();
   } catch (e) {
     console.error(e);
-    box.innerHTML = `<p class="error-state">${ic('alert')}Не получилось загрузить прейскурант<br><button class="btn" type="button" id="retry">Ещё раз</button></p>`;
+    box.innerHTML = `<p class="error-state">${ic('alert')}Не получилось загрузить прайс-лист<br><button class="btn" type="button" id="retry">Ещё раз</button></p>`;
     $('retry').onclick = load;
   }
 }

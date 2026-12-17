@@ -854,7 +854,7 @@ const prizesSection = {
   match: (it, q) => low(it.title).includes(q) || low(it.link).includes(q),
 };
 const isOn = it => String(it.active || '').trim() === '' || truthy(it.active);
-// Прейскурант (prices.html): что можно заказать за донат
+// Прайс-лист (prices.html): что можно заказать за донат
 const PRICE_ICONS = [['film', 'Фильм'], ['tv', 'Сериал'], ['torii', 'Аниме'], ['gamepad', 'Игра'], ['flame', 'Боль'], ['mic', 'Голос'],
   ['star', 'Звезда'], ['crown', 'Корона'], ['gem', 'Камень'], ['coins', 'Монеты'], ['ticket', 'Билет'], ['sparkles', 'Искры'], ['swords', 'Мечи'], ['hand', 'Ладонь'], ['volume', 'Звук']];
 const PRICE_SCHEMES = [['', 'Нет'], ['movie', 'Фильм: вечер кино до и после старта'], ['outbid', 'Перебить: лесенка x2 со смайлами'],
@@ -862,7 +862,7 @@ const PRICE_SCHEMES = [['', 'Нет'], ['movie', 'Фильм: вечер кин�
   ['game', 'Игра: подарок в зачёт тарифа (нужны тарифы)'],
   ['mute', 'Мут: ползунок-калькулятор (тарифы «10 минут», «1 час», последний без минут = до конца стрима)']];
 const pricesSection = {
-  id: 'prices', label: 'Прейскурант', icon: 'coins', group: 'Сайт', path: 'data/prices.json', page: 'prices.html', one: 'Товар',
+  id: 'prices', label: 'Прайс-лист', icon: 'coins', group: 'Сайт', path: 'data/prices.json', page: 'prices.html', one: 'Товар',
   addLabel: 'Добавить товар', search: 'Название...',
   note: 'Что можно заказать за донат. На сайте товары свёрнуты, по клику раскрываются. Порядок как в списке.',
   fields: [
@@ -1538,7 +1538,8 @@ const modulesSection = {
         <span class="mods__grip" draggable="true" title="Перетащить раздел"></span>
         <label class="check-line" title="${locked ? 'Админку не выключить' : 'Раздел на сайте'}"><input type="checkbox" data-f="on"${on ? ' checked' : ''}${locked ? ' disabled' : ''}>${on ? 'Включён' : 'Выключен'}</label>
         <input class="inp" data-f="title" value="${esc(m.title)}" aria-label="Название в меню">
-        <span class="mods__page">${on ? `<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.page)}</a>` : esc(m.page)}</span>
+        <span class="mods__page">${on ? `<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.page)}</a>` : esc(m.page)}${blocks[b].name === null
+          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}</span>
         ${moveBtns(b, r, last)}
       </div>`;
     };
@@ -1575,6 +1576,7 @@ const modulesSection = {
       if (!row || !f) return;
       const m = blocks[+row.dataset.b].items[+row.dataset.r];
       if (f === 'on') { if (e.type === 'change') { m.on = e.target.checked ? 'TRUE' : 'FALSE'; draw(); } }
+      else if (f === 'hot') { if (e.type === 'change') m.hot = e.target.checked ? 'TRUE' : ''; }
       else m[f] = e.target.value.trim();
     };
     root.addEventListener('input', edit);
@@ -1700,7 +1702,7 @@ const modulesSection = {
         const was = before.find(x => x.id === m.id);
         if (!was) return 'добавлен разделитель';
         if (was.on !== m.on) return (siteModules.isOn(m) ? 'включён ' : 'выключен ') + m.title;
-        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private) return 'изменён ' + (m.title || 'разделитель');
+        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private || (was.hot || '') !== (m.hot || '')) return 'изменён ' + (m.title || 'разделитель');
         return '';
       }).filter(Boolean).concat(before.some(x => removed.has(x.id)) ? ['убран разделитель'] : []);
       const moved = list.map(m => m.id).join() !== before.map(m => m.id).join();
@@ -1708,6 +1710,7 @@ const modulesSection = {
       save(sec, changed.concat(moved ? ['порядок'] : []).join(', '), data => {
         // Порядок и значения — как в редакторе; разделы, которых тут нет (добавлены с другого устройства), — в конец
         if (!data.columns.includes('private')) data.columns.push('private');
+        if (!data.columns.includes('hot')) data.columns.push('hot');
         const fresh = list.map(m => Object.assign(data.items.find(x => x.id === m.id) || {}, m));
         data.items = fresh.concat(data.items.filter(x => !list.some(m => m.id === x.id) && !removed.has(x.id)));
       }, e.target.closest('#mods-save'));

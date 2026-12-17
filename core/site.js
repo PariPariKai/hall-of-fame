@@ -24,13 +24,13 @@
     ['series', 'Сериалы', 'series.html', 'Заказы зрителя'], ['games', 'Игры', 'games.html', 'Заказы зрителя'],
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
-    ['prices', 'Прейскурант', 'prices.html', ''],
+    ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['sep-wheels', 'Рулетки', '', 'Для стримера'],
     ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
     ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
-  ].map(([id, title, page, group]) => ({ id, title, page, group, on: 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '' }));
+  ].map(([id, title, page, group, hot]) => ({ id, title, page, group, on: 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '' }));
   const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
@@ -114,7 +114,7 @@
     window.hof ? hof.config().catch(() => null) : null,
   ]).then(([mods, cfg]) => {
     const next = {
-      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '' })) : state.modules,
+      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '' })) : state.modules,
       profile: cfg ? profileFrom(cfg) : state.profile,
     };
     if (JSON.stringify(next) === JSON.stringify(state)) return api;
@@ -201,7 +201,9 @@
     siteModules.list().filter(m => (m.page || siteModules.isSeparator(m)) && siteModules.isOn(m) && (mine || !siteModules.isPrivate(m))).forEach(m => {
       const sep = siteModules.isSeparator(m);
       if (sep && !m.group) return;   // разделитель имеет смысл только внутри выпадающего списка
-      const li = sep ? { sep: m.title } : `<li><a href="${esc(m.page)}">${esc(m.title)}</a></li>`;
+      // hot — кнопка выделена золотой мерцающей рамкой (только отдельные ссылки, не пункты выпадающих списков)
+      const hot = !m.group && /^(true|1|yes|да)$/i.test(String(m.hot || "").trim());
+      const li = sep ? { sep: m.title } : `<li${hot ? ' class="site-nav__hot"' : ''}><a href="${esc(m.page)}">${esc(m.title)}</a></li>`;
       if (!m.group) { out.push(li); return; }
       if (!groups[m.group]) { groups[m.group] = { title: m.group, items: [] }; out.push(groups[m.group]); }
       groups[m.group].items.push(li);
@@ -231,7 +233,19 @@
     // Заглавные буквы визуально сидят ниже центра строки — на компьютере поднимаем содержимое панели на 2px
     '@media (min-width:721px){.site-nav__inner{padding-top:10px;padding-bottom:14px}.site-nav__links>li:last-child>.site-nav__menu{left:auto;right:0;transform:translateY(-6px)}' +
     '.site-nav__links>li:last-child:hover>.site-nav__menu,.site-nav__links>li:last-child.is-open>.site-nav__menu,' +
-    '.site-nav__links>li:last-child:focus-within>.site-nav__menu{transform:translateY(0)}}</style>';
+    '.site-nav__links>li:last-child:focus-within>.site-nav__menu{transform:translateY(0)}}' +
+    // Выделенный раздел (hot): золотая рамка, по которой бежит блик, и мягкое свечение. Цвет — настоящее золото, не тема (зимой --gold голубой)
+    '.site-nav .site-nav__links>li.site-nav__hot>a{position:relative;isolation:isolate;padding:5px 12px 4px;border-radius:8px;color:#ffe08a;' +
+    'text-shadow:0 0 8px rgba(255,200,70,0.55);border:1px solid rgba(255,205,90,0.35);border-bottom-color:rgba(255,205,90,0.35);' +
+    'animation:hof-hot-glow 2.6s ease-in-out infinite}' +
+    '.site-nav .site-nav__links>li.site-nav__hot>a::after{content:"";position:absolute;inset:-1px;padding:2px;border-radius:inherit;pointer-events:none;z-index:2;' +
+    'background:linear-gradient(110deg,#8a6214 0%,#e9b949 22%,#fff4c4 30%,#e9b949 38%,#8a6214 55%,#e9b949 75%,#fff4c4 82%,#e9b949 89%,#8a6214 100%) 0 0/300% 100%;' +
+    '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);' +
+    'animation:hof-hot-shine 3.2s linear infinite}' +
+    '.site-nav .site-nav__links>li.site-nav__hot>a:hover,.site-nav .site-nav__links>li.site-nav__hot>a.is-active{color:#fff3c4;border-color:rgba(255,215,110,0.6);text-shadow:0 0 10px rgba(255,205,80,0.8)}' +
+    '@keyframes hof-hot-shine{to{background-position:-150% 0}}' +
+    '@keyframes hof-hot-glow{0%,100%{box-shadow:0 0 6px rgba(255,190,60,0.25)}50%{box-shadow:0 0 16px rgba(255,190,60,0.55),0 0 2px rgba(255,230,150,0.6)}}' +
+    '@media (prefers-reduced-motion:reduce){.site-nav .site-nav__links>li.site-nav__hot>a,.site-nav .site-nav__links>li.site-nav__hot>a::after{animation:none}}</style>';
   const sprite = ICON_CSS + '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">' +
     Object.entries(ICONS).map(([name, body]) => `<symbol id="i-${name}" viewBox="0 0 24 24">${body}</symbol>`).join('') +
     '</svg>';

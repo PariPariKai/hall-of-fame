@@ -57,7 +57,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 | `picker` | `picker.html` | Рулетка заказов |
 | `experiments` | `experiments.html` | Эксперименты |
 | `court` | `rules.html`, `court.html` | Правила и рулетка наказаний; `court.js`/`court.css` — общие |
-| `prices` | `prices.html` | Прейскурант: что можно заказать за донат (`data/prices.json`, схема `movie` — перебить заказ фильма) |
+| `prices` | `prices.html` | Прайс-лист: что можно заказать за донат (`data/prices.json`, схема `movie` — перебить заказ фильма) |
 | `templates` | `templates.html` | Шаблоны (пасты, титры) |
 | `admin` | `admin.html` | Админка |
 | `cards` | `cards.html` | Рулетка хаоса (карточки), `?stream` — вид для зрителей |

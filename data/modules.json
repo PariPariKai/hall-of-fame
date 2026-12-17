@@ -1,5 +1,5 @@
 {
-  "columns": ["id","title","page","group","on","private"],
+  "columns": ["id","title","page","group","on","private","hot"],
   "items": [
     {"id":"hall","title":"Зал Славы","page":"hall.html","group":"","on":"TRUE","private":""},
     {"id":"tickets","title":"Билеты","page":"tickets.html","group":"","on":"FALSE","private":""},
@@ -10,7 +10,7 @@
     {"id":"pain-games","title":"Боль","page":"pain-games.html","group":"Заказы зрителя","on":"TRUE","private":""},
     {"id":"experiments","title":"Эксперименты","page":"experiments.html","group":"","on":"TRUE","private":""},
     {"id":"rules","title":"Правила","page":"rules.html","group":"","on":"TRUE","private":""},
-    {"id":"prices","title":"Прейскурант","page":"prices.html","group":"","on":"TRUE","private":""},
+    {"id":"prices","title":"Прайс-лист","page":"prices.html","group":"","on":"TRUE","private":"","hot":"TRUE"},
     {"id":"admin","title":"Админка сайта","page":"admin.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"templates","title":"Шаблоны","page":"templates.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"sep-wheels","title":"Рулетки","page":"","group":"Для стримера","on":"TRUE","private":"TRUE"},
