@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=30"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=31"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -421,7 +421,7 @@
   };
   window.addEventListener('load', () => setTimeout(() => pickEgg(), 300));
 
-  function bulbPop(b) {
+  function bulbPop(b, pointerType) {
     // мерить ДО is-popped: у лопнувшей стекло скрыто, и его рамка — (0, 0)
     const g = b.querySelector('.xl-glass').getBoundingClientRect();
     b.classList.add('is-popped');
@@ -453,8 +453,17 @@
       }
     }
     if (!egg || !egg.isConnected) pickEgg(b); // гирлянду перерисовали (поменялся размер окна) — новая секретная
-    // сразу, внутри клика: иначе браузер может не дать ролику играть со звуком
-    if (b === egg && !eggDone) { eggDone = true; EGG_VIDEO ? eggVideo() : setTimeout(eggFlash, 90); }
+    if (b === egg && !eggDone) {
+      eggDone = true;
+      if (!EGG_VIDEO) setTimeout(eggFlash, 90);
+      // Звук браузер разрешает только внутри «действия пользователя». Мышью это само нажатие,
+      // а на телефоне — только когда палец ОТПУСТИЛИ (touchend/click), касание не считается.
+      else if (pointerType === 'mouse') eggVideo();
+      else {
+        const go = () => { ['touchend', 'click'].forEach(t => document.removeEventListener(t, go, true)); eggVideo(); };
+        ['touchend', 'click'].forEach(t => document.addEventListener(t, go, true));
+      }
+    }
     setTimeout(() => {
       b.classList.remove('is-popped');
       b.classList.add('is-new');
@@ -507,24 +516,33 @@
       setTimeout(() => { v.pause(); box.remove(); }, (fast ? 250 : EGG_FADE * 1000) + 50);
     };
     const onKey = e => { if (e.key === 'Escape') close(true); };
-    // в последние EGG_FADE секунд — растворение (таймер от начала показа: точнее timeupdate и работает в фоне, в отличие от rAF)
-    v.addEventListener('playing', () => {
-      box.classList.add('is-on');
-      const left = ((v.duration || 0) - v.currentTime - EGG_FADE) * 1000;
-      fadeT = setTimeout(() => close(false), Math.max(0, left));
-    }, { once: true });
+    // в последние EGG_FADE секунд — растворение (таймер от начала показа: точнее timeupdate и работает в фоне, в отличие от rAF).
+    // Длину ролика телефон иногда узнаёт уже после старта — тогда ставим таймер, когда она появится.
+    const planFade = () => {
+      if (gone || !isFinite(v.duration) || !v.duration) return;
+      clearTimeout(fadeT);
+      fadeT = setTimeout(() => close(false), Math.max(0, (v.duration - v.currentTime - EGG_FADE) * 1000));
+    };
+    v.addEventListener('playing', () => { box.classList.add('is-on'); planFade(); }, { once: true });
+    v.addEventListener('durationchange', planFade);
     v.addEventListener('ended', () => close(false), { once: true });
-    box.addEventListener('click', () => close(true));
+    // закрыть раньше — только новым нажатием прямо по ролику, и не в первые полсекунды:
+    // на телефоне «клик» от того же касания, что лопнуло лампочку, прилетает уже в ролик
+    const t0 = performance.now();
+    box.addEventListener('pointerdown', () => { if (performance.now() - t0 > 500) close(true); });
     document.addEventListener('keydown', onKey);
-    // браузер не дал играть со звуком — хотя бы вспышка
-    v.play().catch(() => { box.remove(); eggFlash(); });
+    // браузер не дал звук — показываем ролик без звука; не вышло и так — хотя бы вспышка
+    v.play().catch(() => {
+      v.muted = true;
+      v.play().catch(() => { box.remove(); eggFlash(); });
+    });
   }
 
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest && e.target.closest('.xl-bulb');
     if (!b || b.classList.contains('is-popped') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    bulbPop(b);
+    bulbPop(b, e.pointerType);
   });
 
   const nav = document.querySelector('.site-nav');
