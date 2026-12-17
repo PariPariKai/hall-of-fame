@@ -153,11 +153,13 @@ body.is-transparent::before, body.is-transparent .winter-snow { display: none; }
   position: fixed; inset: 0; z-index: 2147483001; pointer-events: none;
   background: radial-gradient(circle at 50% 45%, #fff 0 30%, #fff6d8 55%, #ffd77a 100%);
 }
+/* появляется резко (без перехода), исчезает плавно: длительность ухода задаёт site.js (EGG_FADE) */
 .xl-egg-video {
-  position: fixed; inset: 0; z-index: 2147483002; background: #000; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 2147483002; cursor: pointer; opacity: 0;
+  transition: opacity .5s linear;
 }
-.xl-egg-video video { width: 100%; height: 100%; object-fit: contain; }
+.xl-egg-video.is-on { opacity: 1; transition: none; }
+.xl-egg-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* ---------- снег на плоских верхах: --snow-cap — картинка сугроба, плитка 90×18 повторяется по ширине.
    Нижний край сугроба (y=12) ложится на верхнюю грань блока; по краям сугроб тает (маска).

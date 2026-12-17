@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=28"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=30"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -341,7 +341,7 @@
   if (SEASON !== 'winter' || !window.siteSeason) return;
   // оверлеи для OBS — без зимы: страницы без меню и прозрачный фон (cards.html?stream&bg=transparent)
   if ((me && me.dataset.nav === 'off') || /[?&]bg=transparent\b/.test(location.search)) return;
-  const css = '<link rel="stylesheet" href="core/winter.css?v=3">';
+  const css = '<link rel="stylesheet" href="core/winter.css?v=4">';
   // Пока страница грузится — синхронно, чтобы не мелькнули старые цвета
   if (document.readyState === 'loading') document.write(css);
   else document.head.insertAdjacentHTML('beforeend', css);
@@ -396,9 +396,9 @@
   // ---- лампочки лопаются по клику; одна случайная лампочка — пасхалка ----
   // Звуки сделаны в ElevenLabs (sound effects). Лопнувшая лампочка через BULB_BACK мс «вкручивается» обратно.
   // Пасхалка: при каждой загрузке страницы секретной становится случайная лампочка из всех гирлянд страницы.
-  // Её взрыв — вспышка на весь экран. EGG_VIDEO — путь к ролику (например 'sounds/xmas-egg.mp4'):
-  // если задан, после вспышки ролик играет на весь экран со звуком; пусто — только вспышка.
-  const EGG_VIDEO = '';
+  // Её взрыв — ролик стримера на весь экран со звуком (EGG_VIDEO, громкость поднята прямо в файле).
+  // Пустой EGG_VIDEO — вместо ролика просто белая вспышка со звуком xmas-flash.mp3.
+  const EGG_VIDEO = 'video/xmas-egg.mp4?v=1';
   const BULB_BACK = 12000;
   const sfx = (src, vol) => {
     const pool = [];
@@ -453,7 +453,8 @@
       }
     }
     if (!egg || !egg.isConnected) pickEgg(b); // гирлянду перерисовали (поменялся размер окна) — новая секретная
-    if (b === egg && !eggDone) { eggDone = true; setTimeout(eggFlash, 90); }
+    // сразу, внутри клика: иначе браузер может не дать ролику играть со звуком
+    if (b === egg && !eggDone) { eggDone = true; EGG_VIDEO ? eggVideo() : setTimeout(eggFlash, 90); }
     setTimeout(() => {
       b.classList.remove('is-popped');
       b.classList.add('is-new');
@@ -469,17 +470,54 @@
     // одна вспышка, без мерцания: резкий свет и плавное затухание
     fl.animate([{ opacity: 0 }, { opacity: still ? .6 : 1, offset: .06 }, { opacity: still ? .6 : 1, offset: .2 }, { opacity: 0 }],
       { duration: 1700, easing: 'ease-out' }).onfinish = () => fl.remove();
-    if (EGG_VIDEO) setTimeout(() => {
-      const box = document.createElement('div');
-      box.className = 'xl-egg-video';
-      box.innerHTML = `<video src="${EGG_VIDEO}" autoplay playsinline></video>`;
-      const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
-      const onKey = e => { if (e.key === 'Escape') close(); };
-      box.addEventListener('click', close);
-      document.addEventListener('keydown', onKey);
-      box.querySelector('video').addEventListener('ended', close);
-      document.body.appendChild(box);
-    }, 250);
+  }
+
+  // Ролик-пасхалка: на весь экран, со звуком; появляется сразу с первым кадром,
+  // последние EGG_FADE секунд растворяется в прозрачность (сквозь него снова виден сайт).
+  // Чтобы не ждать загрузки, ролик начинает качаться, когда курсор впервые над любой лампочкой.
+  const EGG_FADE = 0.5;
+  let eggV = null;
+  const eggPreload = () => {
+    if (eggV || !EGG_VIDEO) return eggV;
+    eggV = document.createElement('video');
+    eggV.src = EGG_VIDEO;
+    eggV.preload = 'auto';
+    eggV.playsInline = true;
+    eggV.load();
+    return eggV;
+  };
+  document.addEventListener('pointerover', e => { if (e.target.closest && e.target.closest('.xl-bulb')) eggPreload(); });
+
+  function eggVideo() {
+    const v = eggPreload();
+    const box = document.createElement('div');
+    box.className = 'xl-egg-video';
+    box.appendChild(v);
+    document.body.appendChild(box);
+    v.volume = 1;
+    v.currentTime = 0;
+    let fadeT = 0, gone = false;
+    const close = fast => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(fadeT);
+      document.removeEventListener('keydown', onKey);
+      box.style.transitionDuration = fast ? '.25s' : EGG_FADE + 's';
+      box.classList.remove('is-on');
+      setTimeout(() => { v.pause(); box.remove(); }, (fast ? 250 : EGG_FADE * 1000) + 50);
+    };
+    const onKey = e => { if (e.key === 'Escape') close(true); };
+    // в последние EGG_FADE секунд — растворение (таймер от начала показа: точнее timeupdate и работает в фоне, в отличие от rAF)
+    v.addEventListener('playing', () => {
+      box.classList.add('is-on');
+      const left = ((v.duration || 0) - v.currentTime - EGG_FADE) * 1000;
+      fadeT = setTimeout(() => close(false), Math.max(0, left));
+    }, { once: true });
+    v.addEventListener('ended', () => close(false), { once: true });
+    box.addEventListener('click', () => close(true));
+    document.addEventListener('keydown', onKey);
+    // браузер не дал играть со звуком — хотя бы вспышка
+    v.play().catch(() => { box.remove(); eggFlash(); });
   }
 
   document.addEventListener('pointerdown', e => {
