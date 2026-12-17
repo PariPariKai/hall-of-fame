@@ -871,6 +871,16 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/f28c1ea2-47b0-49d5-b11c-9608744f0233/600x900",
       "source": "kinopoisk"
     },
+    "series|великий мерлин": {
+      "list": "series",
+      "title": "Великий Мерлин",
+      "checked": "2026-12-17T23:21:18.432Z",
+      "found": true,
+      "kp": "77213",
+      "url": "https://www.kinopoisk.ru/series/77213/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/4cd22704-a7d5-4edc-b01c-81684664d3ae/600x900",
+      "source": "kinopoisk"
+    },
     "games|the witcher 3: wild hunt": {
       "list": "games",
       "title": "The Witcher 3: Wild Hunt",
