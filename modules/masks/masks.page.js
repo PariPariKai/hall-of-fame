@@ -447,22 +447,29 @@ function buildBadSnowman() {
   cap.scale.y = 0.38; cap.position.y = H - 0.01; bucket.add(cap);
   bucket.userData.hat = { y: 0.02, z: -0.58, rx: -0.1, rz: 0.2, front: 0.5 };
   g.add(bucket);
-  // морковка: вращение профиля, с бороздками, кончик откушен наискосок (срез смотрит в камеру); ось — к камере (+Z)
-  const CUT = 0.55, SL = 0.75, tanS = Math.tan(SL), prof = [];
-  const rAt = z => Math.max(0.005, 0.125 * Math.pow(1 - z / 0.8, 0.85)) * (1 + 0.06 * Math.sin(z / 0.8 * 44));
+  // морковка: длинный конус к острому концу, неглубокие неровные бороздки (тёмные полоски) — иначе выходит хобот;
+  // кончик откушен наискосок (срез смотрит в камеру); ось — к камере (+Z)
+  const LEN = 0.8, CUT = 0.6, SL = 0.75, tanS = Math.tan(SL), prof = [];
+  const grooves = [0.07, 0.15, 0.21, 0.3, 0.37, 0.45, 0.52, 0.58];
+  const dent = z => grooves.reduce((a, gz) => a + Math.exp(-(((z - gz) / 0.008) ** 2)), 0);
+  const rAt = z => Math.max(0.004, 0.1 * Math.pow(1 - z / LEN, 1.15)) * (1 - 0.07 * dent(z)) * (1 + 0.025 * Math.sin(z * 23));
   const zMax = CUT + rAt(CUT) * tanS + 0.01;
-  for (let i = 0; i <= 24; i++) { const z = i / 24 * zMax; prof.push(new THREE.Vector2(rAt(z), z)); }
+  for (let i = 0; i <= 90; i++) { const z = i / 90 * zMax; prof.push(new THREE.Vector2(rAt(z), z)); }
   const cg = new THREE.LatheGeometry(prof, 32).rotateX(Math.PI / 2);
-  const bend = z => -0.04 * (z / 0.8) ** 2;
-  const cp = cg.attributes.position;
+  const bend = z => -0.04 * (z / LEN) ** 2;
+  const cp = cg.attributes.position, col = new Float32Array(cp.count * 3), base = new THREE.Color(0xf2751c), dark = new THREE.Color(0xa8460c);
   for (let i = 0; i < cp.count; i++) {
     // всё, что за плоскостью укуса (z = CUT + x·tg), прижимаем к ней
     const x = cp.getX(i), zp = CUT + x * tanS;
     if (cp.getZ(i) > zp) cp.setZ(i, zp);
-    cp.setY(i, cp.getY(i) + bend(cp.getZ(i)));
+    // бороздка темнее, но не по всему кругу: только с одной стороны, как на настоящей морковке
+    const z = cp.getZ(i), an = Math.atan2(cp.getY(i), x), d = Math.min(1, dent(z) * (0.55 + 0.45 * Math.sin(an * 2 + z * 40)));
+    const c = base.clone().lerp(dark, d * 0.8); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    cp.setY(i, cp.getY(i) + bend(z));
   }
+  cg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   cg.computeVertexNormals();
-  const carrot = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: 0xf2751c, roughness: 0.55, side: THREE.DoubleSide }));
+  const carrot = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }));
   // место укуса: светлая мякоть с сердцевиной, край со следами зубов (эллипс по косому срезу)
   const rEnd = rAt(CUT), bite = new THREE.Shape();
   for (let k = 0; k <= 60; k++) {
@@ -471,7 +478,7 @@ function buildBadSnowman() {
     k ? bite.lineTo(x, y) : bite.moveTo(x, y);
   }
   const flesh = new THREE.Mesh(new THREE.ShapeGeometry(bite), new THREE.MeshStandardMaterial({ color: 0xffae66, roughness: 0.7, side: THREE.DoubleSide }));
-  flesh.position.set(0, bend(CUT), CUT + 0.002); flesh.rotation.set(0.07, -SL, 0);
+  flesh.position.set(0, bend(CUT), CUT + 0.002); flesh.rotation.set(0.05, -SL, 0);
   const core = new THREE.Mesh(new THREE.CircleGeometry(rEnd * 0.45, 24), new THREE.MeshStandardMaterial({ color: 0xffd39a, roughness: 0.7 }));
   core.scale.x = 1 / Math.cos(SL); core.position.z = 0.001; flesh.add(core);
   carrot.add(flesh);
