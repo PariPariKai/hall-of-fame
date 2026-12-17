@@ -2,7 +2,7 @@
 // Товары — data/prices.json: title, price (число = рубли, иначе текст как есть, например x2), icon, tagline,
 // perks (строка = плюс, «Заголовок: пояснение»), details (строка = пункт под кнопкой «Все условия»), how (как заказать),
 // tiers (тарифы, строка = «Название: цена: подпись»; *Название = «Выгоднее всего», !Название = тяжёлый),
-// addon_to (id товара: эта плашка прилепляется под него как дополнение),
+// look (оформление плашки: ny — новогодний ивент), addon_to (id товара: эта плашка прилепляется под него как дополнение),
 // scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа, mute — ползунок-калькулятор мута), active.
 (function () {
 'use strict';
@@ -276,16 +276,26 @@ function bindMute(box, items) {
 const SCHEMES = { movie: movieScheme, outbid: outbidScheme, series: seriesScheme, game: gameScheme, mute: muteScheme };
 
 // Товар — плашка: шапка (иконка, название, цена) — кнопка, по клику раскрывается всё остальное
+// Оформление плашки (поле look): ny — новогодний ивент, гирлянда по верху и метка над названием
+const LOOKS = {
+  ny: {
+    id: 'ny', chip: 'Новогодний ивент',
+    decor: `<span class="ny-lights" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--n:${i}"></i>`).join('')}</span>`,
+  },
+};
 function goodHTML(it, idx, all, addon) {
   const donate = String(it.donate_url || '').trim() || (window.siteProfile && siteProfile.donateUrl) || '';
   const details = lines(it.details);
   const scheme = SCHEMES[String(it.scheme || '').trim()];
   const moreId = 'more-' + idx, bodyId = 'good-' + idx;
+  const look = LOOKS[String(it.look || '').trim()];
   return `
-  <article class="good${addon ? ' good--addon' : ''}" id="${esc(it.id || bodyId)}">
+  <article class="good${addon ? ' good--addon' : ''}${look ? ' good--' + look.id : ''}" id="${esc(it.id || bodyId)}">
+    ${look ? look.decor : ''}
     <button type="button" class="good__top" aria-expanded="false" aria-controls="${bodyId}">
       <span class="good__icon">${ic(it.icon || 'coins')}</span>
       <span class="good__name">
+        ${look && look.chip ? `<span class="good__chip">${look.chip}</span>` : ''}
         <span class="good__title">${esc(it.title || '')}</span>
         ${it.tagline ? `<span class="good__tagline">${esc(it.tagline)}</span>` : ''}
       </span>
