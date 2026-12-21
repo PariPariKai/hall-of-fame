@@ -342,6 +342,8 @@ let SCHEDULE = {
   days: { sun: '17:00-22:00', mon: '17:00-22:00', tue: '17:00-22:00', wed: '17:00-22:00', thu: '17:00-22:00', fri: '14:00-18:00', sat: '' },
   picker: '19:00',
   movie: '20:00',
+  notice: '',        // объявление поверх расписания («Болею», «Отдых»…), пусто — нет
+  noticeUntil: '',   // ГГГГ-ММ-ДД: последний день объявления (по часам стримера), пусто — пока не уберу
 };
 
 function applyScheduleConfig(config) {
@@ -350,6 +352,22 @@ function applyScheduleConfig(config) {
   });
   if (parseHM(config.picker_time)) SCHEDULE.picker = config.picker_time;
   if (parseHM(config.movie_time)) SCHEDULE.movie = config.movie_time;
+  SCHEDULE.notice = String(config.schedule_notice || '').trim();
+  SCHEDULE.noticeUntil = /^\d{4}-\d{2}-\d{2}$/.test(config.schedule_notice_until || '') ? config.schedule_notice_until : '';
+}
+
+// Объявление висит, пока не прошёл его последний день (по календарю стримера)
+function activeNotice(now) {
+  if (!SCHEDULE.notice) return null;
+  const p = zparts(now, STREAMER_TZ);
+  const todayKey = `${p.y}-${pad2(p.mo + 1)}-${pad2(p.d)}`;
+  if (SCHEDULE.noticeUntil && todayKey > SCHEDULE.noticeUntil) return null;
+  let until = '';
+  if (SCHEDULE.noticeUntil) {
+    const [, mo, d] = SCHEDULE.noticeUntil.split('-').map(Number);
+    until = `до ${d} ${MONTHS_GEN[mo - 1]}`;
+  }
+  return { text: SCHEDULE.notice, until };
 }
 
 function parseHM(s) {
@@ -423,6 +441,7 @@ function renderWeek() {
     byDay[s.wd].push(`<span class="week__from">${short(s)}</span><span class="week__to">${short(e)}</span>`);
   }
   const today = zparts(now, tz).wd;
+  const notice = activeNotice(now);
   const days = [1, 2, 3, 4, 5, 6, 0].map(i => {
     const cls = ['week__day', 'snowcap']; // snowcap — сугроб сверху зимой (core/winter.css)
     if (!byDay[i].length) cls.push('is-off');
@@ -438,8 +457,11 @@ function renderWeek() {
       <span class="week__label">Расписание стримов</span>
       ${siteTime.toggle()}
     </div>
-    <div class="week__days">${days}</div>
-    <p class="week__note">На вечерних стримах: <b class="tz">${picker}</b> рулетка заказов${movieAfterPicker()
+    <div class="week__board${notice ? ' is-paused' : ''}">
+      <div class="week__days">${days}</div>
+      ${notice ? `<div class="week__notice" role="status"><span class="week__notice-text">${esc(notice.text)}</span>${notice.until ? `<span class="week__notice-until">${notice.until}</span>` : ''}</div>` : ''}
+    </div>
+    <p class="week__note"${notice ? ' hidden' : ''}>На вечерних стримах: <b class="tz">${picker}</b> рулетка заказов${movieAfterPicker()
       ? ' и сразу кино-вечер' : ` · <b class="tz">${movie}</b> кино-вечер`}. Иногда начинаю раньше.</p>
     <p class="week__zone tz-zone">${siteTime.zoneLabel()}</p>`;
 }

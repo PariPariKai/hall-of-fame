@@ -1890,7 +1890,21 @@ const scheduleSection = {
     const picker = /^\d{1,2}:\d{2}$/.test(c.picker_time || '') ? c.picker_time.padStart(5, '0') : '19:00';
     const movie = /^\d{1,2}:\d{2}$/.test(c.movie_time || '') ? c.movie_time.padStart(5, '0') : '20:00';
     const offs = tz => siteTime.offsetLabel(siteTime.offset(tz));
+    const NOTICE_PRESETS = ['Болею', 'Отдых', 'Много работы, сорян', 'Уехал', 'Отпуск'];
+    const noticeUntil = /^\d{4}-\d{2}-\d{2}$/.test(c.schedule_notice_until || '') ? c.schedule_notice_until : '';
     box.innerHTML = `
+      <div class="cfg-group"><h3>Объявление поверх расписания</h3>
+        <div class="sch-notice">
+          <input class="inp" id="sch-notice" value="${esc(c.schedule_notice || '')}" maxlength="40" placeholder="Пусто: объявления нет" aria-label="Текст объявления">
+          <span class="sch-notice__presets">${NOTICE_PRESETS.map(t => `<button type="button" class="btn btn--sm btn--ghost" data-notice="${esc(t)}">${esc(t)}</button>`).join('')}</span>
+        </div>
+        <div class="sch-day">
+          <span class="sch-name">Последний день</span>
+          <input class="inp" type="date" id="sch-notice-until" value="${noticeUntil}" aria-label="Последний день объявления">
+          <button type="button" class="btn btn--sm" id="sch-notice-clear">${icon('x')}Убрать объявление</button>
+        </div>
+        <p class="hint-inline" style="margin-top:8px">На главной дни станут бледными, а сверху повиснет плашка с этим текстом. С датой плашка сама пропадёт на следующий день после неё, без даты висит, пока не уберёшь.</p>
+      </div>
       <div class="cfg-group"><h3>Дни <em class="hint-inline" style="text-transform:none;letter-spacing:0">— время по часам стримера (${offs(siteTime.streamer)}), справа — по Москве (${offs(MSK)})</em></h3>
         <div class="sch-days">${[1, 2, 3, 4, 5, 6, 0].map(d => {
           const [from, to] = range(c['schedule_' + DAY_KEYS[d]]);
@@ -1944,6 +1958,8 @@ const scheduleSection = {
     box.addEventListener('input', refresh);
     box.addEventListener('change', refresh);
     refresh();
+    box.querySelectorAll('[data-notice]').forEach(b => b.addEventListener('click', () => { $('sch-notice').value = b.dataset.notice; }));
+    $('sch-notice-clear').addEventListener('click', () => { $('sch-notice').value = ''; $('sch-notice-until').value = ''; toast('Объявление убрано, нажми «Сохранить»'); });
 
     // −1 ч / +1 ч: сдвигаем все поля времени (сохраняется кнопкой «Сохранить»)
     box.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => {
@@ -1968,6 +1984,8 @@ const scheduleSection = {
       if (!$('sch-picker').value) return toast('Укажи время рулетки', true);
       vals.picker_time = $('sch-picker').value;
       vals.movie_time = after.checked ? vals.picker_time : $('sch-movie').value || vals.picker_time;
+      vals.schedule_notice = $('sch-notice').value.trim();
+      vals.schedule_notice_until = vals.schedule_notice ? $('sch-notice-until').value : '';
       const changed = Object.keys(vals).filter(k => (c[k] || '') !== vals[k]);
       if (!changed.length) return toast('Ничего не поменялось');
       const ok = await save({ ...sec, id: 'config' }, 'изменено ' + changed.join(', '), data => {

@@ -427,6 +427,24 @@ body {
   box-shadow: 0 0 16px rgba(var(--gold-rgb),0.12);
 }
 .week__day.is-today .week__name { color: var(--gold); }
+/* Объявление поверх расписания (Админка → Расписание): дни тускнеют, сверху наклонная плашка */
+.week__board { position: relative; }
+.week__board.is-paused .week__days { opacity: 0.32; filter: grayscale(0.7); pointer-events: none; }
+.week__notice {
+  position: absolute; left: 50%; top: 50%; z-index: 2;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  max-width: 92%;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 26px 11px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(38,22,30,0.94), rgba(24,14,22,0.94));
+  border: 1px solid rgba(232,93,117,0.55);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 22px rgba(232,93,117,0.18);
+  text-align: center;
+}
+.week__notice-text { font-size: 20px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #ff8fa3; line-height: 1.2; }
+.week__notice-until { font-size: 12px; letter-spacing: 1px; color: rgba(255,255,255,0.6); }
+@media (max-width: 480px) { .week__notice { padding: 8px 16px 9px; } .week__notice-text { font-size: 16px; } }
 .week__note { margin-top: 10px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.5); }
 .week__note b { color: var(--gold); font-weight: 600; }
 @media (max-width: 480px) {
