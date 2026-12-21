@@ -801,6 +801,90 @@ function canonNick(nick, sec) {
   return known ? known.nick : nick;
 }
 
+// ===================== всё про зрителя =====================
+// В карточке зрителя — его заказы, победы, билеты, приговоры и шарики на ёлке.
+// Можно убрать что-то одно или удалить зрителя целиком вместе со всем этим.
+const VIEWER_FILES = NICK_FILES.filter(([id]) => id !== 'viewers').concat([['tree', 'data/tree.json', 'Ёлка']]);
+const ofNick = nick => x => x.nick && low(x.nick) === low(nick);
+function linkTitle(id, x) {
+  if (id === 'tickets') return `Билеты: ${x.silver || 0} серебр., ${x.gold || 0} зол.`;
+  if (id === 'punishments') return x.rule_title || x.rule || 'Приговор';
+  if (id === 'tree') return 'Шарик на ёлке';
+  return SEC[id] ? SEC[id].title(x) : x.title || 'Запись';
+}
+function linkSub(id, x) {
+  if (id === 'punishments') return [x.outcome, x.at].filter(Boolean).join(' · ');
+  if (id === 'tree') return x.date ? 'повешен ' + x.date : '';
+  if (id === 'tickets' || !SEC[id]) return '';
+  const r = SEC[id].row(x);
+  return [r.tag && r.tag.label, x.date_added || x.date].filter(Boolean).join(' · ');
+}
+const viewerLinks = nick => VIEWER_FILES
+  .map(([id, path, label]) => ({ id, path, label, list: items(id).filter(ofNick(nick)) }))
+  .filter(g => g.list.length);
+
+async function viewerLinksBox(it) {
+  const box = $('ed-links');
+  if (!box) return;
+  box.innerHTML = '<p class="hint-inline">Ищу заказы и всё остальное...</p>';
+  try { for (const [id, path] of VIEWER_FILES) if (!files[id]) files[id] = await readFile(path); }
+  catch (err) { box.innerHTML = `<p class="hint-inline">${esc(err.message)}</p>`; return; }
+  if (!box.isConnected) return; // карточку уже закрыли или открыли другую
+  const groups = viewerLinks(it.nick);
+  box.innerHTML = `<div class="vl__head">Всё от «${esc(it.nick)}»</div>` + (groups.length
+    ? `<div class="vl__list">${groups.map(g => `<div class="vl__group"><div class="vl__label">${esc(g.label)} <span class="count">${g.list.length}</span></div>
+        ${g.list.map(x => `<div class="vl__row"><div class="vl__text"><div class="vl__title">${esc(linkTitle(g.id, x))}</div><div class="vl__sub">${esc(linkSub(g.id, x))}</div></div>
+          <button type="button" class="btn btn--ghost vl__del" data-vl-del="${g.id}" data-vl-id="${esc(x.id)}" title="Удалить только это">${icon('x')}</button></div>`).join('')}</div>`).join('')}</div>
+      <button type="button" class="btn btn--danger" data-vl-all>${icon('x')}Удалить зрителя и всё это</button>`
+    : '<p class="hint-inline">Ни заказов, ни побед, ни билетов. Можно просто удалить карточку.</p>');
+}
+
+// Убрать одну запись зрителя из раздела, сам зритель остаётся
+async function dropLink(it, id, xid, btn) {
+  const [, path, label] = VIEWER_FILES.find(f => f[0] === id);
+  const x = items(id).find(y => y.id === xid);
+  if (!x || !confirm(`${label}: удалить «${linkTitle(id, x)}» у ${it.nick}?\nСам зритель останется. Вернуть можно только через историю git.`)) return;
+  btn.disabled = true;
+  try {
+    files[id] = await writeFile(path, files[id], data => { data.items = data.items.filter(y => y.id !== xid); },
+      `${label}: удалено «${linkTitle(id, x)}» от ${it.nick}`);
+    if (id === 'tree') trPush();
+    toast('Удалено. На сайте примерно через минуту.');
+    viewerLinksBox(it);
+  } catch (err) {
+    console.error(err);
+    toast(err.message, true);
+    btn.disabled = false;
+  }
+}
+
+// Удалить зрителя насовсем: карточку и всё с его ником во всех разделах
+async function dropViewer(it, btn) {
+  const nick = it.nick;
+  const groups = viewerLinks(nick);
+  const lines = groups.map(g => `${g.label}: ${g.list.length}`).join('\n');
+  if (!confirm(`Удалить зрителя «${nick}» насовсем вместе со всем:\n\n${lines}\n\nВернуть можно только через историю git.`)) return;
+  const btns = [btn, $('ed-save'), $('ed-delete')];
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    for (const g of groups) {
+      files[g.id] = await writeFile(g.path, files[g.id], data => { data.items = data.items.filter(x => !ofNick(nick)(x)); },
+        `${g.label}: удалено всё от ${nick} (зритель удалён)`);
+      if (g.id === 'tree') trPush();
+    }
+    files.viewers = await writeFile('data/viewers.json', files.viewers, data => { data.items = data.items.filter(x => !ofNick(nick)(x)); },
+      `Зрители: удалён ${nick} со всеми заказами`);
+    closeEditor();
+    render();
+    toast(`«${nick}» удалён вместе со всем. На сайте примерно через минуту.`);
+  } catch (err) {
+    console.error(err);
+    toast(err.message + ' Часть могла уже удалиться: запусти ещё раз, доделает остальное.', true);
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+
 // ===================== зал славы и призы =====================
 const RANKS = [['artifact', 'Артефакт'], ['legendary', 'Легендарный'], ['epic', 'Эпический']];
 const RANK_TONE = { artifact: 'active', legendary: 'show', epic: 'sub' };
@@ -2568,8 +2652,11 @@ function openEditor(sec, it) {
   editing = { sec, it: it || null };
   const v = it || sec.defaults();
   $('ed-title').textContent = it ? sec.one : sec.addLabel;
-  $('ed-fields').innerHTML = sec.fields.map(f => fieldHTML(f, v[f.k] == null ? '' : v[f.k])).join('');
+  const links = sec.id === 'viewers' && it && it.nick;
+  $('ed-fields').innerHTML = sec.fields.map(f => fieldHTML(f, v[f.k] == null ? '' : v[f.k])).join('') + (links ? '<div class="vl" id="ed-links"></div>' : '');
   $('ed-delete').hidden = !it;
+  $('ed-delete').innerHTML = icon('x') + (links ? 'Удалить только карточку' : 'Удалить');
+  if (links) viewerLinksBox(it);
   ed.showModal();
   if (!it) { const first = $('ed-fields').querySelector('input,textarea,select'); if (first) first.focus(); }
 }
@@ -2577,6 +2664,12 @@ function openEditor(sec, it) {
 $('ed-fields').addEventListener('input', e => {
   const p = $('ed-fields').querySelector(`[data-preview="${e.target.name}"]`);
   if (p) p.setAttribute('style', `background-image:url("${e.target.value.trim().replace(/"/g, '%22')}")`);
+});
+// Карточка зрителя: удалить одну его запись или зрителя целиком
+$('ed-fields').addEventListener('click', e => {
+  const one = e.target.closest('[data-vl-del]'), all = e.target.closest('[data-vl-all]');
+  if (one) dropLink(editing.it, one.dataset.vlDel, one.dataset.vlId, one);
+  if (all) dropViewer(editing.it, all);
 });
 const closeEditor = () => ed.close();
 $('ed-close').addEventListener('click', closeEditor);
