@@ -45,17 +45,6 @@
       "url": "https://shikimori.one/animes/40434-mo-dao-zu-shi-wanjie-pian",
       "source": "shikimori"
     },
-    "movies|суперфорсаж": {
-      "list": "movies",
-      "title": "Суперфорсаж",
-      "checked": "2026-10-21T10:48:23.568Z",
-      "found": true,
-      "year": 2015,
-      "kp": "764347",
-      "url": "https://www.kinopoisk.ru/film/764347/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/21760dca-839f-416b-a7e5-31fc179dbaf6/600x900",
-      "source": "kinopoisk"
-    },
     "movies|notre dame de paris full musical": {
       "list": "movies",
       "title": "Notre Dame de Paris full musical",
@@ -213,28 +202,6 @@
       "kp": "1045812",
       "url": "https://www.kinopoisk.ru/film/1045812/",
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/4716873/514b141f-8330-452b-b1df-ef1cb0d6e8f0/600x900",
-      "source": "kinopoisk"
-    },
-    "movies|каникулы": {
-      "list": "movies",
-      "title": "Каникулы",
-      "checked": "2026-10-21T10:49:19.210Z",
-      "found": true,
-      "year": 2016,
-      "kp": "484426",
-      "url": "https://www.kinopoisk.ru/film/484426/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/a52b9720-18fb-40f1-88e4-e3e04bbdc272/600x900",
-      "source": "kinopoisk"
-    },
-    "movies|не шутите с зоханом": {
-      "list": "movies",
-      "title": "Не шутите с Зоханом",
-      "checked": "2026-10-21T10:49:23.883Z",
-      "found": true,
-      "year": 2008,
-      "kp": "280826",
-      "url": "https://www.kinopoisk.ru/film/280826/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/6201401/371697bc-44ac-4ab1-bbb2-921fe68038f7/600x900",
       "source": "kinopoisk"
     },
     "movies|minecraft в кино": {
@@ -801,36 +768,6 @@
       "kp": "626807",
       "url": "https://www.kinopoisk.ru/film/626807/",
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/10900341/d0ac9528-f093-4a15-9a8f-c27dcd36ca31/600x900",
-      "source": "kinopoisk"
-    },
-    "movies|зеркала": {
-      "list": "movies",
-      "title": "Зеркала",
-      "checked": "2026-12-11T16:48:35.820Z",
-      "found": true,
-      "kp": "263447",
-      "url": "https://www.kinopoisk.ru/film/263447/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/0c10db94-d416-4a9a-8757-b7d13719f425/600x900",
-      "source": "kinopoisk"
-    },
-    "movies|эйс вентура": {
-      "list": "movies",
-      "title": "Эйс Вентура",
-      "checked": "2026-12-11T16:48:40.926Z",
-      "found": true,
-      "kp": "260988",
-      "url": "https://www.kinopoisk.ru/film/260988/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/4dd084ba-3b7c-46f0-a2a3-cc9519771d4b/600x900",
-      "source": "kinopoisk"
-    },
-    "movies|эйс вентура 2": {
-      "list": "movies",
-      "title": "Эйс Вентура 2",
-      "checked": "2026-12-11T16:48:44.948Z",
-      "found": true,
-      "kp": "3679",
-      "url": "https://www.kinopoisk.ru/film/3679/",
-      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/4e85be04-4fa5-488e-a4c5-2b57d90ad7ac/600x900",
       "source": "kinopoisk"
     },
     "movies|время ведьм": {
