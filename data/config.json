@@ -31,6 +31,7 @@
     {"key":"wheel_final_brake_from","value":"15"},
     {"key":"wheel_final_brake_to","value":"30"},
     {"key":"wheel_final_manual","value":"TRUE"},
-    {"key":"schedule_notice","value":"Болею :("}
+    {"key":"schedule_notice","value":"Болею :("},
+    {"key":"schedule_notice_until","value":"2026-12-25"}
   ]
 }
