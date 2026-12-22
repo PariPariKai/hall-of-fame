@@ -32,6 +32,7 @@
     {"key":"wheel_final_brake_to","value":"30"},
     {"key":"wheel_final_manual","value":"TRUE"},
     {"key":"schedule_notice","value":"Болею :("},
-    {"key":"schedule_notice_until","value":""}
+    {"key":"schedule_notice_until","value":""},
+    {"key":"suggest_sitekey","value":"6LdUKE4uAAAAAEitqFYqa2-_U9ORMZo8jYA0RcJh"}
   ]
 }
