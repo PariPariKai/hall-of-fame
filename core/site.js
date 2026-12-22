@@ -24,7 +24,7 @@
     ['series', 'Сериалы', 'series.html', 'Заказы зрителя'], ['games', 'Игры', 'games.html', 'Заказы зрителя'],
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
-    ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'], ['suggest', 'Предложка', 'suggest.html', '', '', 'FALSE'],
+    ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'], ['suggest', 'Предложка', 'suggest.html', '', 'TRUE'],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['sep-wheels', 'Рулетки', '', 'Для стримера'],
     ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
@@ -70,6 +70,7 @@
     state.modules.forEach(m => { const f = fileOf(m.page); if (f) pages[f] = pages[f] || isOn(m); });
     return Object.keys(pages).filter(f => !pages[f] && !ALWAYS.includes(f));
   }
+  let openTitle = '';   // заголовок страницы, пока его не сменил «Раздел закрыт»
   const here = () => location.pathname.split('/').pop() || 'index.html';
 
   // Ссылки на выключенные разделы и блоки data-module прячем стилем — так прячется и то, что страница дорисует позже
@@ -88,7 +89,10 @@
       '.hof-closed-box a{color:var(--gold,#FAC775)}';
     if (here() === 'index.html') document.title = profile.name;   // заголовок главной — имя стримера
     const shut = closed.includes(here());
-    if (shut) document.title = 'Раздел закрыт · ' + profile.name;
+    const shutTitle = 'Раздел закрыт · ';
+    if (!document.title.startsWith(shutTitle)) openTitle = document.title;
+    if (shut) document.title = shutTitle + profile.name;
+    else if (document.title.startsWith(shutTitle) && openTitle) document.title = openTitle;   // раздел включили: свежий список пришёл позже запасного
     document.documentElement.classList.toggle('hof-closed', shut);
     let box = document.querySelector('.hof-closed-box');
     if (shut && !box && document.body) {
