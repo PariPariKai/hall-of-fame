@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Предложка — Hall of Fame</title>
+<meta name="description" content="Есть идея для стрима? Кидай сюда, можно с картинками.">
+<link rel="stylesheet" href="core/site.css?v=12">
+<!--
+  Предложка — для зрителей: идея, ник, до трёх картинок, капча Google.
+  Идеи принимает Google-скрипт стримера (server/suggest, установка — docs/SUGGEST.md), читает их стример в админке (вкладка «Предложка»).
+  Адрес приёмника и открытый ключ капчи — data/config.json: suggest_api, suggest_sitekey. Пусто — страница пишет, что приём закрыт.
+-->
+<link rel="stylesheet" href="modules/suggest/suggest.css?v=1">
+<link rel="stylesheet" href="modules/suggest/suggest.page.css?v=1">
+</head>
+<body>
+<script src="core/core.js?v=2"></script><script src="core/site.js?v=35"></script>
+
+<div class="wrap">
+  <header class="header">
+    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-bulb"></use></svg>Предложка<svg class="ic" aria-hidden="true"><use href="#i-bulb"></use></svg></h1>
+    <p class="subtitle">Чего не хватает на стриме? <span class="accent">Кидай идею!</span></p>
+  </header>
+
+  <section class="panel sg" id="sg-box"><p class="empty-state">Загружаю...</p></section>
+
+  <template id="sg-tpl">
+    <form class="sg-form" id="sg-form" novalidate>
+      <label class="field"><span>Твой ник</span><input class="inp" id="sg-nick" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Как на Twitch"></label>
+      <label class="field"><span class="sg-line">Идея <span class="sg-count" id="sg-count" aria-hidden="true"></span></span>
+        <textarea class="inp" id="sg-text" rows="6" placeholder="Игра, челлендж, рубрика, что угодно"></textarea></label>
+      <label class="sg-drop" id="sg-drop"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>
+        <span><b>Прикрепить картинки</b><small>До 3 штук<span class="sg-pc">. Можно перетащить или вставить через Ctrl+V</span></small></span>
+        <input type="file" id="sg-file" accept="image/*" multiple></label>
+      <div class="sg-pics" id="sg-pics"></div>
+      <div class="sg-captcha" id="sg-captcha"></div>
+      <div class="sg-error" id="sg-error" role="alert" hidden></div>
+      <div class="sg-foot">
+        <button class="btn btn--solid" type="submit" id="sg-send"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span>Отправить</span></button>
+        <p>Сначала идею читает только стример. Если зайдет, она появится на этой странице вместе с ником и картинками.</p>
+      </div>
+    </form>
+  </template>
+
+  <section id="sg-public" hidden>
+    <h2 class="sg-h2">Идеи, которые зашли</h2>
+    <div class="ideas" id="sg-ideas"></div>
+  </section>
+</div>
+
+<script src="modules/suggest/suggest.js?v=1"></script>
+<script src="modules/suggest/suggest.page.js?v=1"></script>
+</body>
+</html>

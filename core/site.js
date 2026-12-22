@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=34"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=35"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -24,13 +24,13 @@
     ['series', 'Сериалы', 'series.html', 'Заказы зрителя'], ['games', 'Игры', 'games.html', 'Заказы зрителя'],
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
-    ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'],
+    ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'], ['suggest', 'Предложка', 'suggest.html', '', '', 'FALSE'],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['sep-wheels', 'Рулетки', '', 'Для стримера'],
     ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
     ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
-  ].map(([id, title, page, group, hot]) => ({ id, title, page, group, on: 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '' }));
+  ].map(([id, title, page, group, hot, on]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '' }));
   const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
@@ -179,6 +179,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
     pin: '<path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+    bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>',
     message: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
     hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',

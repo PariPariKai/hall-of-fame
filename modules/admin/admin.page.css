@@ -361,3 +361,8 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .vl__del { flex: 0 0 auto; padding: 6px 8px; }
 .vl > .btn--danger { align-self: flex-start; }
 .vl__label .count { color: var(--dim); margin-left: 4px; }
+
+/* «Предложка»: подключение (карточки идей — modules/suggest/suggest.css) */
+.sg-setup { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sg-setup summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.sg-setup summary:hover { color: var(--gold); }
