@@ -281,6 +281,15 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .ck-ev .inp { padding-top: 7px; padding-bottom: 7px; }
 .ck-ev__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ck-ev__vars { font-size: 11.5px; color: var(--dim); }
+.ck-greet { display: flex; flex-direction: column; gap: 12px; }
+.ck-greet.is-off > :not(:first-child) { opacity: .45; }
+.ck-greet h4 { margin: 8px 0 0; font-size: 15px; }
+.ck-greet p { margin: 0; }
+.ck-greet__set { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 24px; }
+.ck-users { display: flex; flex-direction: column; gap: 8px; }
+.ck-user { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.ck-user .inp { min-width: 0; width: 100%; padding-top: 7px; padding-bottom: 7px; }
+@media (max-width: 700px) { .ck-user { grid-template-columns: 1fr auto auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .ck-user .inp { grid-column: 1 / -1; } .ck-user select.inp { grid-column: 1; } }
 .ck-save { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px;
   padding: 10px 12px; border-radius: 14px; background: rgba(20,25,41,0.92); border: 1px solid var(--line); backdrop-filter: blur(6px); }
 .ck-dirty { font-size: 13px; color: var(--gold); }

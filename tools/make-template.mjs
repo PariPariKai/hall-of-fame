@@ -103,6 +103,11 @@ for (const name of EMPTY_TABLES) {
   d.items.forEach(m => { m.on = 'TRUE'; if (m.id === 'pain') m.title = 'Боль стримера'; });
   wr('data/modules.json', table(d));
 }
+{ // личные приветствия зрителей в шаблон не берём
+  const d = JSON.parse(rd('data/chat.json'));
+  d.items = d.items.filter(o => o.kind !== 'greetUser');
+  wr('data/chat.json', table(d));
+}
 for (const [f, make] of Object.entries(ROOT_JSON)) wr(f, JSON.stringify(make(JSON.parse(rd(f))), null, 2) + '\n');
 
 for (const [f, from, to] of REPLACE) {

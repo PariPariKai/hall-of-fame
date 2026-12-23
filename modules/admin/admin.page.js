@@ -1154,7 +1154,7 @@ function chatDraft() {
 const ckCur = () => chatDraft().overlays.find(o => o.id === ck.sel);
 function ckSendNow() {
   const w = ck.frame && ck.frame.contentWindow;
-  if (w) w.postMessage({ type: 'chatkit:set', overlay: ckCur(), events: chatDraft().events, sounds: ck.blobs }, location.origin);
+  if (w) w.postMessage({ type: 'chatkit:set', overlay: ckCur(), events: chatDraft().events, greet: chatDraft().greet, sounds: ck.blobs }, location.origin);
 }
 function ckSend() {
   cancelAnimationFrame(ck.sendQ);
@@ -1190,6 +1190,8 @@ function chatPanel(sec, box) {
           <div class="ck-stage" id="ck-stage"><iframe id="ck-frame" title="Предпросмотр чата" allow="autoplay"></iframe></div>
           <div class="ck-tools"><span class="tabs__label">Проверить</span>${ChatKit.EVENTS.map(e =>
             `<button type="button" class="chip" data-ck-test="${e.id}">${esc(e.short)}</button>`).join('')}</div>
+          <div class="ck-tools"><span class="tabs__label">Приветствия</span>${ChatKit.GREET_ROLES.map(r =>
+            `<button type="button" class="chip" data-gr-test="${r.id}">${esc(r.label)}</button>`).join('')}</div>
           <div class="ck-tools"><span class="tabs__label">Фон</span>${[['busy', 'Пёстрый'], ['dark', 'Тёмный'], ['light', 'Светлый']].map(([id, l]) =>
             `<button type="button" class="chip${ck.bg === id ? ' is-active' : ''}" data-ck-bg="${id}">${l}</button>`).join('')}
             <button type="button" class="chip" id="ck-clear">${icon('refresh')}Очистить</button></div>
@@ -1197,6 +1199,8 @@ function chatPanel(sec, box) {
           <p class="hint-inline">В предпросмотре чат ненастоящий. Рамку можно тащить мышкой и тянуть за углы. В OBS: Browser source 1920×1080 на весь экран.</p>
         </div>
       </div>
+      <div class="cfg-group" style="margin-top:26px"><h3>Приветствия <em class="hint-inline" style="text-transform:none;letter-spacing:0">— плашка на первое сообщение за стрим</em></h3>
+        <div id="ck-greet"></div></div>
       <div class="cfg-group" style="margin-top:26px"><h3>События чата <em class="hint-inline" style="text-transform:none;letter-spacing:0">— общие для всех оверлеев</em></h3>
         <div class="ck-events" id="ck-events"></div></div>
       <div class="ck-save">
@@ -1209,7 +1213,7 @@ function chatPanel(sec, box) {
     ck.frame.src = 'chat.html?embed&bg=' + ck.bg;
     siteGit.listDir(CK_SND_DIR).then(list => {
       ck.sounds = list.filter(f => CK_SND_EXT.test(f.name)).map(f => ({ path: f.path, name: f.name.replace(CK_SND_EXT, '') }));
-      if (ck.sounds.length) ckEvents();
+      if (ck.sounds.length) { ckEvents(); ckGreet(); }
     }).catch(() => { /* список не пришёл: выбранные звуки всё равно видны */ });
     const stage = box.querySelector('#ck-stage');
     new ResizeObserver(() => { ck.frame.style.transform = `scale(${stage.clientWidth / 1920})`; }).observe(stage);
@@ -1219,6 +1223,7 @@ function chatPanel(sec, box) {
   ckTabs();
   ckForm();
   ckEvents();
+  ckGreet();
   ckObs();
   ckSend();
 }
@@ -1280,16 +1285,71 @@ function ckForm() {
     </div>`;
 }
 
+const ckOpt = (list, v) => list.map(([id, t]) => `<option value="${id}"${id === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+// Звуки: встроенные, свои и «Загрузить свой...»
+function ckSndOpts(cur) {
+  const own = ck.sounds.slice();
+  if (String(cur).includes('/') && !own.some(x => x.path === cur)) own.push({ path: cur, name: cur.split('/').pop().replace(CK_SND_EXT, '') });
+  return ckOpt(ChatKit.SOUNDS, cur) +
+    (own.length ? `<optgroup label="Свои">${own.map(x => `<option value="${esc(x.path)}"${x.path === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : '') +
+    '<option value="__upload">Загрузить свой...</option>';
+}
+
+// Приветствия: общее (data-gg), роли (data-gr), личные фразы и звуки (data-gu — номер строки)
+function ckGreet() {
+  const g = chatDraft().greet;
+  const num = (k, label, max, unit) => `<label class="ck-f"><span>${label}</span><input class="inp" type="number" data-gg="${k}" value="${esc(g[k])}" min="0" max="${max}" step="1"><em>${unit}</em></label>`;
+  ck.root.querySelector('#ck-greet').innerHTML = `
+    <div class="ck-greet${g.on ? '' : ' is-off'}">
+      <label class="check-line"><input type="checkbox" data-gg="on"${g.on ? ' checked' : ''}>Здороваться с теми, кто написал первый раз за стрим</label>
+      <div class="ck-greet__set">
+        <label class="ck-f"><span>Где плашка</span><select class="inp" data-gg="pos">${ckOpt(ChatKit.GREET_POS, g.pos)}</select></label>
+        <label class="ck-f"><span>Размер</span><input type="range" data-gg="scale" min="50" max="200" step="5" value="${esc(g.scale)}"><output>${esc(g.scale)} %</output></label>
+        ${num('gap', 'Новый стрим после тишины', 48, 'часов')}
+        ${num('raidMute', 'Тишина после рейда', 30, 'минут, кроме сабов, VIP и модеров')}
+        <label class="ck-f" style="flex-wrap:wrap;grid-column:1/-1"><span>Стоп-слова</span><em>· через запятую, хватит начала слова. Текст с ними на плашку не попадёт, ник с ними не покажем вообще</em>
+          <input class="inp" data-gg="stop" value="${esc(g.stop)}" style="flex-basis:100%"></label>
+      </div>
+      <div class="ck-events">${ChatKit.GREET_ROLES.map(r => {
+        const v = g.roles[r.id], a = `data-gr="${r.id}"`;
+        return `<div class="ck-ev${v.on ? '' : ' is-off'}" style="--evc:${esc(v.color)}">
+          <div class="ck-ev__head"><label class="check-line"><input type="checkbox" ${a} data-k="on"${v.on ? ' checked' : ''}>${esc(r.label)}</label>
+            <button type="button" class="chip" data-gr-test="${r.id}">${icon('play')}Тест</button></div>
+          <div class="ck-ev__grid"><label class="field"><span>Над ником</span><input class="inp" ${a} data-k="cap" value="${esc(v.cap)}"></label>
+            <label class="field"><span>Фраза под ником</span><input class="inp" ${a} data-k="phrase" value="${esc(v.phrase)}"></label></div>
+          <div class="ck-ev__row">
+            <label class="check-line"><input type="checkbox" ${a} data-k="msg"${v.msg ? ' checked' : ''}>Показать сообщение</label>
+            <label class="check-line"><input type="checkbox" ${a} data-k="confetti"${v.confetti ? ' checked' : ''}>Конфетти</label>
+          </div>
+          <div class="ck-ev__row">
+            <input type="color" class="ck-color" ${a} data-k="color" value="${esc(v.color)}" title="Цвет">
+            <select class="inp" ${a} data-k="sound" style="width:auto;max-width:190px" title="Звук">${ckSndOpts(v.sound)}</select>
+            <label class="ck-f" style="border:0;min-height:0;padding:0;gap:6px"><input class="inp" type="number" ${a} data-k="dur" value="${esc(v.dur)}" min="2" max="30" step="1" style="width:62px" title="Сколько секунд"><em>сек</em></label>
+          </div></div>`;
+      }).join('')}</div>
+      <div class="ck-ev__vars">Можно вставить: {nick}, у сабов ещё {n} (сколько месяцев)</div>
+      <h4>Личные фразы и звуки</h4>
+      <p class="hint-inline">Впиши ник, фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Длинный звук оборвётся вместе с плашкой, громкость выровняется сама.</p>
+      <div class="ck-users">${g.users.map((u, i) => `<div class="ck-user">
+        <input class="inp" data-gu="${i}" data-k="nick" value="${esc(u.nick)}" placeholder="Ник на Twitch" aria-label="Ник">
+        <input class="inp" data-gu="${i}" data-k="phrase" value="${esc(u.phrase)}" placeholder="Барин прибыл" maxlength="80" aria-label="Фраза">
+        <select class="inp" data-gu="${i}" data-k="sound" aria-label="Звук"><option value="">Как у роли</option>${ckSndOpts(u.sound)}</select>
+        <button type="button" class="chip" data-gu-test="${i}">${icon('play')}Тест</button>
+        <button type="button" class="chip" data-gu-del="${i}" title="Убрать" aria-label="Убрать">${icon('x')}</button></div>`).join('')}</div>
+      <div class="row"><button type="button" class="btn btn--ghost" id="gu-add">${icon('plus')}Добавить человека</button>
+        <button type="button" class="btn btn--ghost" id="gr-reset" title="Все снова получат плашку на следующее сообщение">${icon('refresh')}Забыть, кто уже писал</button></div>
+    </div>`;
+}
+function ckGreetTest(role, user) {
+  if (!ckCur().alerts) return toast('В этом оверлее выключены алерты, включи их в настройках «События»', true);
+  ckSendNow();
+  if (user) user = Object.assign({}, user, { nick: /twitch\.tv/i.test(user.nick) ? ChatKit.login(user.nick) : user.nick.trim().replace(/^@/, '') });
+  ck.frame.contentWindow.postMessage({ type: 'chatkit:greet', role, user }, location.origin);
+}
+
 function ckEvents() {
   const d = chatDraft();
-  const opt = (list, v) => list.map(([id, t]) => `<option value="${id}"${id === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  const sndOpts = cur => {
-    const own = ck.sounds.slice();
-    if (String(cur).includes('/') && !own.some(x => x.path === cur)) own.push({ path: cur, name: cur.split('/').pop().replace(CK_SND_EXT, '') });
-    return opt(ChatKit.SOUNDS, cur) +
-      (own.length ? `<optgroup label="Свои">${own.map(x => `<option value="${esc(x.path)}"${x.path === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : '') +
-      '<option value="__upload">Загрузить свой...</option>';
-  };
+  const opt = ckOpt, sndOpts = ckSndOpts;
   ck.root.querySelector('#ck-events').innerHTML = ChatKit.EVENTS.map(e => {
     const v = d.events[e.id];
     const a = `data-ev="${e.id}"`;
@@ -1322,8 +1382,8 @@ function ckValue(def, el) {
   return el.value;
 }
 
-// Свой звук: файл уходит в репозиторий (sounds/chat/), событие сразу на него переключается
-async function ckUpload(file, evId) {
+// Свой звук: файл уходит в репозиторий (sounds/chat/). target: { set(path), test() } — куда поставить и как проверить
+async function ckUpload(file, target) {
   const ext = (CK_SND_EXT.exec(file.name) || [])[1];
   if (!ext) return toast('Нужен звуковой файл: wav, mp3 или ogg', true);
   if (file.size > 3 * 1024 * 1024) return toast('Файл больше 3 МБ. Для алерта хватит пары секунд звука', true);
@@ -1335,17 +1395,19 @@ async function ckUpload(file, evId) {
   if (ck.blobs[path]) URL.revokeObjectURL(ck.blobs[path]);
   ck.blobs[path] = URL.createObjectURL(file);
   if (!ck.sounds.some(x => x.path === path)) ck.sounds.push({ path, name: base });
-  chatDraft().events[evId].sound = path;
-  ckEvents(); ckDirty();
+  target.set(path);
+  ckEvents(); ckGreet(); ckDirty();
   ckSendNow();
-  ck.frame.contentWindow.postMessage({ type: 'chatkit:test', event: evId }, location.origin);
+  target.test();
   toast('Звук загружен. Чтобы он играл в OBS, нажми «Сохранить»');
 }
 
 function ckBind(sec, box) {
   const root = ck.root;
   const sndIn = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*,.wav,.mp3,.ogg', hidden: true });
-  sndIn.addEventListener('change', () => { if (sndIn.files[0]) ckUpload(sndIn.files[0], sndIn.dataset.ev); });
+  let sndTarget = null;
+  const askSound = target => { sndTarget = target; sndIn.value = ''; sndIn.click(); };
+  sndIn.addEventListener('change', () => { if (sndIn.files[0] && sndTarget) ckUpload(sndIn.files[0], sndTarget); });
   root.appendChild(sndIn);
   root.addEventListener('input', e => {
     const el = e.target;
@@ -1367,12 +1429,31 @@ function ckBind(sec, box) {
       const v = chatDraft().events[el.dataset.ev], k = el.dataset.k;
       if (k === 'sound' && el.value === '__upload') { // выбор файла, звук пока прежний
         el.value = v.sound;
-        sndIn.dataset.ev = el.dataset.ev;
-        sndIn.value = '';
-        sndIn.click();
+        const id = el.dataset.ev;
+        askSound({ set: p => { chatDraft().events[id].sound = p; },
+          test: () => ck.frame.contentWindow.postMessage({ type: 'chatkit:test', event: id }, location.origin) });
         return;
       }
       v[k] = ckValue(ChatKit.EVENT[el.dataset.ev].d[k], el);
+      const card = el.closest('.ck-ev');
+      if (k === 'on') card.classList.toggle('is-off', !v.on);
+      if (k === 'color') card.style.setProperty('--evc', v.color);
+      ckDirty(); ckSend();
+    } else if (el.dataset.gg) {
+      const g = chatDraft().greet, k = el.dataset.gg;
+      g[k] = ckValue(ChatKit.GREET[k], el);
+      if (k === 'scale') el.parentElement.querySelector('output').textContent = g.scale + ' %';
+      if (k === 'on') el.closest('.ck-greet').classList.toggle('is-off', !g.on);
+      ckDirty(); ckSend();
+    } else if (el.dataset.gr || el.dataset.gu) {
+      const g = chatDraft().greet, role = el.dataset.gr, k = el.dataset.k;
+      const v = role ? g.roles[role] : g.users[el.dataset.gu];
+      if (k === 'sound' && el.value === '__upload') {
+        el.value = v.sound;
+        askSound({ set: p => { v.sound = p; }, test: () => ckGreetTest(role || 'vip', role ? null : v) });
+        return;
+      }
+      v[k] = ckValue(role ? ChatKit.GREET_ROLE[role].d[k] : '', el);
       const card = el.closest('.ck-ev');
       if (k === 'on') card.classList.toggle('is-off', !v.on);
       if (k === 'color') card.style.setProperty('--evc', v.color);
@@ -1392,6 +1473,21 @@ function ckBind(sec, box) {
       ckForm(); ckDirty(); ckSend();
     } else if (b.dataset.ckTest) {
       ck.frame.contentWindow.postMessage({ type: 'chatkit:test', event: b.dataset.ckTest }, location.origin);
+    } else if (b.dataset.grTest) {
+      ckGreetTest(b.dataset.grTest);
+    } else if (b.dataset.guTest) {
+      ckGreetTest('vip', d.greet.users[b.dataset.guTest]);
+    } else if (b.dataset.guDel) {
+      d.greet.users.splice(Number(b.dataset.guDel), 1);
+      ckGreet(); ckDirty(); ckSend();
+    } else if (b.id === 'gu-add') {
+      d.greet.users.push(Object.assign({}, ChatKit.GREET_USER));
+      ckGreet(); ckDirty();
+      root.querySelector(`[data-gu="${d.greet.users.length - 1}"]`).focus();
+    } else if (b.id === 'gr-reset') {
+      d.greet.resetAt = new Date().toISOString();
+      ckDirty();
+      toast('Нажми «Сохранить», и через минуту оверлей со всеми поздоровается заново');
     } else if (b.dataset.ckBg) {
       ck.bg = b.dataset.ckBg;
       root.querySelectorAll('[data-ck-bg]').forEach(x => x.classList.toggle('is-active', x === b));
@@ -1421,7 +1517,7 @@ function ckBind(sec, box) {
         const row = { id: o.id, kind: 'overlay' };
         Object.keys(ChatKit.OVERLAY).concat(['x', 'y', 'w', 'h']).forEach(k => { row[k] = o[k]; });
         return row;
-      }).concat(ChatKit.EVENTS.map(e => Object.assign({ id: 'ev-' + e.id, kind: 'event', event: e.id }, d.events[e.id])));
+      }).concat(ChatKit.EVENTS.map(e => Object.assign({ id: 'ev-' + e.id, kind: 'event', event: e.id }, d.events[e.id]))).concat(ChatKit.greetRows(d.greet));
       const names = d.overlays.map(o => o.name).join(', ');
       const ok = await save(sec, 'настройки (' + names + ')', data => {
         data.columns = ['id', 'kind', 'name', 'event'];

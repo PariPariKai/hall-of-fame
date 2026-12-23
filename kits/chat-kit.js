@@ -1,6 +1,6 @@
 // Общее для чат-оверлея (chat.html) и вкладки «Чат» в админке: значения по умолчанию, режимы, события, описание полей.
 // Данные — data/chat.json: записи kind 'overlay' (каждая = отдельный источник OBS chat.html?o=<id>)
-// и kind 'event' (как показывать события чата: стрики, сабки, рейды...). Пустое/нет поля = значение отсюда.
+// kind 'event' (как показывать события чата: стрики, сабки, рейды...) и приветствия: 'greet' (общее), 'greetRole', 'greetUser'. Пустое/нет поля = значение отсюда.
 (function () {
   'use strict';
 
@@ -65,6 +65,27 @@
       d: { on: true, hl: true, alert: false, min: 0, cap: 'Объявление', text: 'Объявление', sub: '{msg}', color: '#5BC0FF', anim: 'banner', sound: 'chime', dur: 8 } },
   ];
   const EVENT = Object.fromEntries(EVENTS.map(e => [e.id, e]));
+
+  // Приветствия: плашка на первое сообщение за стрим. Роль — по значкам Twitch, личные фразы и звуки — по нику.
+  // Переменные: {nick} {n} (месяцев подписки)
+  const GREET = {
+    on: true, gap: 4, raidMute: 3, pos: 'top', scale: 100, resetAt: '',
+    stop: 'пидор, пидар, нигер, нигга, хохол, хохл, кацап, чурка, жидов, nigger, nigga, faggot, retard',
+  };
+  const GREET_POS = [['top', 'Сверху'], ['top-left', 'Сверху слева'], ['top-right', 'Сверху справа'], ['center', 'По центру'],
+    ['bottom', 'Снизу'], ['bottom-left', 'Снизу слева'], ['bottom-right', 'Снизу справа']];
+  // prio: 2 — без очереди и не теряется, 0 — первым выкидывается, если плашек накопилось много
+  const GREET_ROLES = [
+    { id: 'viewer', label: 'Зритель', prio: 0, d: { on: true, cap: 'Первый раз за стрим', phrase: '', msg: true, color: '#8FB4E8', sound: 'off', dur: 3, confetti: false } },
+    { id: 'new', label: 'Новенький на канале', prio: 0, d: { on: true, cap: 'Новенький на канале', phrase: '', msg: true, color: '#7CE0B8', sound: 'pop', dur: 4, confetti: false } },
+    { id: 'sub', label: 'Саб', prio: 1, d: { on: true, cap: 'Саб, месяцев: {n}', phrase: 'Свои люди пришли', msg: true, color: '#B68CFF', sound: 'pop', dur: 5, confetti: false } },
+    { id: 'vip', label: 'VIP', prio: 2, d: { on: true, cap: 'VIP в чате', phrase: 'Расступитесь, важный человек', msg: true, color: '#FF7EC8', sound: 'chime', dur: 7, confetti: false } },
+    { id: 'mod', label: 'Модер', prio: 2, d: { on: true, cap: 'Модер на посту', phrase: 'Все резко сели ровно', msg: true, color: '#4BE08A', sound: 'fanfare', dur: 7, confetti: true } },
+  ];
+  const GREET_ROLE = Object.fromEntries(GREET_ROLES.map(r => [r.id, r]));
+  const GREET_USER = { nick: '', phrase: '', sound: '' }; // пусто = как у роли
+  // «@Ник» или ссылка на канал → ник строчными, как в чате
+  const login = v => String(v || '').trim().replace(/^(https?:\/\/)?(www\.)?twitch\.tv\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '').trim().toLowerCase();
 
   // Шрифты с кириллицей (Google Fonts); system — без загрузки
   const FONTS = [
@@ -138,7 +159,7 @@
     ] },
     { title: 'События', fields: [
       { k: 'highlights', label: 'В чате', type: 'bool', on: 'Выделять сообщения событий', modes: CHAT_MODES },
-      { k: 'alerts', label: 'Алерты', type: 'bool', on: 'Показывать анимации событий' },
+      { k: 'alerts', label: 'Алерты', type: 'bool', on: 'Показывать анимации событий и приветствия' },
       { k: 'alertPos', label: 'Где алерт', type: 'select', opts: [['top', 'Сверху'], ['center', 'По центру'], ['bottom', 'Снизу']] },
       { k: 'alertScale', label: 'Размер алерта', type: 'range', min: 50, max: 200, step: 5, unit: '%' },
       { k: 'volume', label: 'Громкость звука', type: 'range', min: 0, max: 100, step: 5, unit: '%', zero: 'без звука' },
@@ -169,11 +190,24 @@
     const items = (data && data.items) || [];
     const overlays = items.filter(it => it.kind === 'overlay').map(it => Object.assign(overlay(it), { id: it.id }));
     const events = Object.fromEntries(EVENTS.map(e => [e.id, event(e.id, items.find(it => it.kind === 'event' && it.event === e.id))]));
-    return { overlays, events };
+    const greet = merge(GREET, items.find(it => it.kind === 'greet'));
+    Object.keys(greet).forEach(k => { if (!(k in GREET)) delete greet[k]; });
+    greet.roles = Object.fromEntries(GREET_ROLES.map(r => [r.id, merge(r.d, items.find(it => it.kind === 'greetRole' && it.role === r.id))]));
+    greet.users = items.filter(it => it.kind === 'greetUser').map(it => ({ nick: it.nick || '', phrase: it.phrase || '', sound: it.sound || '' }));
+    return { overlays, events, greet };
+  }
+  // Приветствия → строки файла. Пустые ники выкидываем, повтор — остаётся последний
+  function greetRows(g) {
+    const pickKeys = (def, o) => Object.fromEntries(Object.keys(def).map(k => [k, o[k]]));
+    const users = new Map();
+    g.users.forEach(u => { const l = login(u.nick); if (l) { users.delete(l); users.set(l, u); } });
+    return [Object.assign({ id: 'greet', kind: 'greet' }, pickKeys(GREET, g))]
+      .concat(GREET_ROLES.map(r => Object.assign({ id: 'gr-' + r.id, kind: 'greetRole', role: r.id }, pickKeys(r.d, g.roles[r.id]))))
+      .concat([...users].map(([l, u]) => ({ id: 'gu-' + l, kind: 'greetUser', nick: l, phrase: u.phrase, sound: u.sound })));
   }
 
   // Подстановка {nick} {n} ... (значения уже без HTML)
   const fill = (tpl, vars) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? String(vars[k]) : ''));
 
-  window.ChatKit = { MODES, AREAS, OVERLAY, EVENTS, EVENT, FONTS, GROUPS, ANIMS, SOUNDS, CHAT_MODES, overlay, event, read, fill, merge };
+  window.ChatKit = { MODES, AREAS, OVERLAY, EVENTS, EVENT, FONTS, GROUPS, ANIMS, SOUNDS, CHAT_MODES, GREET, GREET_POS, GREET_ROLES, GREET_ROLE, GREET_USER, login, greetRows, overlay, event, read, fill, merge };
 })();

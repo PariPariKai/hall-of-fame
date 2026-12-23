@@ -14,6 +14,7 @@ const area = $('area'), feed = $('feed'), alertsBox = $('alerts');
 
 let S = ChatKit.overlay({});                                         // настройки этого оверлея
 let EV = ChatKit.read({}).events;                                     // настройки событий
+let G = ChatKit.read({}).greet;                                      // приветствия первых сообщений
 let channel = (qs.get('channel') || '').toLowerCase().replace(/^#/, '');
 let mode = null;
 
@@ -46,10 +47,11 @@ function loadFont(id) {
   return f[2];
 }
 
-function apply(next, events) {
+function apply(next, events, greet) {
   const prevMode = mode;
   S = next;
   if (events) EV = events;
+  if (greet) { G = greet; greetApply(); }
   // свои звуки грузим заранее, чтобы алерт не ждал файл
   if (S.alerts && S.volume > 0) Object.values(EV).forEach(ev => { if (ev.on && ev.alert && String(ev.sound).includes('/')) soundFile(ev.sound); });
   const r = document.documentElement.style;
@@ -347,7 +349,7 @@ function onEvent(id, base, n, extra) {
     if (S.highlights && ev.hl) pushChat(Object.assign({}, base, { cap: ChatKit.fill(ev.cap, vars), acc: ev.color, sys: !base.html }));
     else plain();
   }
-  if (S.alerts && ev.alert && alertMine()) {
+  if (S.alerts && ev.alert && !(extra && extra.greeted) && alertMine()) {
     const hv = { msg: base.html || '' };
     queueAlert({ anim: ev.anim, color: ev.color, sound: ev.sound, dur: ev.dur,
       text: fillHTML(ev.text, vars, hv), sub: fillHTML(ev.sub, vars, hv), plainText: ChatKit.fill(ev.text, vars) });
@@ -375,7 +377,11 @@ if (!DEMO && 'BroadcastChannel' in window) {
   setInterval(heartbeat, 2000);
   addEventListener('pagehide', () => bc.postMessage({ inst: INST, bye: true }));
 }
-addEventListener('obsSourceActiveChanged', e => { obsActive = !!(e.detail && e.detail.active); heartbeat(); });
+addEventListener('obsSourceActiveChanged', e => {
+  obsActive = !!(e.detail && e.detail.active);
+  heartbeat();
+  if (obsActive) setTimeout(greetFlush, 1500); // даём оверлеям перекликнуться, кто теперь рисует
+});
 function alertMine() {
   if (!bc) return true;
   const me = alertRank();
@@ -390,15 +396,49 @@ function alertMine() {
 }
 const alertQ = [];
 let alertOn = false;
+let cur = null; // что на экране: { a, el, t, stop, done }
+// prio 2 — события, випки, модеры; 1 — сабы; 0 — обычные зрители. Старшие встают перед младшими.
 function queueAlert(a) {
-  alertQ.push(a);
-  if (alertQ.length > 10) alertQ.shift();
+  if (a.prio == null) a.prio = 2;
+  a.at = Date.now();
+  let i = alertQ.length;
+  while (i > 0 && alertQ[i - 1].prio < a.prio) i--;
+  alertQ.splice(i, 0, a);
+  while (alertQ.length > 10) { // лишнее: сначала младшие с хвоста, потом старые события; випок и модеров не теряем
+    if (alertQ[alertQ.length - 1].prio < 2) { alertQ.pop(); continue; }
+    if (alertQ.filter(x => !x.greet).length > 10) { alertQ.splice(alertQ.findIndex(x => !x.greet), 1); continue; }
+    break;
+  }
   if (!alertOn) nextAlert();
 }
+function endAlert(c) {
+  if (!c || c.done) return;
+  c.done = true;
+  clearTimeout(c.t);
+  if (c.stop) c.stop();
+  c.el.classList.add('is-out');
+  setTimeout(() => { c.el.remove(); setTimeout(() => { if (cur === c) nextAlert(); }, 350); }, 600);
+}
+function clearAlerts() {
+  alertQ.length = 0;
+  if (cur) { cur.done = true; clearTimeout(cur.t); if (cur.stop) cur.stop(); cur.el.remove(); }
+  cur = null;
+  alertOn = false;
+}
 function nextAlert() {
-  const a = alertQ.shift();
+  cur = null;
+  let a = alertQ.shift();
+  while (a && a.ttl && Date.now() - a.at > a.ttl) a = alertQ.shift(); // «первое сообщение» минутной давности уже не новость
   if (!a) { alertOn = false; return; }
   alertOn = true;
+  const durMs = Math.max(2, a.dur || 6) * 1000;
+  if (a.greet) {
+    const c = cur = { a, el: greetEl(a) };
+    greetsBox.appendChild(c.el);
+    c.stop = greetSound(a.sound, durMs / 1000);
+    c.t = setTimeout(() => endAlert(c), durMs);
+    return;
+  }
   const el = document.createElement('div');
   el.className = 'al al--' + (['burst', 'banner', 'neon'].includes(a.anim) ? a.anim : 'burst');
   setAcc(el, a.color || S.accent);
@@ -417,11 +457,187 @@ function nextAlert() {
   }
   alertsBox.appendChild(el);
   sound(a.sound);
-  const dur = Math.max(2, a.dur || 6) * 1000;
-  setTimeout(() => {
-    el.classList.add('is-out');
-    setTimeout(() => { el.remove(); setTimeout(nextAlert, 350); }, 600);
-  }, dur);
+  const c = cur = { a, el };
+  c.t = setTimeout(() => endAlert(c), durMs);
+}
+
+// ===================== приветствия: первое сообщение за стрим =====================
+// Кто уже писал — помним в хранилище браузера OBS, чтобы обновление источника не здоровалось заново.
+// Список обнуляется: OBS начал трансляцию, в чате было тихо G.gap часов или нажали «Забыть всех» в админке.
+const greetsBox = document.createElement('div');
+document.body.appendChild(greetsBox);
+let gst = null;          // { chan, seen:Set, last, reset, liveAt }
+let greetSavedAt = 0;
+let greetMuteTill = 0;   // после рейда обычных не показываем
+const greetHeld = [];    // випки и модеры, написавшие, пока оверлей не в эфире (заставка)
+const greetKey = () => 'chatkit-greet:' + channel;
+function greetState() {
+  if (gst && gst.chan === channel) return gst;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(greetKey())); } catch (e) { /* начнём с чистого списка */ }
+  d = d || {};
+  gst = { chan: channel, seen: new Set(d.seen || []), last: d.last || 0, reset: d.reset || '', liveAt: d.liveAt || 0 };
+  return gst;
+}
+function greetSave(now) {
+  if (DEMO || !gst || (!now && Date.now() - greetSavedAt < 30000)) return;
+  greetSavedAt = Date.now();
+  try { localStorage.setItem(greetKey(), JSON.stringify(Object.assign({}, gst, { seen: [...gst.seen] }))); } catch (e) { /* помним до перезагрузки */ }
+}
+function greetApply() {
+  greetsBox.className = 'alerts greets gpos-' + G.pos;
+  greetsBox.style.setProperty('--as', G.scale / 100);
+  if (DEMO || !channel) return;
+  const st = greetState();
+  if (G.resetAt && st.reset !== G.resetAt) { st.seen.clear(); st.reset = G.resetAt; greetSave(true); }
+}
+let streaming = false;
+addEventListener('obsStreamingStarted', () => {
+  if (DEMO || !channel) return;
+  const st = greetState();
+  if (Date.now() - st.liveAt > 30 * 60000) st.seen.clear(); // обрыв и быстрый перезапуск — это тот же стрим
+  streaming = true;
+  st.liveAt = Date.now();
+  greetSave(true);
+});
+addEventListener('obsStreamingStopped', () => {
+  if (DEMO || !channel) return;
+  greetState().liveAt = Date.now();
+  streaming = false;
+  greetSave(true);
+});
+
+// Стоп-слова: по словам, с заменой похожих латинских букв и цифр («пид0p» тоже ловится)
+const LOOK = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у', u: 'и', 0: 'о', 3: 'з', 4: 'ч', 6: 'б', '@': 'а' };
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', '@': 'a', $: 's' };
+function badText(text) {
+  const stops = String(G.stop || '').toLowerCase().replace(/ё/g, 'е').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+  if (!stops.length) return false;
+  const words = String(text || '').normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/\p{M}/gu, '').split(/\s+/).filter(Boolean);
+  // «п и д о р»: подряд идущие одиночные буквы склеиваем
+  let run = '';
+  words.concat('--').forEach(w => { if (Array.from(w).length === 1) run += w; else { if (run.length > 2) words.push(run); run = ''; } });
+  const forms = words.flatMap(w => [w, w.replace(/./gu, c => LOOK[c] || c), w.replace(/./gu, c => LEET[c] || c)])
+    .map(w => w.replace(/[^\p{L}\p{N}]/gu, ''));
+  return stops.some(s => forms.some(w => w.includes(s)));
+}
+
+function greetRole(tags) {
+  const b = String(tags.badges || '');
+  if (/(^|,)(lead_)?moderator\//.test(b) || tags.mod === '1') return 'mod';
+  if (/(^|,)vip\//.test(b) || tags.vip === '1') return 'vip';
+  if (/(^|,)(subscriber|founder)\//.test(b) || tags.subscriber === '1') return 'sub';
+  return tags['first-msg'] === '1' ? 'new' : 'viewer';
+}
+function greetMake(role, m, tags, user) {
+  const r = G.roles[role];
+  const months = (/(?:subscriber|founder)\/(\d+)/.exec(tags['badge-info'] || '') || [])[1] || 1;
+  const vars = { nick: m.nick, n: months };
+  const clean = m.html && r.msg && !LINK.test(m.text) && !badText(m.text);
+  const prio = user ? 2 : ChatKit.GREET_ROLE[role].prio;
+  return { greet: true, role, prio, ttl: prio ? 0 : 60000, login: m.login, id: m.id, nick: m.nick, nickColor: m.color,
+    cap: ChatKit.fill(r.cap, vars), phrase: ChatKit.fill((user && user.phrase) || r.phrase, vars), html: clean ? m.html : '',
+    color: r.color, sound: (user && user.sound) || r.sound, dur: r.dur, confetti: r.confetti };
+}
+// true — плашка показана (или ждёт очереди)
+function greet(tags, login, text, m) {
+  if (DEMO || ignored(login) || !text.trim() || text.trim()[0] === '!') return false;
+  if (/(^|,)broadcaster\//.test(String(tags.badges || ''))) return false;
+  const st = greetState(), now = Date.now();
+  if (st.last && now - st.last > G.gap * 3600000) st.seen.clear();
+  st.last = now;
+  if (streaming) st.liveAt = now;
+  if (st.seen.has(login)) { greetSave(); return false; }
+  st.seen.add(login);
+  greetSave(true);
+  const role = greetRole(tags);
+  const user = G.users.find(u => ChatKit.login(u.nick) === login);
+  if (!G.on || !S.alerts || !G.roles[role].on || badText(m.nick)) return false;
+  if (!user && (role === 'viewer' || role === 'new') && now < greetMuteTill) return false;
+  const a = greetMake(role, m, tags, user);
+  if (alertMine()) { queueAlert(a); return true; }
+  if (alertRank() === 0 && a.prio === 2) greetHeld.push(a); // покажет тот, кто первым выйдет в эфир
+  return false;
+}
+function greetFlush() {
+  const list = greetHeld.splice(0);
+  if (alertMine()) list.forEach(queueAlert);
+}
+// Модер удалил сообщение или забанил: плашка тоже уходит
+function greetDrop(test) {
+  [alertQ, greetHeld].forEach(q => { for (let i = q.length - 1; i >= 0; i--) if (q[i].greet && test(q[i])) q.splice(i, 1); });
+  if (cur && cur.a.greet && test(cur.a)) endAlert(cur);
+}
+
+const GREET_SVG = {
+  viewer: '<path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
+  new: '<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
+  sub: BADGE_SVG.sub, vip: BADGE_SVG.vip, mod: BADGE_SVG.moderator,
+};
+function greetEl(a) {
+  const el = document.createElement('div');
+  el.className = 'al gr gr--' + a.role;
+  setAcc(el, a.color || S.accent);
+  const conf = a.confetti ? Array.from({ length: 70 }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    const k = U() * G.scale / 100;
+    return `<i class="gr__c" style="left:${side > 0 ? 100 : 0}%;--dx:${(-side * rand(-160, 620) * k).toFixed(0)}px;--up:${(-rand(60, 300) * k).toFixed(0)}px;` +
+      `--dy:${(rand(260, 640) * k).toFixed(0)}px;--r:${rand(-900, 900).toFixed(0)}deg;--d:${rand(0, 0.9).toFixed(2)}s;--c:${pick(['#fff', '#FAC775', '#FF7EB6', '#5BC0FF', '#B68CFF', 'var(--acc)', 'var(--acc)'])}"></i>`;
+  }).join('') : '';
+  el.innerHTML = `${conf}<div class="gr__card"><div class="gr__ic"><svg viewBox="0 0 24 24">${GREET_SVG[a.role]}</svg></div><div class="gr__b">` +
+    (a.cap ? `<div class="gr__cap">${esc(a.cap)}</div>` : '') +
+    `<div class="gr__nick" style="color:${a.nickColor}">${esc(a.nick)}</div>` +
+    (a.phrase ? `<div class="gr__phr">${esc(a.phrase)}</div>` : '') +
+    (a.html ? `<div class="gr__msg">${a.html}</div>` : '') + '</div></div>';
+  return el;
+}
+
+// Звук плашки: свои файлы выравниваем по громкости и обрываем вместе с плашкой. Возвращает «остановить».
+const greetBufs = new Map();
+function greetBuf(url) {
+  if (!greetBufs.has(url)) {
+    const p = fetch(url).then(r => { if (!r.ok) throw new Error('Нет файла ' + url); return r.arrayBuffer(); })
+      .then(b => actx.decodeAudioData(b)).then(buf => {
+        const d = buf.getChannelData(0), step = Math.max(1, Math.round(buf.sampleRate * 0.05));
+        let peak = 0;
+        const loud = [];
+        for (let i = 0; i < d.length; i += step) {
+          let sum = 0, n = 0;
+          for (let j = i; j < i + step && j < d.length; j++) { sum += d[j] * d[j]; n++; peak = Math.max(peak, Math.abs(d[j])); }
+          const rms = Math.sqrt(sum / n);
+          if (rms > 0.004) loud.push(rms); // тишину не считаем
+        }
+        const avg = Math.sqrt(loud.reduce((s, x) => s + x * x, 0) / (loud.length || 1));
+        return { buf, gain: avg ? Math.min(0.16 / avg, 0.98 / peak, 6) : 1 };
+      });
+    p.catch(() => greetBufs.delete(url));
+    greetBufs.set(url, p);
+  }
+  return greetBufs.get(url);
+}
+function greetSound(kind, sec) {
+  if (!kind || !kind.includes('/')) { sound(kind); return null; }
+  if (!(S.volume > 0)) return null;
+  let stopped = false, node = null, g = null;
+  const fade = (at, len) => { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(g._v, at); g.gain.linearRampToValueAtTime(0, at + len); node.stop(at + len + 0.05); };
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t0 = performance.now();
+    greetBuf(soundUrls[kind] || encodeURI(kind)).then(({ buf, gain }) => {
+      const left = sec - (performance.now() - t0) / 1000;
+      if (stopped || left < 0.5) return;
+      node = actx.createBufferSource();
+      node.buffer = buf;
+      g = actx.createGain();
+      g._v = gain * S.volume / 100;
+      g.gain.value = g._v;
+      node.connect(g); g.connect(actx.destination);
+      node.start();
+      if (buf.duration > left) fade(actx.currentTime + left - 0.4, 0.4);
+    }).catch(e => console.warn('Звук приветствия не сыграл', e));
+  } catch (e) { /* без звука */ }
+  return () => { stopped = true; if (node) try { fade(actx.currentTime, 0.25); } catch (e) { /* уже доиграл */ } };
 }
 
 // Звуки: свои файлы (sounds/chat/..., загружаются в админке) или синтез
@@ -598,8 +814,8 @@ function onLine(line) {
   if (cmd === '001') { reconnectDelay = 1000; return; }
   if (cmd === 'RECONNECT') { try { ws.close(); } catch (e) { /* переподключимся */ } return; }
   if (cmd === 'ROOMSTATE') { loadEmotes(tags['room-id']); return; }
-  if (cmd === 'CLEARMSG') { dropWhere(el => el.dataset.id === tags['target-msg-id']); return; }
-  if (cmd === 'CLEARCHAT') { const who = text.trim().toLowerCase(); dropWhere(el => !who || el.dataset.login === who); return; }
+  if (cmd === 'CLEARMSG') { greetDrop(a => a.id === tags['target-msg-id']); dropWhere(el => el.dataset.id === tags['target-msg-id']); return; }
+  if (cmd === 'CLEARCHAT') { const who = text.trim().toLowerCase(); greetDrop(a => !who || a.login === who); dropWhere(el => !who || el.dataset.login === who); return; }
   if (cmd === 'PRIVMSG') onChat(tags, prefix.split('!')[0].toLowerCase(), text);
   else if (cmd === 'USERNOTICE') onNotice(tags, text);
 }
@@ -627,10 +843,11 @@ function onChat(tags, login, raw) {
   }
   const kind = tags['msg-id'];
   const m = baseMsg(tags, login, text, { bits: bits > 0, giant: kind === 'gigantified-emote-message' });
+  const greeted = greet(tags, login, text, m);
   if (bits) return onEvent('bits', m, bits);
   if (kind === 'highlighted-message') return onEvent('highlight', m);
   if (tags['custom-reward-id']) return onEvent('reward', m);
-  if (tags['first-msg'] === '1') return onEvent('first', m);
+  if (tags['first-msg'] === '1') return onEvent('first', m, null, { greeted }); // плашка новенького уже есть — второй алерт не нужен
   pushChat(m);
 }
 
@@ -652,6 +869,7 @@ function onNotice(tags, text) {
     onEvent('gift', m, 1, { to: p('recipient-display-name'), tier });
   } else if (id === 'raid') {
     m.nick = p('displayName') || m.nick;
+    greetMuteTill = Date.now() + G.raidMute * 60000;
     onEvent('raid', m, parseInt(p('viewerCount'), 10) || 0);
   } else if (id === 'viewermilestone' && p('category') === 'watch-streak') {
     onEvent('streak', m, parseInt(p('value'), 10) || 0);
@@ -682,6 +900,14 @@ function fakeEvent(id) {
   const ev = EV[id];
   onEvent(id, m, Math.max(FAKE_N[id] || 1, ev ? ev.min || 0 : 0), { to: 'kotofey', tier: '1' });
 }
+// Плашка для проверки: роль и, если есть, личная фраза и звук
+function fakeGreet(role, user) {
+  const badge = { mod: 'moderator/1', vip: 'vip/1', sub: 'subscriber/12' }[role] || '';
+  const [nick, color] = user && user.nick ? [user.nick, ''] : pick(NICKS.filter(x => x[2].split('/')[0] === badge.split('/')[0]));
+  const tags = fakeTags(nick, color, badge);
+  clearAlerts();
+  queueAlert(greetMake(role, baseMsg(tags, nick.toLowerCase(), pick(LINES)), tags, user));
+}
 function demo() {
   document.body.classList.add('demo-' + (qs.get('bg') || 'busy'));
   const tick = () => {
@@ -692,7 +918,11 @@ function demo() {
   // в отдельном предпросмотре — сами по себе события раз в 15 секунд; в админке — по кнопкам
   if (!EMBED) {
     let k = 0;
-    setInterval(() => { const ids = ChatKit.EVENTS.map(e => e.id).filter(id => EV[id].on); if (ids.length) fakeEvent(ids[k++ % ids.length]); }, 15000);
+    setInterval(() => {
+      const ids = ChatKit.EVENTS.map(e => e.id).filter(id => EV[id].on).concat(G.on ? ChatKit.GREET_ROLES.map(r => 'greet:' + r.id) : []);
+      const id = ids[k++ % ids.length];
+      if (id && id.startsWith('greet:')) fakeGreet(id.slice(6)); else if (id) fakeEvent(id);
+    }, 15000);
   }
 }
 
@@ -752,8 +982,8 @@ async function loadSettings() {
   if (d) {
     const all = ChatKit.read(d);
     const o = all.overlays.find(x => x.id === qs.get('o')) || all.overlays[0];
-    apply(o || ChatKit.overlay({}), all.events);
-  } else if (!mode) apply(S, EV);
+    apply(o || ChatKit.overlay({}), all.events, all.greet);
+  } else if (!mode) apply(S, EV, G);
 }
 
 // Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше
@@ -783,9 +1013,10 @@ addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
   const d = e.data;
   if (d.type === 'chatkit:set') soundUrls = d.sounds || {};
-  if (d.type === 'chatkit:set') apply(ChatKit.overlay(d.overlay), Object.fromEntries(ChatKit.EVENTS.map(x => [x.id, ChatKit.event(x.id, d.events && d.events[x.id])])));
+  if (d.type === 'chatkit:set') apply(ChatKit.overlay(d.overlay), Object.fromEntries(ChatKit.EVENTS.map(x => [x.id, ChatKit.event(x.id, d.events && d.events[x.id])])), d.greet);
   if (d.type === 'chatkit:test') fakeEvent(d.event);
-  if (d.type === 'chatkit:clear') { mode = null; apply(S); alertsBox.innerHTML = ''; alertQ.length = 0; alertOn = false; }
+  if (d.type === 'chatkit:greet') fakeGreet(d.role, d.user);
+  if (d.type === 'chatkit:clear') { mode = null; apply(S); clearAlerts(); }
 });
 addEventListener('resize', () => { if (mode === 'fly') flyLayout(); });
 
@@ -794,7 +1025,7 @@ checkSize();
 checkVersion();
 setInterval(checkVersion, 5 * 60000);
 if (EMBED) {
-  apply(S, EV);
+  apply(S, EV, G);
   demo();
   parent.postMessage({ type: 'chatkit:ready' }, location.origin);
 } else {
