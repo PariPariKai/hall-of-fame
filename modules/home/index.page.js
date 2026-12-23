@@ -370,6 +370,14 @@ function activeNotice(now) {
   return { text: SCHEDULE.notice, until };
 }
 
+// Стримов в это время не будет: висит объявление и момент d попадает в его дни (без последнего дня — всегда)
+function pausedAt(d, now) {
+  if (!activeNotice(now)) return false;
+  if (!SCHEDULE.noticeUntil) return true;
+  const p = zparts(d, STREAMER_TZ);
+  return `${p.y}-${pad2(p.mo + 1)}-${pad2(p.d)}` <= SCHEDULE.noticeUntil;
+}
+
 function parseHM(s) {
   const m = String(s || '').match(/(\d{1,2})[:.](\d{2})/);
   return m ? { h: +m[1], m: +m[2] } : null;
@@ -588,7 +596,6 @@ function renderRitual(now) {
         ? '<span class="ritual__time ritual__time--after">сразу</span><span>после рулетки — кино-вечер: смотрим победителя прошлой рулетки</span>'
         : `<span class="ritual__time tz">${fmtHM(atTime(now, parseHM(SCHEDULE.movie)))}</span><span>Кино-вечер: смотрим победителя прошлой рулетки</span>`}</div>
       ${next ? `<p class="ritual__next">${next}</p>` : ''}
-      <a href="picker.html">Рулетка заказов →</a>
     </div>`;
 }
 
@@ -610,7 +617,7 @@ function renderNow() {
       if (!hasSheetTime(it.scheduled_at)) start = atTime(start, parseHM(SCHEDULE.movie));
       return { ...it, _start: start, _end: showEnd(start) };
     })
-    .filter(it => it && it._end > now)
+    .filter(it => it && it._end > now && !pausedAt(it._start, now))   // пока висит объявление, показы на эти дни не обещаем
     .sort((a, b) => a._start - b._start);
 
   const shownKeys = new Set(shows.map(s => s._cat + '|' + s.title + '|' + s.nick));
@@ -640,8 +647,8 @@ function renderNow() {
         metaTz: true,
       }));
     });
-  } else {
-    parts.push(renderRitual(now));
+  } else if (!activeNotice(now) && DAY_KEYS.some(k => SCHEDULE.days[k])) {
+    parts.push(renderRitual(now));   // без расписания («Болею» или все дни выходные) время рулетки и кино не пишем
   }
   const room = shows.length > 0 ? Math.max(0, 3 - Math.min(shows.length, 3)) : 2;
   if (continuing.length > 0 && room > 0) {
@@ -651,6 +658,7 @@ function renderNow() {
   // Раз в минуту афиша пересобирается; ничего не поменялось — не трогаем (иначе плашка под мышкой перевернётся заново)
   const html = parts.join('');
   const box = document.getElementById('now-list');
+  box.closest('.now').hidden = !html;   // показать нечего — афиши нет совсем
   if (lastNowHtml === html) return;
   const flipped = [...box.querySelectorAll('.now-item.is-flipped')].map(el => el.dataset.section);
   lastNowHtml = html;

@@ -170,6 +170,7 @@ body {
   padding: 18px;
   box-shadow: 0 20px 50px rgba(0,0,0,0.35);
 }
+.now[hidden] { display: none; }
 .now__label {
   display: flex;
   align-items: center;
@@ -382,8 +383,6 @@ body {
 .ritual__time--after { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; min-width: 52px; }
 .ritual__next { font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.5; }
 .ritual__next b { color: #fff; font-weight: 600; }
-.ritual a { font-size: 12px; letter-spacing: 1px; color: var(--gold); text-decoration: none; }
-.ritual a:hover { text-decoration: underline; }
 
 /* ----- Расписание недели ----- */
 .week { margin-top: 32px; max-width: 520px; }
