@@ -286,6 +286,8 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .ck-greet h4 { margin: 8px 0 0; font-size: 15px; }
 .ck-greet p { margin: 0; }
 .ck-greet__set { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 24px; }
+.ck-greet__set .ck-f input[type=number] { flex: 0 0 90px; }
+.ck-greet__set .ck-f em { min-width: 0; }
 .ck-users { display: flex; flex-direction: column; gap: 8px; }
 .ck-user { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .ck-user .inp { min-width: 0; width: 100%; padding-top: 7px; padding-bottom: 7px; }
