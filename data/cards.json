@@ -254,8 +254,8 @@
    "createdAt": 1789208396043,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 19,
-   "lastRoll": 1797175589167
+   "rolls": 20,
+   "lastRoll": 1797521320423
   },
   {
    "id": "cmtvdppa81zn7",
@@ -275,8 +275,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 24,
-   "lastRoll": 1797188939459
+   "rolls": 25,
+   "lastRoll": 1797524136332
   },
   {
    "id": "cmtvdppa821z6",
@@ -296,8 +296,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 12,
-   "lastRoll": 1797005731490
+   "rolls": 14,
+   "lastRoll": 1797782118236
   },
   {
    "id": "cmtvdppa822p1",
@@ -317,8 +317,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 24,
-   "lastRoll": 1797353533030
+   "rolls": 25,
+   "lastRoll": 1797522871611
   },
   {
    "id": "cmtvdppa8247e",
@@ -380,8 +380,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 8,
-   "lastRoll": 1796567301295
+   "rolls": 10,
+   "lastRoll": 1797782688505
   },
   {
    "id": "cmtyks9fy1tq0",
@@ -401,8 +401,8 @@
    "createdAt": 1789229058766,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 10,
-   "lastRoll": 1797175938318
+   "rolls": 12,
+   "lastRoll": 1797785444169
   },
   {
    "id": "cmtyks3ch1slp",
@@ -464,8 +464,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 7,
-   "lastRoll": 1796314858641
+   "rolls": 9,
+   "lastRoll": 1797782731970
   },
   {
    "id": "cmtvdppa829z2",
@@ -548,8 +548,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 6,
-   "lastRoll": 1796569992333
+   "rolls": 7,
+   "lastRoll": 1797785125651
   },
   {
    "id": "cmtvdppa82dwc",
@@ -695,8 +695,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 4,
-   "lastRoll": 1794411008393
+   "rolls": 5,
+   "lastRoll": 1797785946937
   },
   {
    "id": "cmtvdppa92k9",
@@ -1031,8 +1031,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789655510480,
    "benchedAt": null,
-   "rolls": 5,
-   "lastRoll": 1796838156528
+   "rolls": 6,
+   "lastRoll": 1797784352322
   },
   {
    "id": "cmtvdppa930vh",
@@ -1262,8 +1262,8 @@
    "createdAt": 1789035783488,
    "activatedAt": 1789035783488,
    "benchedAt": null,
-   "rolls": 0,
-   "lastRoll": null
+   "rolls": 1,
+   "lastRoll": 1797520524424
   },
   {
    "id": "cmtvdppa93c21",
@@ -1619,8 +1619,8 @@
    "createdAt": 1789229452193,
    "activatedAt": 1789229452193,
    "benchedAt": null,
-   "rolls": 22,
-   "lastRoll": 1797354667291
+   "rolls": 24,
+   "lastRoll": 1797784392754
   },
   {
    "id": "cmtyl0ynw245s",
@@ -1661,8 +1661,8 @@
    "createdAt": 1789229486619,
    "activatedAt": 1789229486619,
    "benchedAt": null,
-   "rolls": 8,
-   "lastRoll": 1797174609345
+   "rolls": 9,
+   "lastRoll": 1797522006962
   },
   {
    "id": "cmtyl27dq26f8",
@@ -1808,8 +1808,8 @@
    "createdAt": 1789229680997,
    "activatedAt": 1789229680997,
    "benchedAt": null,
-   "rolls": 9,
-   "lastRoll": 1797004429000
+   "rolls": 10,
+   "lastRoll": 1797525372356
   },
   {
    "id": "cmtyl6hkb2efn",
@@ -1997,8 +1997,8 @@
    "createdAt": 1790506593462,
    "activatedAt": 1790506593462,
    "benchedAt": null,
-   "rolls": 19,
-   "lastRoll": 1797353845977
+   "rolls": 20,
+   "lastRoll": 1797525092012
   },
   {
    "id": "cmujpez8b1tpt",
@@ -2144,8 +2144,8 @@
    "createdAt": 1795027678052,
    "activatedAt": 1795027678052,
    "benchedAt": null,
-   "rolls": 6,
-   "lastRoll": 1796838808581
+   "rolls": 7,
+   "lastRoll": 1797781917319
   },
   {
    "id": "cmwmh51qt1tns",
@@ -2186,8 +2186,8 @@
    "createdAt": 1795620987941,
    "activatedAt": 1795620987941,
    "benchedAt": null,
-   "rolls": 6,
-   "lastRoll": 1797180059647
+   "rolls": 7,
+   "lastRoll": 1797783490603
   },
   {
    "id": "cmx7fq24p1s91",
@@ -2221,7 +2221,7 @@
    "active": true,
    "pinned": false,
    "pausedByGroup": false,
-   "durationSec": 300,
+   "durationSec": 600,
    "mask": "random",
    "tags": [],
    "note": "",
@@ -2242,15 +2242,15 @@
    "active": true,
    "pinned": false,
    "pausedByGroup": false,
-   "durationSec": 300,
+   "durationSec": 600,
    "mask": "mouth",
    "tags": [],
    "note": "",
    "createdAt": 1796306862327,
    "activatedAt": 1796305702043,
    "benchedAt": null,
-   "rolls": 2,
-   "lastRoll": 1797012102498
+   "rolls": 3,
+   "lastRoll": 1797784756236
   },
   {
    "id": "cmx7mqp7y1tpy",
@@ -2263,7 +2263,7 @@
    "active": true,
    "pinned": false,
    "pausedByGroup": false,
-   "durationSec": 300,
+   "durationSec": 600,
    "mask": "tiny",
    "tags": [],
    "note": "",
@@ -2284,7 +2284,7 @@
    "active": true,
    "pinned": false,
    "pausedByGroup": false,
-   "durationSec": 300,
+   "durationSec": 600,
    "mask": "eyes",
    "tags": [],
    "note": "",
@@ -2312,8 +2312,8 @@
    "createdAt": 1796306982971,
    "activatedAt": 1796305702043,
    "benchedAt": null,
-   "rolls": 5,
-   "lastRoll": 1797180383456
+   "rolls": 6,
+   "lastRoll": 1797526184068
   },
   {
    "id": "cmxqpay0ftree",
@@ -2333,11 +2333,255 @@
    "createdAt": 1797460048815,
    "activatedAt": 1797460048815,
    "benchedAt": null,
+   "rolls": 1,
+   "lastRoll": 1797522552075
+  },
+  {
+   "id": "cmxw0o4sf1si2",
+   "text": "С наступающим!",
+   "rarity": "common",
+   "group": null,
+   "kind": "chaos",
+   "target": "streamer",
+   "weight": 1,
+   "active": true,
+   "pinned": false,
+   "pausedByGroup": false,
+   "durationSec": 600,
+   "mask": "snowman",
+   "tags": [],
+   "note": "",
+   "createdAt": 1797781470783,
+   "activatedAt": 1797781470783,
+   "benchedAt": null,
+   "rolls": 1,
+   "lastRoll": 1797781945346
+  },
+  {
+   "id": "cmxw0ools1trd",
+   "text": "С... нАсТуПаЩуйм?!",
+   "rarity": "common",
+   "group": null,
+   "kind": "chaos",
+   "target": "streamer",
+   "weight": 1,
+   "active": true,
+   "pinned": false,
+   "pausedByGroup": false,
+   "durationSec": 600,
+   "mask": "badsnowman",
+   "tags": [],
+   "note": "",
+   "createdAt": 1797781496464,
+   "activatedAt": 1797781496464,
+   "benchedAt": null,
+   "rolls": 0,
+   "lastRoll": null
+  },
+  {
+   "id": "cmy1jb5xj1sh3",
+   "text": "Арт на заказ (да, я умею рисовать!)",
+   "rarity": "common",
+   "group": null,
+   "kind": "chaos",
+   "target": "streamer",
+   "weight": 1,
+   "active": true,
+   "pinned": false,
+   "tags": [],
+   "note": "",
+   "durationSec": 0,
+   "mask": "",
+   "createdAt": 1798115109319,
+   "activatedAt": 1798115109319,
+   "benchedAt": null,
    "rolls": 0,
    "lastRoll": null
   }
  ],
  "history": [
+  {
+   "id": "cmtvdppa92jwk",
+   "text": "Молчанка: мне нельзя говорить 5 минут",
+   "rarity": "rare",
+   "at": 1797785946937,
+   "chance": 1.4545454545454546
+  },
+  {
+   "id": "cmtyks9fy1tq0",
+   "text": "не материться",
+   "rarity": "uncommon",
+   "at": 1797785444169,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmtvdppa82cve",
+   "text": "Говорить о себе в третьем лице",
+   "rarity": "uncommon",
+   "at": 1797785125651,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmx7mq5mf1spt",
+   "text": "Большеротик пришёл!",
+   "rarity": "common",
+   "at": 1797784756236,
+   "chance": 2.5
+  },
+  {
+   "id": "cmtyl0p0h23x1",
+   "text": "Пустышка: ничего не происходит, но все 30 секунд делаем вид, что выпало что-то грандиозное",
+   "rarity": "common",
+   "at": 1797784392754,
+   "chance": 2.5
+  },
+  {
+   "id": "cmtvdppa92zwp",
+   "text": "3 минуты не использовать способности",
+   "rarity": "rare",
+   "at": 1797784352322,
+   "chance": 1.4545454545454546
+  },
+  {
+   "id": "cmwwadhk51sah",
+   "text": "ГАЛЯ ОТМЕНА! \n(отмена всех изменений)",
+   "rarity": "common",
+   "at": 1797783490603,
+   "chance": 2.5
+  },
+  {
+   "id": "cmtvdppa828zi",
+   "text": "Добавлять «сенпай» к нику победителя",
+   "rarity": "uncommon",
+   "at": 1797782731970,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmtvdppa826fe",
+   "text": "Титул",
+   "rarity": "uncommon",
+   "at": 1797782688505,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmtvdppa821z6",
+   "text": "3 минуты житель Майнкрафта",
+   "rarity": "common",
+   "at": 1797782118236,
+   "chance": 2.5
+  },
+  {
+   "id": "cmxw0o4sf1si2",
+   "text": "С наступающим!",
+   "rarity": "common",
+   "at": 1797781945346,
+   "chance": 2.5
+  },
+  {
+   "id": "cmwmh4spw1snt",
+   "text": "10 наханок",
+   "rarity": "common",
+   "at": 1797781917319,
+   "chance": 2.5
+  },
+  {
+   "id": "cmtyl0p0h23x1",
+   "text": "Пустышка: ничего не происходит, но все 30 секунд делаем вид, что выпало что-то грандиозное",
+   "rarity": "common",
+   "at": 1797526580074,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmx7msqpn1sz7",
+   "text": "МАЙНКРАФТ ЭТО ЖИЗНЬ",
+   "rarity": "common",
+   "at": 1797526184068,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmtvdppa826fe",
+   "text": "Титул",
+   "rarity": "uncommon",
+   "at": 1797525673702,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmtyl5lk52d2y",
+   "text": "Титул позора: до конца стрима обращаюсь к победителю «Ваше Ничтожество»",
+   "rarity": "epic",
+   "at": 1797525372356,
+   "chance": 0.7777777777777778
+  },
+  {
+   "id": "cmujpe9iu1spk",
+   "text": "5 минут \"Ня!\"",
+   "rarity": "common",
+   "at": 1797525092012,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmtvdppa81zn7",
+   "text": "Сменить название стрима",
+   "rarity": "common",
+   "at": 1797524136332,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmtvdppa821z6",
+   "text": "3 минуты житель Майнкрафта",
+   "rarity": "common",
+   "at": 1797523723413,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmtvdppa828zi",
+   "text": "Добавлять «сенпай» к нику победителя",
+   "rarity": "uncommon",
+   "at": 1797523170997,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmtvdppa822p1",
+   "text": "Мут на выбор кому-то на 60 секунд",
+   "rarity": "common",
+   "at": 1797522871611,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmxqpay0ftree",
+   "text": "Повесить свой шарик на ёлку",
+   "rarity": "common",
+   "at": 1797522552075,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmtyl1fkr25qj",
+   "text": "«Спасибо за подписку» на следующие 10 сообщений, независимо от содержания",
+   "rarity": "uncommon",
+   "at": 1797522006962,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmtyks9fy1tq0",
+   "text": "не материться",
+   "rarity": "uncommon",
+   "at": 1797521615162,
+   "chance": 1.7857142857142856
+  },
+  {
+   "id": "cmty8hdzf1s6z",
+   "text": "мут на 60 секунд",
+   "rarity": "common",
+   "at": 1797521320423,
+   "chance": 2.7777777777777777
+  },
+  {
+   "id": "cmtvdppa93bcx",
+   "text": "Мут до конца стрима",
+   "rarity": "artifact",
+   "at": 1797520524424,
+   "chance": 0.08333333333333333
+  },
   {
    "id": "cmtyl0p0h23x1",
    "text": "Пустышка: ничего не происходит, но все 30 секунд делаем вид, что выпало что-то грандиозное",
@@ -2855,188 +3099,6 @@
    "rarity": "common",
    "at": 1796576412097,
    "chance": 3.571428571428571
-  },
-  {
-   "id": "cmx7mq5mf1spt",
-   "text": "Большеротик пришёл!",
-   "rarity": "uncommon",
-   "at": 1796573537273,
-   "chance": 1.4705882352941175
-  },
-  {
-   "id": "cmujpe9iu1spk",
-   "text": "5 минут \"Ня!\"",
-   "rarity": "common",
-   "at": 1796573284096,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmtvdppa822p1",
-   "text": "Мут на выбор кому-то на 60 секунд",
-   "rarity": "common",
-   "at": 1796571347005,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmtvdppa81wz9",
-   "text": "1 минуту покер-фейс",
-   "rarity": "common",
-   "at": 1796570806937,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmtvdppa82cve",
-   "text": "Говорить о себе в третьем лице",
-   "rarity": "uncommon",
-   "at": 1796569992333,
-   "chance": 1.4705882352941175
-  },
-  {
-   "id": "cmtvdppa92va2",
-   "text": "5 минут играть одной рукой",
-   "rarity": "rare",
-   "at": 1796569515033,
-   "chance": 1.4545454545454546
-  },
-  {
-   "id": "cmtvdppa81zn7",
-   "text": "Сменить название стрима",
-   "rarity": "common",
-   "at": 1796569189943,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmwmh4spw1snt",
-   "text": "10 наханок",
-   "rarity": "common",
-   "at": 1796568905562,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmujpe9iu1spk",
-   "text": "5 минут \"Ня!\"",
-   "rarity": "common",
-   "at": 1796568095288,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmtvdppa8247e",
-   "text": "1 минуту зло смеяться после каждой фразы",
-   "rarity": "common",
-   "at": 1796567868270,
-   "chance": 3.571428571428571
-  },
-  {
-   "id": "cmtvdppa826fe",
-   "text": "Титул",
-   "rarity": "uncommon",
-   "at": 1796567301295,
-   "chance": 1.3157894736842104
-  },
-  {
-   "id": "cmtvdppa822p1",
-   "text": "Мут на выбор кому-то на 60 секунд",
-   "rarity": "common",
-   "at": 1796567087083,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmwwadhk51sah",
-   "text": "ГАЛЯ ОТМЕНА! \n(отмена всех изменений)",
-   "rarity": "common",
-   "at": 1796567039262,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmtyks9fy1tq0",
-   "text": "не материться",
-   "rarity": "uncommon",
-   "at": 1796566518906,
-   "chance": 1.3157894736842104
-  },
-  {
-   "id": "cmtvdppa81sg",
-   "text": "Говорить на английском 3 минуты",
-   "rarity": "common",
-   "at": 1796566470277,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmtyl98sn2jwf",
-   "text": "Двойной удар: крутим ещё раз, результат ×2 (время, количество)",
-   "rarity": "epic",
-   "at": 1796566451018,
-   "chance": 0.7000000000000002
-  },
-  {
-   "id": "cmtyl4hfm2al0",
-   "text": "Emote-only на 5 минут для всего чата",
-   "rarity": "rare",
-   "at": 1796410981615,
-   "chance": 1.0666666666666667
-  },
-  {
-   "id": "cmx7mqp7y1tpy",
-   "text": "СКУКОЖЕН!",
-   "rarity": "uncommon",
-   "at": 1796410510901,
-   "chance": 1.3157894736842104
-  },
-  {
-   "id": "cmtvdppa81tkp",
-   "text": "Говорить на иврите 3 минуты",
-   "rarity": "common",
-   "at": 1796408074405,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmtvdppa81wz9",
-   "text": "1 минуту покер-фейс",
-   "rarity": "common",
-   "at": 1796406730336,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmx7mqyag1uqi",
-   "text": "Я ВСЁ ВИЖУ",
-   "rarity": "uncommon",
-   "at": 1796405847148,
-   "chance": 1.3157894736842104
-  },
-  {
-   "id": "cmtyl0p0h23x1",
-   "text": "Пустышка: ничего не происходит, но все 30 секунд делаем вид, что выпало что-то грандиозное",
-   "rarity": "common",
-   "at": 1796405766162,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmtvdppa92zwp",
-   "text": "3 минуты не использовать способности",
-   "rarity": "rare",
-   "at": 1796404900807,
-   "chance": 1.0666666666666667
-  },
-  {
-   "id": "cmtyl78qa2g8l",
-   "text": "Кнопка СТОП: 1 раз за стрим победитель пишет «СТОП» — я замираю на минуту",
-   "rarity": "epic",
-   "at": 1796404111374,
-   "chance": 0.7000000000000002
-  },
-  {
-   "id": "cmtvdppa81vln",
-   "text": "1 минуту хвалить любую фигню",
-   "rarity": "common",
-   "at": 1796403567729,
-   "chance": 2.272727272727273
-  },
-  {
-   "id": "cmtvdppa81zn7",
-   "text": "Сменить название стрима",
-   "rarity": "common",
-   "at": 1796401726743,
-   "chance": 2.272727272727273
   }
  ],
  "settings": {
@@ -3044,9 +3106,9 @@
   "modHideMin": 60
  },
  "cycle": {
-  "day": "2026-12-17",
+  "day": "2026-12-24",
   "ids": []
  },
  "lastBackup": null,
- "savedAt": 1797460200575
+ "savedAt": 1798115119686
 }
