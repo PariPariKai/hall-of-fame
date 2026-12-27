@@ -2381,8 +2381,8 @@ function trPanel() {
   const s = treeDraft().settings;
   const rows = TreeKit.priceRows(s);
   const W = 320, rowH = 50, gap = 8;
-  const mix = s.priceDay > 0 && s.priceHour > 0; // строка «цены складываются»
-  const H = 214 + rows.length * (rowH + gap) + (mix ? 84 : 64);
+  const how = String(s.panelHow || '').trim();
+  const H = 214 + rows.length * (rowH + gap) + (how ? 28 : -4); // без строки «как заказать» карточка кончается сразу под ценами
   cv.width = W * 2; cv.height = H * 2;
   cv.style.aspectRatio = `${W} / ${H}`;
   const c = cv.getContext('2d');
@@ -2462,10 +2462,7 @@ function trPanel() {
   // как заказать
   c.textAlign = 'center';
   c.fillStyle = '#fff'; c.font = F(600, 13.5);
-  c.fillText(s.panelHow || '', W / 2, y + 18, W - 24);
-  c.fillStyle = 'rgba(255,255,255,0.5)'; c.font = F(400, 11.5);
-  if (mix) { c.fillText(`Цены складываются: ${s.priceDay + s.priceHour * 3} ₽ = день и 3 часа`, W / 2, y + 38); y += 19; }
-  c.fillText('Срок вышел, шарик падает и разбивается', W / 2, y + 38);
+  c.fillText(how, W / 2, y + 18, W - 24);
   c.restore();
   rr(1, 1, W - 2, H - 2, 16);
   c.strokeStyle = 'rgba(250,199,117,0.35)'; c.lineWidth = 1.2; c.stroke();
