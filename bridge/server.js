@@ -244,9 +244,22 @@ async function daApi(pathname, options = {}, retried = false) {
   if (!res.ok) throw new Error(`DonationAlerts API ${pathname}: HTTP ${res.status}`);
   return res.json();
 }
+// amount_in_user_currency — сумма в валюте аккаунта DonationAlerts (у стримера это доллары), а не в рублях.
+// Рублёвый донат берём как есть. Остальные переводим по курсу из последнего рублёвого доната:
+// в нём есть обе суммы, поэтому сторонний сервис курсов не нужен.
+function daLearnRate(d) {
+  const rub = Number(d.amount), own = Number(d.amount_in_user_currency);
+  if (d.currency === 'RUB' && rub > 0 && own > 0) state.daRubRate = rub / own;
+}
 function daMap(d) {
-  const rub = d.amount_in_user_currency ?? (d.currency === 'RUB' ? d.amount : NaN);
+  daLearnRate(d);
+  const rub = d.currency === 'RUB' ? Number(d.amount) : Number(d.amount_in_user_currency) * state.daRubRate;
   return {id: d.id, username: d.username, message: d.message, rub, isTest: false};
+}
+// Список приходит от новых к старым, разбираем по порядку. Курса ещё нет — сначала узнаём его из всего списка
+function daMapList(list) {
+  if (!state.daRubRate) list.slice().reverse().forEach(daLearnRate);
+  return list.slice().reverse().map(daMap);
 }
 function daStop() {
   da.gen++;
@@ -277,7 +290,7 @@ async function daConnect() {
     const user = (await daApi('/api/v1/user/oauth')).data;
     if (gen !== da.gen) return;
     const list = (await daApi('/api/v1/alerts/donations')).data || [];
-    catchUp('da', list.map(daMap).reverse());
+    catchUp('da', daMapList(list));
     const channel = `$alerts:donation_${user.id}`;
     const ws = new WebSocket('wss://centrifugo.donationalerts.com/connection/websocket');
     da.ws = ws;
@@ -331,7 +344,7 @@ setInterval(async () => {
   daPolling = true;
   try {
     const list = (await daApi('/api/v1/alerts/donations')).data || [];
-    catchUp('da', list.map(daMap).reverse());
+    catchUp('da', daMapList(list));
     daPollOkAt = Date.now();
     if (status.da.state !== 'online') {
       status.da = {state: 'connecting', text: DA_FALLBACK_TEXT};
