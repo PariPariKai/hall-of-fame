@@ -183,7 +183,7 @@
   const priceRows = s => [
     s.priceHour > 0 && { name: '1 час', price: s.priceHour },
     s.priceDay > 0 && { name: '1 день', note: 'целый стрим', price: s.priceDay },
-    s.priceSeason > 0 && { name: seasonName(s), note: 'выгоднее всего', price: s.priceSeason, best: true },
+    s.priceSeason > 0 && { name: seasonName(s), price: s.priceSeason, best: true },
   ].filter(Boolean);
 
   // Места шариков: у шарика своё место (slot), чтобы при падении соседа никто не перескакивал.
