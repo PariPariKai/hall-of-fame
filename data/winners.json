@@ -1,8 +1,8 @@
 {
   "columns": ["nick","prize","chance","rank","quote","date","unique","prize_image_url","id"],
   "items": [
-    {"nick":"0_pelmeshka_0","prize":"Спец-стрим по желанию","chance":"","rank":"artifact","quote":"Будем играть в БУНКЕР!","date":"26.04.2026","unique":"","prize_image_url":"","id":"f56b4c5d"},
-    {"nick":"0_pelmeshka_0","prize":"Cпец-стрим по желанию","chance":"","rank":"artifact","quote":"спец стрим будет по Species: Unknown","date":"26.04.2026","unique":"","prize_image_url":"","id":"6ef6fbe8"},
+    {"nick":"0_pelmechka_0","prize":"Спец-стрим по желанию","chance":"","rank":"artifact","quote":"Будем играть в БУНКЕР!","date":"26.04.2026","unique":"","prize_image_url":"","id":"f56b4c5d"},
+    {"nick":"0_pelmechka_0","prize":"Cпец-стрим по желанию","chance":"","rank":"artifact","quote":"спец стрим будет по Species: Unknown","date":"26.04.2026","unique":"","prize_image_url":"","id":"6ef6fbe8"},
     {"nick":"AnyaLan","prize":"Добавить постоянный элемент на стрим","chance":"","rank":"artifact","quote":"Очень напряженно думает","date":"05.05.2026","unique":"","prize_image_url":"","id":"f86f5009"},
     {"nick":"AnyaLan","prize":"Стримить 18+ игру на Бусти","chance":"","rank":"artifact","quote":"Очень напряженно думает","date":"05.05.2026","unique":"","prize_image_url":"","id":"909d825d"},
     {"nick":"AnyaLan","prize":"Стримить 18+ игру на Бусти","chance":"","rank":"artifact","quote":"Очень напряженно думает","date":"31.05.2026","unique":"","prize_image_url":"","id":"33ee4370"},
