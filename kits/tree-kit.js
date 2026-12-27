@@ -111,7 +111,7 @@
       { k: 'priceHour', label: 'Час', type: 'num', unit: '₽' },
       { k: 'priceDay', label: 'День', type: 'num', unit: '₽', hint: 'целый стрим' },
       { k: 'priceSeason', label: 'До конца', type: 'num', unit: '₽', hint: '0 = нет' },
-      { k: 'seasonEnd', label: 'Конец сезона', type: 'date', hint: 'пусто = 31 декабря' },
+      { k: 'seasonEnd', label: 'Конец сезона', type: 'date', hint: 'падают в полночь, пусто = 1 января' },
     ] },
   ];
 
@@ -149,16 +149,16 @@
   }
   // ===== Цены: донат → сколько висит шарик =====
   // Сначала целые дни (priceDay), остаток часами (priceHour). priceSeason и больше — до конца сезона.
-  // Конец сезона — seasonEnd (последний день, YYYY-MM-DD), пусто — до конца года. Дольше конца сезона не висит.
+  // Конец сезона — seasonEnd (YYYY-MM-DD, шарики падают в полночь в начале этого дня), пусто — 1 января. Дольше конца сезона не висит.
   const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
   const seasonDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((s && s.seasonEnd) || '').trim()); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
-  function seasonEnd(s, now) { // мс: полночь после последнего дня
+  function seasonEnd(s, now) { // мс: полночь в начале дня seasonEnd
     const d = seasonDate(s);
-    return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() : new Date(new Date(now || Date.now()).getFullYear() + 1, 0, 1).getTime();
+    return d ? d.getTime() : new Date(new Date(now || Date.now()).getFullYear() + 1, 0, 1).getTime();
   }
   function seasonName(s) {
     const d = seasonDate(s);
-    return !d || (d.getMonth() === 11 && d.getDate() === 31) ? 'До конца года' : 'До ' + d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    return !d || (d.getMonth() === 0 && d.getDate() === 1) ? 'До конца года' : 'До ' + d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
   }
   function durText(ms) { // «1 день 3 ч», «6 ч», «2 дня»
     const h = Math.round(ms / 3600e3), d = Math.floor(h / 24), r = h % 24;
