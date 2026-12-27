@@ -130,11 +130,10 @@ function fieldHTML(f, v) {
         <label class="field">${lab}<input class="inp" type="url"${name} value="${esc(v)}"${ph}></label></div>`;
     default: {
       const type = f.type === 'number' ? 'number' : f.type === 'url' ? 'url' : 'text';
-      const extra = (f.type === 'number' ? ` step="${f.step || 'any'}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}` : '') +
-        (f.type === 'nick' ? ' list="nicks" autocomplete="off"' : f.suggest ? ` list="dl-${f.k}" autocomplete="off"` : '');
       // suggest — подсказки из списка, но можно вписать и своё
-      const dl = f.suggest ? `<datalist id="dl-${f.k}">${f.suggest().map(s => `<option value="${esc(s)}">`).join('')}</datalist>` : '';
-      return `<label class="field"${style}>${lab}<input class="inp" type="${type}"${name} value="${esc(v)}"${ph}${req}${extra}>${dl}</label>`;
+      const extra = (f.type === 'number' ? ` step="${f.step || 'any'}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}` : '') +
+        (f.type === 'nick' ? ' data-sug="nicks" autocomplete="off"' : f.suggest ? ` data-sug="${esc(JSON.stringify(f.suggest()))}" autocomplete="off"` : '');
+      return `<label class="field"${style}>${lab}<input class="inp" type="${type}"${name} value="${esc(v)}"${ph}${req}${extra}></label>`;
     }
   }
 }
@@ -568,7 +567,7 @@ function painPanel(sec, box) {
           <button type="button" class="btn btn--solid" id="pl-e-save">Применить</button>
         </div>
         <div class="quick" style="margin-top:12px">
-          <label class="field"><span>Ник</span><input class="inp" id="pl-d-nick" list="nicks" autocomplete="off" placeholder="Вручную"></label>
+          <label class="field"><span>Ник</span><input class="inp" id="pl-d-nick" data-sug="nicks" autocomplete="off" placeholder="Вручную"></label>
           <label class="field"><span>Сумма, ₽</span><input class="inp" id="pl-d-sum" type="number" min="1"></label>
           <label class="field"><span>Куда</span><select class="inp" id="pl-d-tag"><option value="pain">Копилка боли</option><option value="time">Копилка времени</option></select></label>
           <button type="button" class="btn btn--solid" id="pl-d-add">${icon('plus')}Добавить донат</button>
@@ -696,7 +695,7 @@ function ticketsPanel(sec, box) {
   $('panel-title').innerHTML = icon('ticket') + 'Выдать билет';
   const total = items('tickets').reduce((a, it) => a + (parseInt(it.silver, 10) || 0) + (parseInt(it.gold, 10) || 0), 0);
   box.innerHTML = `<div class="quick">
-      <label class="field"><span>Ник зрителя</span><input class="inp" id="t-nick" list="nicks" autocomplete="off" placeholder="Начни вводить ник..."></label>
+      <label class="field"><span>Ник зрителя</span><input class="inp" id="t-nick" data-sug="nicks" autocomplete="off" placeholder="Начни вводить ник..."></label>
       <button type="button" class="btn" data-give="silver">${icon('plus')}Серебряный</button>
       <button type="button" class="btn" data-give="gold">${icon('plus')}Золотой</button>
       <button type="button" class="btn btn--danger" id="t-reset"${total ? '' : ' disabled'}>${icon('x')}Обнулить все</button>
@@ -787,8 +786,8 @@ function renamePanel(sec, box) {
   $('panel-title').innerHTML = icon('pencil') + 'Сменить ник';
   const keep = id => esc((box.querySelector('#rn-' + id) || {}).value || ''); // панель перерисовывается при поиске — не теряем введённое
   box.innerHTML = `<div class="quick">
-      <label class="field"><span>Старый ник</span><input class="inp" id="rn-from" list="nicks" autocomplete="off" value="${keep('from')}" placeholder="Как записан сейчас"></label>
-      <label class="field"><span>Новый ник</span><input class="inp" id="rn-to" list="nicks" autocomplete="off" value="${keep('to')}" placeholder="Как теперь на Twitch"></label>
+      <label class="field"><span>Старый ник</span><input class="inp" id="rn-from" data-sug="nicks" autocomplete="off" value="${keep('from')}" placeholder="Как записан сейчас"></label>
+      <label class="field"><span>Новый ник</span><input class="inp" id="rn-to" data-sug="nicks" autocomplete="off" value="${keep('to')}" placeholder="Как теперь на Twitch"></label>
       <button type="button" class="btn btn--solid" id="rn-go">${icon('check')}Переименовать везде</button>
     </div>
     <p class="hint-inline" style="margin-top:10px">Заказы, победы, билеты, приговоры и карточка зрителя переедут на новый ник. Если новый ник уже есть, всё сольётся в одного. Регистр букв не важен.</p>`;
@@ -1329,9 +1328,9 @@ function ckGreet() {
       }).join('')}</div>
       <div class="ck-ev__vars">Можно вставить: {nick}, у сабов ещё {n} (сколько месяцев)</div>
       <h4>Личные фразы и звуки</h4>
-      <p class="hint-inline">Впиши ник, фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Длинный звук оборвётся вместе с плашкой, громкость выровняется сама.</p>
+      <p class="hint-inline">Выбери зрителя из списка или впиши любой ник, потом фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Длинный звук оборвётся вместе с плашкой, громкость выровняется сама.</p>
       <div class="ck-users">${g.users.map((u, i) => `<div class="ck-user">
-        <input class="inp" data-gu="${i}" data-k="nick" value="${esc(u.nick)}" placeholder="Ник на Twitch" aria-label="Ник">
+        <input class="inp" data-gu="${i}" data-k="nick" data-sug="nicks" autocomplete="off" value="${esc(u.nick)}" placeholder="Ник на Twitch" aria-label="Ник">
         <input class="inp" data-gu="${i}" data-k="phrase" value="${esc(u.phrase)}" placeholder="Барин прибыл" maxlength="80" aria-label="Фраза">
         <select class="inp" data-gu="${i}" data-k="sound" aria-label="Звук"><option value="">Как у роли</option>${ckSndOpts(u.sound)}</select>
         <button type="button" class="chip" data-gu-test="${i}">${icon('play')}Тест</button>
@@ -2201,7 +2200,7 @@ function treePanel(sec, box) {
   if (!box.querySelector('#tr-root')) {
     box.innerHTML = `<div id="tr-root">
       <div class="tr-add">
-        <label class="field" style="flex:1 1 200px"><span>Ник</span><input class="inp" id="tr-nick" list="nicks" placeholder="ник зрителя" autocomplete="off"></label>
+        <label class="field" style="flex:1 1 200px"><span>Ник</span><input class="inp" id="tr-nick" data-sug="nicks" placeholder="ник зрителя" autocomplete="off"></label>
         <label class="field" style="flex:0 1 210px"><span>За что</span><select class="inp" id="tr-reason">${TreeKit.REASONS.map(([id, t]) => `<option value="${id}">${esc(t)}</option>`).join('')}</select></label>
         <label class="field" style="flex:0 1 120px"><span>Донат, ₽</span><input class="inp" id="tr-sum" type="number" min="0" step="1" inputmode="numeric" placeholder="сумма"></label>
         <label class="field" style="flex:0 1 150px"><span>Сколько висит</span><select class="inp" id="tr-dur">${TreeKit.DURATIONS.map(([ms, t]) =>
@@ -2260,7 +2259,6 @@ function treePanel(sec, box) {
   }
   if (!tr.synced) { tr.synced = true; trPush(); } // мост мог пропустить правки с другого устройства
   trBridgeStat();
-  $('nicks').innerHTML = items('viewers').map(v => v.nick).filter(Boolean).sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join('');
   tr.root.querySelector('.ck-dirty').hidden = !tr.dirty;
   trColors();
   trForm();
@@ -2848,10 +2846,16 @@ function render() {
       <div class="item__rating">${esc(r.aux || '')}</div>
       <div class="item__date">${r.date || ''}</div></li>`;
   }).join('') || '<li class="empty-state" style="padding:20px">Ничего не нашлось</li>';
-  const nicks = new Set(items('viewers').map(v => v.nick).concat(all.map(it => it.nick)).filter(Boolean));
-  $('nicks').innerHTML = [...nicks].sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join('');
 }
 const view = () => views[current.id];
+// Подсказки под полями (suggest-list.js): зрители из базы плюс ники из открытого раздела
+SugList(el => {
+  if (el.dataset.sug !== 'nicks') return JSON.parse(el.dataset.sug).map(text => ({ text }));
+  const nicks = new Set(items('viewers').concat(current.form ? [] : items(current.id)).map(x => x.nick).filter(Boolean));
+  // в «Личных фразах» чата не предлагаем тех, кто уже добавлен
+  if (el.dataset.gu) chatDraft().greet.users.forEach((u, i) => { if (String(i) !== el.dataset.gu) nicks.forEach(n => { if (low(n) === ChatKit.login(u.nick)) nicks.delete(n); }); });
+  return [...nicks].sort((a, b) => a.localeCompare(b)).map(text => ({ text, img: avatarOf(text), letter: true }));
+});
 $('f-status').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { view().filter = b.dataset.v; render(); } });
 $('f-sort').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { view().sort = b.dataset.v; render(); } });
 $('q').addEventListener('input', e => { view().q = e.target.value; render(); });

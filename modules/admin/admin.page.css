@@ -47,6 +47,21 @@ a.chip { text-decoration: none; }
 .pick__list .pick__none { color: var(--dim); cursor: default; }
 .pick__list .pick__none:hover { background: none; }
 
+/* Подсказки под полем: зрители и вкладки шаблонов (suggest-list.js) */
+.sug {
+  position: fixed; inset: auto; margin: 0; z-index: 300; overflow: auto; overscroll-behavior: contain; padding: 5px; color: var(--text);
+  background: #171c2c; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+  scrollbar-width: thin; scrollbar-color: rgba(var(--gold-rgb),0.4) transparent;
+}
+.sug__row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.sug__row:hover, .sug__row.is-hl { background: rgba(var(--gold-rgb),0.12); }
+.sug__row.is-cur { color: var(--gold); }
+.sug__row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sug__row img, .sug__row i {
+  width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,0.08);
+  display: grid; place-items: center; font: 600 11px var(--font); color: var(--dim); text-transform: uppercase;
+}
+
 /* ---------- список ---------- */
 .list-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .list-tools .search { width: 300px; }
