@@ -746,9 +746,14 @@
     "movies|одиссея": {
       "list": "movies",
       "title": "Одиссея",
-      "checked": "2026-12-25T22:52:46.784Z",
-      "found": false,
-      "year": 2014
+      "checked": "2026-12-27T17:27:30.058Z",
+      "found": true,
+      "fromUrl": "558075",
+      "year": 2016,
+      "kp": "558075",
+      "url": "https://www.kinopoisk.ru/film/558075/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/5ec46431-2576-4244-8e0f-ef942575df59/600x900",
+      "source": "kinopoisk"
     },
     "movies|барби: мечты большого города": {
       "list": "movies",
