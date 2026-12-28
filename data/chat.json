@@ -21,6 +21,7 @@
     {"id":"gr-mod","kind":"greetRole","role":"mod","on":true,"cap":"Модер на посту","phrase":"Все резко сели ровно","msg":true,"color":"#4BE08A","sound":"fanfare","vol":100,"dur":7,"confetti":true},
     {"id":"gu-0_pelmechka_0","kind":"greetUser","nick":"0_pelmechka_0","phrase":"поглотителница пельмешек пришла!","sound":"sounds/chat/pelmen.mp3","vol":100},
     {"id":"gu-monosulfide","kind":"greetUser","nick":"monosulfide","phrase":"чё говоришь?","sound":"sounds/chat/no-this-is-patrick.mp3","vol":100},
-    {"id":"gu-azamatuk11","kind":"greetUser","nick":"azamatuk11","phrase":"монгольский глас:","sound":"sounds/chat/y2mate_xye2ub8.mp3","vol":100}
+    {"id":"gu-azamatuk11","kind":"greetUser","nick":"azamatuk11","phrase":"монгольский глас:","sound":"sounds/chat/y2mate_xye2ub8.mp3","vol":100},
+    {"id":"gu-noisy_moth","kind":"greetUser","nick":"noisy_moth","phrase":"с пылью влетела в чат","sound":"sounds/chat/hub-intro-sound.mp3","vol":100}
   ]
 }
