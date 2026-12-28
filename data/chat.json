@@ -25,6 +25,7 @@
     {"id":"gu-noisy_moth","kind":"greetUser","nick":"noisy_moth","phrase":"с пылью влетела в чат","sound":"sounds/chat/hub-intro-sound.mp3","vol":100},
     {"id":"gu-rebel_dragons","kind":"greetUser","nick":"rebel_dragons","phrase":"страшна, вырубай","sound":"sounds/chat/horrormememusic.mp3","vol":100},
     {"id":"gu-parabellumltd","kind":"greetUser","nick":"parabellumltd","phrase":"дэбэдэшиццццца!","sound":"sounds/chat/dexter-meme.mp3","vol":100},
-    {"id":"gu-midnlghtcat","kind":"greetUser","nick":"midnlghtcat","phrase":"кошка мяукнула следующее:","sound":"sounds/chat/kto-pchelok-uvazhaet.mp3","vol":100}
+    {"id":"gu-midnlghtcat","kind":"greetUser","nick":"midnlghtcat","phrase":"кошка мяукнула следующее:","sound":"sounds/chat/snezhinka-upala-mne-na-iaichko.mp3","vol":100},
+    {"id":"gu-kathran","kind":"greetUser","nick":"kathran","phrase":"проснулся таки","sound":"sounds/chat/kto-pchelok-uvazhaet.mp3","vol":100}
   ]
 }
