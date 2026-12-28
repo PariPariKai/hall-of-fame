@@ -351,7 +351,7 @@ function onEvent(id, base, n, extra) {
   }
   if (S.alerts && ev.alert && !(extra && extra.greeted) && alertMine()) {
     const hv = { msg: base.html || '' };
-    queueAlert({ anim: ev.anim, color: ev.color, sound: ev.sound, dur: ev.dur,
+    queueAlert({ anim: ev.anim, color: ev.color, sound: ev.sound, vol: ev.vol, dur: ev.dur,
       text: fillHTML(ev.text, vars, hv), sub: fillHTML(ev.sub, vars, hv), plainText: ChatKit.fill(ev.text, vars) });
   }
 }
@@ -435,7 +435,7 @@ function nextAlert() {
   if (a.greet) {
     const c = cur = { a, el: greetEl(a) };
     greetsBox.appendChild(c.el);
-    c.stop = greetSound(a.sound, durMs / 1000);
+    c.stop = greetSound(a.sound, durMs / 1000, a.vol);
     c.t = setTimeout(() => endAlert(c), durMs);
     return;
   }
@@ -456,7 +456,7 @@ function nextAlert() {
     el.innerHTML = `<div class="al__rays"></div>${sparks}<div class="al__text">${a.text}</div>${sub}`;
   }
   alertsBox.appendChild(el);
-  sound(a.sound);
+  sound(a.sound, a.vol);
   const c = cur = { a, el };
   c.t = setTimeout(() => endAlert(c), durMs);
 }
@@ -537,7 +537,7 @@ function greetMake(role, m, tags, user) {
   const prio = user ? 2 : ChatKit.GREET_ROLE[role].prio;
   return { greet: true, role, prio, ttl: prio ? 0 : 60000, login: m.login, id: m.id, nick: m.nick, nickColor: m.color,
     cap: ChatKit.fill(r.cap, vars), phrase: ChatKit.fill((user && user.phrase) || r.phrase, vars), html: clean ? m.html : '',
-    color: r.color, sound: (user && user.sound) || r.sound, dur: r.dur, confetti: r.confetti };
+    color: r.color, sound: (user && user.sound) || r.sound, vol: user && user.sound ? user.vol : r.vol, dur: r.dur, confetti: r.confetti };
 }
 // true — плашка показана (или ждёт очереди)
 function greet(tags, login, text, m) {
@@ -615,9 +615,10 @@ function greetBuf(url) {
   }
   return greetBufs.get(url);
 }
-function greetSound(kind, sec) {
-  if (!kind || !kind.includes('/')) { sound(kind); return null; }
-  if (!(S.volume > 0)) return null;
+function greetSound(kind, sec, vol) {
+  if (!kind || !kind.includes('/')) { sound(kind, vol); return null; }
+  const loud = loudness(vol);
+  if (!(loud > 0)) return null;
   let stopped = false, node = null, g = null;
   const fade = (at, len) => { g.gain.cancelScheduledValues(at); g.gain.setValueAtTime(g._v, at); g.gain.linearRampToValueAtTime(0, at + len); node.stop(at + len + 0.05); };
   try {
@@ -630,9 +631,9 @@ function greetSound(kind, sec) {
       node = actx.createBufferSource();
       node.buffer = buf;
       g = actx.createGain();
-      g._v = gain * S.volume / 100;
+      g._v = gain * loud;
       g.gain.value = g._v;
-      node.connect(g); g.connect(actx.destination);
+      node.connect(g); g.connect(soundOut());
       node.start();
       if (buf.duration > left) fade(actx.currentTime + left - 0.4, 0.4);
     }).catch(e => console.warn('Звук приветствия не сыграл', e));
@@ -650,12 +651,35 @@ function soundFile(path) {
   if (!a) { a = new Audio(url); a.preload = 'auto'; audioCache.set(url, a); }
   return a;
 }
-function sound(kind) {
-  if (!kind || kind === 'off' || !(S.volume > 0)) return;
+// Громкость оверлея × громкость самого звука (vol, 0–200 %)
+const loudness = vol => S.volume / 100 * (vol == null ? 100 : Math.max(0, Math.min(200, vol))) / 100;
+// Выход с ограничителем: звук, поднятый выше 100 %, не хрипит
+let limiter = null;
+function soundOut() {
+  if (!limiter) {
+    limiter = actx.createDynamicsCompressor();
+    limiter.threshold.value = -2; limiter.knee.value = 0; limiter.ratio.value = 20;
+    limiter.attack.value = 0.002; limiter.release.value = 0.1;
+    const trim = actx.createGain();
+    trim.gain.value = 0.88; // браузер сам добавляет компрессору около 1 дБ, возвращаем как было
+    limiter.connect(trim); trim.connect(actx.destination);
+  }
+  return limiter;
+}
+function sound(kind, vol) {
+  const loud = loudness(vol);
+  if (!kind || kind === 'off' || !(loud > 0)) return;
   if (kind.includes('/')) {
     try {
       const a = soundFile(kind).cloneNode();
-      a.volume = Math.min(1, S.volume / 100);
+      a.volume = Math.min(1, loud);
+      if (loud > 1) { // громче 100 % сам Audio не умеет — через усилитель
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === 'suspended') actx.resume();
+        const g = actx.createGain();
+        g.gain.value = loud;
+        actx.createMediaElementSource(a).connect(g); g.connect(soundOut());
+      }
       a.play().catch(() => {});
     } catch (e) { /* без звука */ }
     return;
@@ -665,8 +689,8 @@ function sound(kind) {
     if (actx.state === 'suspended') actx.resume();
     const t = actx.currentTime + 0.02;
     const master = actx.createGain();
-    master.gain.value = S.volume / 100 * 0.5;
-    master.connect(actx.destination);
+    master.gain.value = loud * 0.5;
+    master.connect(soundOut());
     const note = (f, at, len, type, g, f2) => {
       const o = actx.createOscillator(), gn = actx.createGain();
       o.type = type || 'sine';

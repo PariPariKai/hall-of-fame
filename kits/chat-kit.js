@@ -44,25 +44,25 @@
   // События. Переменные в текстах: {nick} {n} {msg} {to} {tier}
   const EVENTS = [
     { id: 'streak', short: 'Стрик', label: 'Стрик просмотров', vars: '{nick} {n} {msg}', minLabel: 'Стрик от',
-      d: { on: true, hl: true, alert: true, min: 5, cap: 'Стрик {n}', text: 'Вау! Стрик из {n}!', sub: '{nick} не пропускает стримы', color: '#FF9F43', anim: 'burst', sound: 'fanfare', dur: 7 } },
+      d: { on: true, hl: true, alert: true, min: 5, cap: 'Стрик {n}', text: 'Вау! Стрик из {n}!', sub: '{nick} не пропускает стримы', color: '#FF9F43', anim: 'burst', sound: 'fanfare', vol: 100, dur: 7 } },
     { id: 'first', short: 'Новичок', label: 'Первое сообщение', vars: '{nick} {msg}',
-      d: { on: true, hl: true, alert: false, min: 0, cap: 'Впервые в чате', text: 'Новенький в чате', sub: 'Привет, {nick}!', color: '#7CE0B8', anim: 'banner', sound: 'pop', dur: 5 } },
+      d: { on: true, hl: true, alert: false, min: 0, cap: 'Впервые в чате', text: 'Новенький в чате', sub: 'Привет, {nick}!', color: '#7CE0B8', anim: 'banner', sound: 'pop', vol: 100, dur: 5 } },
     { id: 'sub', short: 'Подписка', label: 'Подписка', vars: '{nick} {tier} {msg}',
-      d: { on: true, hl: true, alert: true, min: 0, cap: 'Подписка', text: 'Новая подписка!', sub: '{nick}', color: '#B68CFF', anim: 'burst', sound: 'fanfare', dur: 6 } },
+      d: { on: true, hl: true, alert: true, min: 0, cap: 'Подписка', text: 'Новая подписка!', sub: '{nick}', color: '#B68CFF', anim: 'burst', sound: 'fanfare', vol: 100, dur: 6 } },
     { id: 'resub', short: 'Продление', label: 'Продление подписки', vars: '{nick} {n} {tier} {msg}', minLabel: 'Месяцев от',
-      d: { on: true, hl: true, alert: true, min: 0, cap: '{n} мес. с подпиской', text: '{n} месяцев с подпиской', sub: '{nick}', color: '#B68CFF', anim: 'banner', sound: 'chime', dur: 6 } },
+      d: { on: true, hl: true, alert: true, min: 0, cap: '{n} мес. с подпиской', text: '{n} месяцев с подпиской', sub: '{nick}', color: '#B68CFF', anim: 'banner', sound: 'chime', vol: 100, dur: 6 } },
     { id: 'gift', short: 'Подарки', label: 'Подарочные подписки', vars: '{nick} {n} {to}', minLabel: 'Подписок от',
-      d: { on: true, hl: true, alert: true, min: 1, cap: 'Дарит подписки: {n}', text: '{nick} дарит подписки: {n}', sub: 'Щедро!', color: '#FF7EB6', anim: 'burst', sound: 'fanfare', dur: 7 } },
+      d: { on: true, hl: true, alert: true, min: 1, cap: 'Дарит подписки: {n}', text: '{nick} дарит подписки: {n}', sub: 'Щедро!', color: '#FF7EB6', anim: 'burst', sound: 'fanfare', vol: 100, dur: 7 } },
     { id: 'raid', short: 'Рейд', label: 'Рейд', vars: '{nick} {n}', minLabel: 'Зрителей от',
-      d: { on: true, hl: true, alert: true, min: 1, cap: 'Рейд, зрителей: {n}', text: 'Рейд!', sub: '{nick} привёл зрителей: {n}', color: '#5BC0FF', anim: 'burst', sound: 'fanfare', dur: 8 } },
+      d: { on: true, hl: true, alert: true, min: 1, cap: 'Рейд, зрителей: {n}', text: 'Рейд!', sub: '{nick} привёл зрителей: {n}', color: '#5BC0FF', anim: 'burst', sound: 'fanfare', vol: 100, dur: 8 } },
     { id: 'bits', short: 'Биты', label: 'Биты', vars: '{nick} {n} {msg}', minLabel: 'Битов от',
-      d: { on: true, hl: true, alert: true, min: 100, cap: '{n} битов', text: '{n} битов!', sub: '{nick}', color: '#C9A6FF', anim: 'banner', sound: 'chime', dur: 6 } },
+      d: { on: true, hl: true, alert: true, min: 100, cap: '{n} битов', text: '{n} битов!', sub: '{nick}', color: '#C9A6FF', anim: 'banner', sound: 'chime', vol: 100, dur: 6 } },
     { id: 'highlight', short: 'Выделенное', label: 'Выделенное за баллы', vars: '{nick} {msg}',
-      d: { on: true, hl: true, alert: false, min: 0, cap: 'Выделено', text: '{nick}', sub: '{msg}', color: '#FAC775', anim: 'banner', sound: 'pop', dur: 6 } },
+      d: { on: true, hl: true, alert: false, min: 0, cap: 'Выделено', text: '{nick}', sub: '{msg}', color: '#FAC775', anim: 'banner', sound: 'pop', vol: 100, dur: 6 } },
     { id: 'reward', short: 'Награда', label: 'Награда за баллы с текстом', vars: '{nick} {msg}',
-      d: { on: true, hl: true, alert: false, min: 0, cap: 'Награда', text: '{nick}', sub: '{msg}', color: '#FAC775', anim: 'banner', sound: 'pop', dur: 6 } },
+      d: { on: true, hl: true, alert: false, min: 0, cap: 'Награда', text: '{nick}', sub: '{msg}', color: '#FAC775', anim: 'banner', sound: 'pop', vol: 100, dur: 6 } },
     { id: 'announce', short: 'Объявление', label: 'Объявление модератора', vars: '{nick} {msg}',
-      d: { on: true, hl: true, alert: false, min: 0, cap: 'Объявление', text: 'Объявление', sub: '{msg}', color: '#5BC0FF', anim: 'banner', sound: 'chime', dur: 8 } },
+      d: { on: true, hl: true, alert: false, min: 0, cap: 'Объявление', text: 'Объявление', sub: '{msg}', color: '#5BC0FF', anim: 'banner', sound: 'chime', vol: 100, dur: 8 } },
   ];
   const EVENT = Object.fromEntries(EVENTS.map(e => [e.id, e]));
 
@@ -76,14 +76,14 @@
     ['bottom', 'Снизу'], ['bottom-left', 'Снизу слева'], ['bottom-right', 'Снизу справа']];
   // prio: 2 — без очереди и не теряется, 0 — первым выкидывается, если плашек накопилось много
   const GREET_ROLES = [
-    { id: 'viewer', label: 'Зритель', prio: 0, d: { on: true, cap: 'Первый раз за стрим', phrase: '', msg: true, color: '#8FB4E8', sound: 'off', dur: 3, confetti: false } },
-    { id: 'new', label: 'Новенький на канале', prio: 0, d: { on: true, cap: 'Новенький на канале', phrase: '', msg: true, color: '#7CE0B8', sound: 'pop', dur: 4, confetti: false } },
-    { id: 'sub', label: 'Саб', prio: 1, d: { on: true, cap: 'Саб, месяцев: {n}', phrase: 'Свои люди пришли', msg: true, color: '#B68CFF', sound: 'pop', dur: 5, confetti: false } },
-    { id: 'vip', label: 'VIP', prio: 2, d: { on: true, cap: 'VIP в чате', phrase: 'Расступитесь, важный человек', msg: true, color: '#FF7EC8', sound: 'chime', dur: 7, confetti: false } },
-    { id: 'mod', label: 'Модер', prio: 2, d: { on: true, cap: 'Модер на посту', phrase: 'Все резко сели ровно', msg: true, color: '#4BE08A', sound: 'fanfare', dur: 7, confetti: true } },
+    { id: 'viewer', label: 'Зритель', prio: 0, d: { on: true, cap: 'Первый раз за стрим', phrase: '', msg: true, color: '#8FB4E8', sound: 'off', vol: 100, dur: 3, confetti: false } },
+    { id: 'new', label: 'Новенький на канале', prio: 0, d: { on: true, cap: 'Новенький на канале', phrase: '', msg: true, color: '#7CE0B8', sound: 'pop', vol: 100, dur: 4, confetti: false } },
+    { id: 'sub', label: 'Саб', prio: 1, d: { on: true, cap: 'Саб, месяцев: {n}', phrase: 'Свои люди пришли', msg: true, color: '#B68CFF', sound: 'pop', vol: 100, dur: 5, confetti: false } },
+    { id: 'vip', label: 'VIP', prio: 2, d: { on: true, cap: 'VIP в чате', phrase: 'Расступитесь, важный человек', msg: true, color: '#FF7EC8', sound: 'chime', vol: 100, dur: 7, confetti: false } },
+    { id: 'mod', label: 'Модер', prio: 2, d: { on: true, cap: 'Модер на посту', phrase: 'Все резко сели ровно', msg: true, color: '#4BE08A', sound: 'fanfare', vol: 100, dur: 7, confetti: true } },
   ];
   const GREET_ROLE = Object.fromEntries(GREET_ROLES.map(r => [r.id, r]));
-  const GREET_USER = { nick: '', phrase: '', sound: '' }; // пусто = как у роли
+  const GREET_USER = { nick: '', phrase: '', sound: '', vol: 100 }; // пусто = как у роли; vol — громкость своего звука, %
   // «@Ник» или ссылка на канал → ник строчными, как в чате
   const login = v => String(v || '').trim().replace(/^(https?:\/\/)?(www\.)?twitch\.tv\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '').trim().toLowerCase();
 
@@ -193,7 +193,7 @@
     const greet = merge(GREET, items.find(it => it.kind === 'greet'));
     Object.keys(greet).forEach(k => { if (!(k in GREET)) delete greet[k]; });
     greet.roles = Object.fromEntries(GREET_ROLES.map(r => [r.id, merge(r.d, items.find(it => it.kind === 'greetRole' && it.role === r.id))]));
-    greet.users = items.filter(it => it.kind === 'greetUser').map(it => ({ nick: it.nick || '', phrase: it.phrase || '', sound: it.sound || '' }));
+    greet.users = items.filter(it => it.kind === 'greetUser').map(it => { const u = merge(GREET_USER, it); return { nick: u.nick, phrase: u.phrase, sound: u.sound, vol: u.vol }; });
     return { overlays, events, greet };
   }
   // Приветствия → строки файла. Пустые ники выкидываем, повтор — остаётся последний
@@ -203,7 +203,7 @@
     g.users.forEach(u => { const l = login(u.nick); if (l) { users.delete(l); users.set(l, u); } });
     return [Object.assign({ id: 'greet', kind: 'greet' }, pickKeys(GREET, g))]
       .concat(GREET_ROLES.map(r => Object.assign({ id: 'gr-' + r.id, kind: 'greetRole', role: r.id }, pickKeys(r.d, g.roles[r.id]))))
-      .concat([...users].map(([l, u]) => ({ id: 'gu-' + l, kind: 'greetUser', nick: l, phrase: u.phrase, sound: u.sound })));
+      .concat([...users].map(([l, u]) => ({ id: 'gu-' + l, kind: 'greetUser', nick: l, phrase: u.phrase, sound: u.sound, vol: u.vol })));
   }
 
   // Подстановка {nick} {n} ... (значения уже без HTML)

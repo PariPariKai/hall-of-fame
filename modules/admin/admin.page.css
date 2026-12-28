@@ -304,9 +304,14 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .ck-greet__set .ck-f input[type=number] { flex: 0 0 90px; }
 .ck-greet__set .ck-f em { min-width: 0; }
 .ck-users { display: flex; flex-direction: column; gap: 8px; }
-.ck-user { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.ck-user { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) 170px auto auto; gap: 8px; align-items: center; }
 .ck-user .inp { min-width: 0; width: 100%; padding-top: 7px; padding-bottom: 7px; }
-@media (max-width: 700px) { .ck-user { grid-template-columns: 1fr auto auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .ck-user .inp { grid-column: 1 / -1; } .ck-user select.inp { grid-column: 1; } }
+@media (max-width: 700px) { .ck-user { grid-template-columns: 1fr auto auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .ck-user .inp { grid-column: 1 / -1; } .ck-user select.inp { grid-column: 1; } .ck-user .ck-vol { grid-column: 1 / -1; order: 1; } }
+/* Громкость отдельного звука */
+.ck-vol { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 170px; color: var(--muted); }
+.ck-vol input { flex: 1; min-width: 0; accent-color: var(--gold); }
+.ck-vol output { flex: 0 0 46px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ck-vol.is-off { opacity: .35; }
 .ck-save { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px;
   padding: 10px 12px; border-radius: 14px; background: rgba(20,25,41,0.92); border: 1px solid var(--line); backdrop-filter: blur(6px); }
 .ck-dirty { font-size: 13px; color: var(--gold); }

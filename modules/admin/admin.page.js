@@ -1294,6 +1294,12 @@ function ckSndOpts(cur) {
     '<option value="__upload">Загрузить свой...</option>';
 }
 
+// Громкость отдельного звука, 0–200 %. attr — к чему относится (data-ev / data-gr / data-gu)
+const ckVol = (attr, v, off) => `<label class="ck-vol${off ? ' is-off' : ''}" title="Громкость этого звука. 100 % = как есть"><svg class="ic" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><input type="range" ${attr} data-k="vol" min="0" max="200" step="5" value="${esc(v)}"${off ? ' disabled' : ''} aria-label="Громкость звука"><output>${esc(v)} %</output></label>`;
+function ckVolSync(el, v, k) {
+  if (k === 'vol') el.parentElement.querySelector('output').textContent = v.vol + ' %';
+}
+
 // Приветствия: общее (data-gg), роли (data-gr), личные фразы и звуки (data-gu — номер строки)
 function ckGreet() {
   const g = chatDraft().greet;
@@ -1323,16 +1329,18 @@ function ckGreet() {
           <div class="ck-ev__row">
             <input type="color" class="ck-color" ${a} data-k="color" value="${esc(v.color)}" title="Цвет">
             <select class="inp" ${a} data-k="sound" style="width:auto;max-width:190px" title="Звук">${ckSndOpts(v.sound)}</select>
+            ${ckVol(a, v.vol)}
             <label class="ck-f" style="border:0;min-height:0;padding:0;gap:6px"><input class="inp" type="number" ${a} data-k="dur" value="${esc(v.dur)}" min="2" max="30" step="1" style="width:62px" title="Сколько секунд"><em>сек</em></label>
           </div></div>`;
       }).join('')}</div>
       <div class="ck-ev__vars">Можно вставить: {nick}, у сабов ещё {n} (сколько месяцев)</div>
       <h4>Личные фразы и звуки</h4>
-      <p class="hint-inline">Выбери зрителя из списка или впиши любой ник, потом фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Длинный звук оборвётся вместе с плашкой, громкость выровняется сама.</p>
+      <p class="hint-inline">Выбери зрителя из списка или впиши любой ник, потом фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Длинный звук оборвётся вместе с плашкой, громкость выровняется сама, а ползунком можно сделать тише или громче.</p>
       <div class="ck-users">${g.users.map((u, i) => `<div class="ck-user">
         <input class="inp" data-gu="${i}" data-k="nick" data-sug="nicks" autocomplete="off" value="${esc(u.nick)}" placeholder="Ник на Twitch" aria-label="Ник">
         <input class="inp" data-gu="${i}" data-k="phrase" value="${esc(u.phrase)}" placeholder="Барин прибыл" maxlength="80" aria-label="Фраза">
         <select class="inp" data-gu="${i}" data-k="sound" aria-label="Звук"><option value="">Как у роли</option>${ckSndOpts(u.sound)}</select>
+        ${ckVol(`data-gu="${i}"`, u.vol, !u.sound)}
         <button type="button" class="chip" data-gu-test="${i}">${icon('play')}Тест</button>
         <button type="button" class="chip" data-gu-del="${i}" title="Убрать" aria-label="Убрать">${icon('x')}</button></div>`).join('')}</div>
       <div class="row"><button type="button" class="btn btn--ghost" id="gu-add">${icon('plus')}Добавить человека</button>
@@ -1366,6 +1374,7 @@ function ckEvents() {
         <input type="color" class="ck-color" ${a} data-k="color" value="${esc(v.color)}" title="Цвет">
         <select class="inp" ${a} data-k="anim" style="width:auto" title="Анимация">${opt(ChatKit.ANIMS, v.anim)}</select>
         <select class="inp" ${a} data-k="sound" style="width:auto;max-width:190px" title="Звук">${sndOpts(v.sound)}</select>
+        ${ckVol(a, v.vol)}
         <label class="ck-f" style="border:0;min-height:0;padding:0;gap:6px"><input class="inp" type="number" ${a} data-k="dur" value="${esc(v.dur)}" min="2" max="30" step="1" style="width:62px" title="Сколько секунд"><em>сек</em></label>
       </div>
       ${e.minLabel ? `<label class="ck-f" style="border:0;min-height:0;padding:0"><span>${esc(e.minLabel)}</span><input class="inp" type="number" ${a} data-k="min" value="${esc(v.min)}" min="0" step="1" style="flex:0 0 90px"><em>ниже: как обычное сообщение</em></label>` : ''}
@@ -1434,6 +1443,7 @@ function ckBind(sec, box) {
         return;
       }
       v[k] = ckValue(ChatKit.EVENT[el.dataset.ev].d[k], el);
+      ckVolSync(el, v, k);
       const card = el.closest('.ck-ev');
       if (k === 'on') card.classList.toggle('is-off', !v.on);
       if (k === 'color') card.style.setProperty('--evc', v.color);
@@ -1452,7 +1462,13 @@ function ckBind(sec, box) {
         askSound({ set: p => { v.sound = p; }, test: () => ckGreetTest(role || 'vip', role ? null : v) });
         return;
       }
-      v[k] = ckValue(role ? ChatKit.GREET_ROLE[role].d[k] : '', el);
+      v[k] = ckValue((role ? ChatKit.GREET_ROLE[role].d : ChatKit.GREET_USER)[k], el);
+      ckVolSync(el, v, k);
+      if (!role && k === 'sound') { // без своего звука громкость берётся у роли
+        const box = el.parentElement.querySelector('.ck-vol');
+        box.classList.toggle('is-off', !v.sound);
+        box.querySelector('input').disabled = !v.sound;
+      }
       const card = el.closest('.ck-ev');
       if (k === 'on') card.classList.toggle('is-off', !v.on);
       if (k === 'color') card.style.setProperty('--evc', v.color);
@@ -1471,6 +1487,7 @@ function ckBind(sec, box) {
       Object.assign(o, ChatKit.AREAS[o.mode]); // у каждого режима своё место на экране — дальше можно подвинуть
       ckForm(); ckDirty(); ckSend();
     } else if (b.dataset.ckTest) {
+      ckSendNow(); // только что сдвинутая громкость должна успеть
       ck.frame.contentWindow.postMessage({ type: 'chatkit:test', event: b.dataset.ckTest }, location.origin);
     } else if (b.dataset.grTest) {
       ckGreetTest(b.dataset.grTest);
