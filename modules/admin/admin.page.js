@@ -1191,6 +1191,7 @@ function chatPanel(sec, box) {
             `<button type="button" class="chip" data-ck-test="${e.id}">${esc(e.short)}</button>`).join('')}</div>
           <div class="ck-tools"><span class="tabs__label">Приветствия</span>${ChatKit.GREET_ROLES.map(r =>
             `<button type="button" class="chip" data-gr-test="${r.id}">${esc(r.label)}</button>`).join('')}</div>
+          <label class="check-line"><input type="checkbox" id="ck-live"${localStorage.getItem(CK_LIVE) !== '0' ? ' checked' : ''}>Показывать тесты сразу в OBS, со звуком</label>
           <div class="ck-tools"><span class="tabs__label">Фон</span>${[['busy', 'Пёстрый'], ['dark', 'Тёмный'], ['light', 'Светлый']].map(([id, l]) =>
             `<button type="button" class="chip${ck.bg === id ? ' is-active' : ''}" data-ck-bg="${id}">${l}</button>`).join('')}
             <button type="button" class="chip" id="ck-clear">${icon('refresh')}Очистить</button></div>
@@ -1347,12 +1348,29 @@ function ckGreet() {
         <button type="button" class="btn btn--ghost" id="gr-reset" title="Все снова получат плашку на следующее сообщение">${icon('refresh')}Забыть, кто уже писал</button></div>
     </div>`;
 }
+// Кнопка «Тест»: через мост в OBS и, для вида, в предпросмотр. Звук один: в OBS, а если туда не дошло — здесь.
+// msg — что показать в предпросмотре, live — то же для OBS вместе с несохранёнными настройками
+const CK_LIVE = 'hof-chat-test-live';
+async function ckTest(msg, live) {
+  let sent = 0, why = '';
+  if (localStorage.getItem(CK_LIVE) !== '0') {
+    const raw = {}; // только что загруженный звук: сайт его ещё не выложил, в репозитории он уже есть
+    Object.keys(ck.blobs).forEach(p => { raw[p] = `https://raw.githubusercontent.com/${siteGit.repo}/main/${encodeURI(p)}`; });
+    try { sent = (await painApi('/api/chat/test', Object.assign({ sounds: raw }, live))).clients || 0; if (!sent) why = 'Оверлей чата в OBS не на связи'; }
+    catch (err) { why = err.message === 'Not found' ? 'Мост старый, перезапусти его' : err.message; }
+  }
+  ckSendNow(); // только что сдвинутая громкость должна успеть
+  ck.frame.contentWindow.postMessage(Object.assign({ mute: sent > 0 }, msg), location.origin);
+  if (sent) toast('Тест ушёл в OBS');
+  else if (why) toast(why.replace(/[.?]$/, '') + (/\?$/.test(why) ? '?' : '.') + ' Показал только в предпросмотре', true);
+}
 function ckGreetTest(role, user) {
   if (!ckCur().alerts) return toast('В этом оверлее выключены алерты, включи их в настройках «События»', true);
-  ckSendNow();
   if (user) user = Object.assign({}, user, { nick: /twitch\.tv/i.test(user.nick) ? ChatKit.login(user.nick) : user.nick.trim().replace(/^@/, '') });
-  ck.frame.contentWindow.postMessage({ type: 'chatkit:greet', role, user }, location.origin);
+  ckTest({ type: 'chatkit:greet', role, user }, { role, user, settings: chatDraft().greet.roles[role] });
 }
+
+const ckEventTest = id => ckTest({ type: 'chatkit:test', event: id }, { event: id, settings: chatDraft().events[id] });
 
 function ckEvents() {
   const d = chatDraft();
@@ -1419,6 +1437,7 @@ function ckBind(sec, box) {
   root.appendChild(sndIn);
   root.addEventListener('input', e => {
     const el = e.target;
+    if (el.id === 'ck-live') return localStorage.setItem(CK_LIVE, el.checked ? '1' : '0');
     if (el.dataset.ck) {
       const o = ckCur(), k = el.dataset.ck;
       o[k] = ckValue(k === 'name' ? '' : ChatKit.OVERLAY[k], el);
@@ -1439,7 +1458,7 @@ function ckBind(sec, box) {
         el.value = v.sound;
         const id = el.dataset.ev;
         askSound({ set: p => { chatDraft().events[id].sound = p; },
-          test: () => ck.frame.contentWindow.postMessage({ type: 'chatkit:test', event: id }, location.origin) });
+          test: () => ckEventTest(id) });
         return;
       }
       v[k] = ckValue(ChatKit.EVENT[el.dataset.ev].d[k], el);
@@ -1487,8 +1506,7 @@ function ckBind(sec, box) {
       Object.assign(o, ChatKit.AREAS[o.mode]); // у каждого режима своё место на экране — дальше можно подвинуть
       ckForm(); ckDirty(); ckSend();
     } else if (b.dataset.ckTest) {
-      ckSendNow(); // только что сдвинутая громкость должна успеть
-      ck.frame.contentWindow.postMessage({ type: 'chatkit:test', event: b.dataset.ckTest }, location.origin);
+      ckEventTest(b.dataset.ckTest);
     } else if (b.dataset.grTest) {
       ckGreetTest(b.dataset.grTest);
     } else if (b.dataset.guTest) {

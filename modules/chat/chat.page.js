@@ -648,11 +648,12 @@ const audioCache = new Map();
 function soundFile(path) {
   const url = soundUrls[path] || encodeURI(path);
   let a = audioCache.get(url);
-  if (!a) { a = new Audio(url); a.preload = 'auto'; audioCache.set(url, a); }
+  if (!a) { a = new Audio(); a.crossOrigin = 'anonymous'; a.src = url; a.preload = 'auto'; audioCache.set(url, a); }
   return a;
 }
 // Громкость оверлея × громкость самого звука (vol, 0–200 %)
-const loudness = vol => S.volume / 100 * (vol == null ? 100 : Math.max(0, Math.min(200, vol))) / 100;
+let muted = false; // предпросмотр в админке молчит, если проверка играет в OBS
+const loudness = vol => muted ? 0 : S.volume / 100 * (vol == null ? 100 : Math.max(0, Math.min(200, vol))) / 100;
 // Выход с ограничителем: звук, поднятый выше 100 %, не хрипит
 let limiter = null;
 function soundOut() {
@@ -929,8 +930,32 @@ function fakeGreet(role, user) {
   const badge = { mod: 'moderator/1', vip: 'vip/1', sub: 'subscriber/12' }[role] || '';
   const [nick, color] = user && user.nick ? [user.nick, ''] : pick(NICKS.filter(x => x[2].split('/')[0] === badge.split('/')[0]));
   const tags = fakeTags(nick, color, badge);
-  clearAlerts();
+  if (EMBED) clearAlerts(); // в эфире настоящие алерты не сбиваем, проверка встаёт в очередь
   queueAlert(greetMake(role, baseMsg(tags, nick.toLowerCase(), pick(LINES)), tags, user));
+}
+// Кнопки «Тест» из админки, показать в эфире: приходят через мост (bridge/server.js, /api/chat).
+// С ними едут настройки из админки, ещё не сохранённые, — только на эту проверку.
+function listenTests() {
+  const b = qs.get('bridge');
+  if (b === '0' || typeof EventSource === 'undefined') return;
+  const es = new EventSource((/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(b || '') ? b : 'http://127.0.0.1:3777') + '/api/chat/events');
+  es.onmessage = e => {
+    let d;
+    try { d = JSON.parse(e.data); } catch (err) { return; }
+    const keep = [EV, G];
+    try {
+      Object.assign(soundUrls, d.sounds);
+      if (d.event && ChatKit.EVENT[d.event]) {
+        EV = Object.assign({}, EV, { [d.event]: Object.assign(ChatKit.event(d.event, d.settings), { on: true }) });
+        fakeEvent(d.event);
+      } else if (ChatKit.GREET_ROLE[d.role] && S.alerts && alertMine()) {
+        G = Object.assign({}, G, { roles: Object.assign({}, G.roles, { [d.role]: ChatKit.merge(ChatKit.GREET_ROLE[d.role].d, d.settings) }) });
+        fakeGreet(d.role, d.user);
+      }
+    } finally { [EV, G] = keep; }
+  };
+  // Старый мост без /api/chat отвечает 404, и браузер сам больше не пробует — пробуем мы
+  es.onerror = () => { if (es.readyState === 2) setTimeout(listenTests, 30000); };
 }
 function demo() {
   document.body.classList.add('demo-' + (qs.get('bg') || 'busy'));
@@ -1038,6 +1063,7 @@ addEventListener('message', e => {
   const d = e.data;
   if (d.type === 'chatkit:set') soundUrls = d.sounds || {};
   if (d.type === 'chatkit:set') apply(ChatKit.overlay(d.overlay), Object.fromEntries(ChatKit.EVENTS.map(x => [x.id, ChatKit.event(x.id, d.events && d.events[x.id])])), d.greet);
+  if (d.type === 'chatkit:test' || d.type === 'chatkit:greet') muted = !!d.mute;
   if (d.type === 'chatkit:test') fakeEvent(d.event);
   if (d.type === 'chatkit:greet') fakeGreet(d.role, d.user);
   if (d.type === 'chatkit:clear') { mode = null; apply(S); clearAlerts(); }
@@ -1054,7 +1080,7 @@ if (EMBED) {
   parent.postMessage({ type: 'chatkit:ready' }, location.origin);
 } else {
   loadSettings().then(() => {
-    if (DEMO) demo(); else connect();
+    if (DEMO) demo(); else { connect(); listenTests(); }
     setInterval(loadSettings, 30000);
     setInterval(() => { if (!DEMO && channel !== wsChan) connect(); }, 60000);
   });

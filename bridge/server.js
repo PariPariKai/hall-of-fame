@@ -756,6 +756,34 @@ async function handleTree(req, res, route) {
   return json(404, {error: 'Not found'});
 }
 
+// ---------- чат-оверлей: кнопки «Тест» из админки → chat.html в OBS ----------
+// Ничего не храним: проверка сразу уходит всем открытым оверлеям. Ответ — сколько их на связи.
+const chatClients = new Set();
+setInterval(() => { for (const res of chatClients) res.write(': ping\n\n'); }, 20000);
+async function handleChat(req, res, route) {
+  const cors = modsCors(req);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, X-Pain-Bridge',
+      'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Max-Age': '600'});
+    return res.end();
+  }
+  const json = (code, body) => { res.writeHead(code, {...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}); res.end(JSON.stringify(body)); };
+  if (route === 'GET /api/chat/events') {
+    res.writeHead(200, {...cors, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive'});
+    res.write('retry: 3000\n\n');
+    chatClients.add(res);
+    req.on('close', () => chatClients.delete(res));
+    return;
+  }
+  if (route === 'POST /api/chat/test') {
+    if (req.headers['x-pain-bridge'] !== '1') return json(403, {error: 'Forbidden'});
+    const data = `data: ${JSON.stringify(await readBody(req))}\n\n`;
+    for (const c of chatClients) c.write(data);
+    return json(200, {ok: true, clients: chatClients.size});
+  }
+  return json(404, {error: 'Not found'});
+}
+
 // ---------- лицо NVIDIA для масок на вебку (face.js) ----------
 const face = require('./face')({log, readJSON, writeJSON, DATA, getConfig: () => config.face});
 
@@ -768,6 +796,7 @@ const server = http.createServer(async (req, res) => {
   const route = `${req.method} ${url.pathname}`;
   try {
     if (url.pathname === '/api/mods' || url.pathname === '/api/mods/events') return await handleMods(req, res, route);
+    if (url.pathname.startsWith('/api/chat/')) return await handleChat(req, res, route);
     if (url.pathname === '/api/tree' || url.pathname === '/api/tree/events') return await handleTree(req, res, route);
     // Пульт боли в админке сайта: тот же пропуск, что у модификаторов. Ключи (/api/config) сайту не отдаём.
     if (url.pathname.startsWith('/api/') && url.pathname !== '/api/config') {
