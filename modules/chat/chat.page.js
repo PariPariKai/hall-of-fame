@@ -359,12 +359,13 @@ function onEvent(id, base, n, extra) {
 // ===================== алерты =====================
 // Несколько оверлеев с алертами в одном OBS: алерт рисует только один. Оверлеи перекликаются через
 // BroadcastChannel; приоритет у того, что сейчас в эфире (OBS сообщает obsSourceActiveChanged),
-// не в эфире — молчит. OBS ещё не сказал — средний приоритет. Ничего не слышно от других — показываем сами.
+// не в эфире — молчит. Событие приходит только при переключении, после загрузки страницы его нет: тогда смотрим
+// document.hidden (OBS ставит его скрытому источнику), скрытый уступает видимому. Других не слышно — показываем сами.
 const INST = Math.random().toString(36).slice(2, 10);
 let obsActive = null;
 let bc = null;
 const peers = new Map();
-const alertRank = () => (obsActive === true ? 2 : obsActive === false ? 0 : 1);
+const alertRank = () => (obsActive === true ? 2 : obsActive === false ? 0 : document.hidden ? 0.5 : 1);
 function heartbeat() { if (bc) bc.postMessage({ inst: INST, alerts: !!S.alerts, rank: alertRank() }); }
 if (!DEMO && 'BroadcastChannel' in window) {
   bc = new BroadcastChannel('chatkit-alerts');
@@ -375,6 +376,7 @@ if (!DEMO && 'BroadcastChannel' in window) {
     else peers.set(d.inst, { alerts: d.alerts, rank: d.rank, at: Date.now() });
   };
   setInterval(heartbeat, 2000);
+  document.addEventListener('visibilitychange', heartbeat);
   addEventListener('pagehide', () => bc.postMessage({ inst: INST, bye: true }));
 }
 addEventListener('obsSourceActiveChanged', e => {
@@ -950,6 +952,8 @@ function listenTests() {
   es.onmessage = e => {
     let d;
     try { d = JSON.parse(e.data); } catch (err) { return; }
+    // В лог OBS попадают только ошибки, поэтому console.error. Пустой запрос {} — узнать состояние, ничего не показывая
+    if (window.obsstudio) console.error(`Проверка чата «${S.name || qs.get('o') || ''}»: ${!S.alerts ? 'алерты выключены' : alertMine() ? 'плашки рисую я' : 'плашки рисует другой чат или я скрыт'} (active ${obsActive}, hidden ${document.hidden}, соседей ${peers.size}, ${VERSION})`);
     const keep = [EV, G];
     try {
       Object.assign(soundUrls, d.sounds);
