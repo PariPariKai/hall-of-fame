@@ -394,6 +394,7 @@ function alertMine() {
   }
   return true;
 }
+const OWN_MAX = 30; // сек, предел для личного звука приветствия
 const alertQ = [];
 let alertOn = false;
 let cur = null; // что на экране: { a, el, t, stop, done }
@@ -435,8 +436,14 @@ function nextAlert() {
   if (a.greet) {
     const c = cur = { a, el: greetEl(a) };
     greetsBox.appendChild(c.el);
-    c.stop = greetSound(a.sound, durMs / 1000, a.vol);
+    const t0 = performance.now();
     c.t = setTimeout(() => endAlert(c), durMs);
+    // Личный звук доигрывает до конца: плашка ждёт его, но не дольше OWN_MAX
+    c.stop = greetSound(a.sound, a.own ? OWN_MAX : durMs / 1000, a.vol, a.own && (sec => {
+      if (c.done) return;
+      clearTimeout(c.t);
+      c.t = setTimeout(() => endAlert(c), Math.max(durMs - (performance.now() - t0), sec * 1000));
+    }));
     return;
   }
   const el = document.createElement('div');
@@ -537,7 +544,7 @@ function greetMake(role, m, tags, user) {
   const prio = user ? 2 : ChatKit.GREET_ROLE[role].prio;
   return { greet: true, role, prio, ttl: prio ? 0 : 60000, login: m.login, id: m.id, nick: m.nick, nickColor: m.color,
     cap: ChatKit.fill(r.cap, vars), phrase: ChatKit.fill((user && user.phrase) || r.phrase, vars), html: clean ? m.html : '',
-    color: r.color, sound: (user && user.sound) || r.sound, vol: user && user.sound ? user.vol : r.vol, dur: r.dur, confetti: r.confetti };
+    color: r.color, sound: (user && user.sound) || r.sound, vol: user && user.sound ? user.vol : r.vol, dur: r.dur, own: !!(user && user.sound), confetti: r.confetti };
 }
 // true — плашка показана (или ждёт очереди)
 function greet(tags, login, text, m) {
@@ -592,7 +599,7 @@ function greetEl(a) {
   return el;
 }
 
-// Звук плашки: свои файлы выравниваем по громкости и обрываем вместе с плашкой. Возвращает «остановить».
+// Звук плашки: свои файлы выравниваем по громкости и обрываем вместе с плашкой. onStart(сколько секунд будет играть). Возвращает «остановить».
 const greetBufs = new Map();
 function greetBuf(url) {
   if (!greetBufs.has(url)) {
@@ -615,7 +622,7 @@ function greetBuf(url) {
   }
   return greetBufs.get(url);
 }
-function greetSound(kind, sec, vol) {
+function greetSound(kind, sec, vol, onStart) {
   if (!kind || !kind.includes('/')) { sound(kind, vol); return null; }
   const loud = loudness(vol);
   if (!(loud > 0)) return null;
@@ -635,6 +642,7 @@ function greetSound(kind, sec, vol) {
       g.gain.value = g._v;
       node.connect(g); g.connect(soundOut());
       node.start();
+      if (onStart) onStart(Math.min(buf.duration, left));
       if (buf.duration > left) fade(actx.currentTime + left - 0.4, 0.4);
     }).catch(e => console.warn('Звук приветствия не сыграл', e));
   } catch (e) { /* без звука */ }

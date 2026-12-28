@@ -1336,7 +1336,7 @@ function ckGreet() {
       }).join('')}</div>
       <div class="ck-ev__vars">Можно вставить: {nick}, у сабов ещё {n} (сколько месяцев)</div>
       <h4>Личные фразы и звуки</h4>
-      <p class="hint-inline">Выбери зрителя из списка или впиши любой ник, потом фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Длинный звук оборвётся вместе с плашкой, громкость выровняется сама, а ползунком можно сделать тише или громче.</p>
+      <p class="hint-inline">Выбери зрителя из списка или впиши любой ник, потом фразу и звук. Пустая фраза или «Как у роли» = общие настройки роли. Свой звук доиграет до конца, плашка провисит столько же, но не дольше 30 секунд. Громкость выровняется сама, а ползунком можно сделать тише или громче.</p>
       <div class="ck-users">${g.users.map((u, i) => `<div class="ck-user">
         <input class="inp" data-gu="${i}" data-k="nick" data-sug="nicks" autocomplete="off" value="${esc(u.nick)}" placeholder="Ник на Twitch" aria-label="Ник">
         <input class="inp" data-gu="${i}" data-k="phrase" value="${esc(u.phrase)}" placeholder="Барин прибыл" maxlength="80" aria-label="Фраза">
