@@ -27,6 +27,7 @@
     {"id":"gu-parabellumltd","kind":"greetUser","nick":"parabellumltd","phrase":"дэбэдэшиццццца!","sound":"sounds/chat/dexter-meme.mp3","vol":100},
     {"id":"gu-midnlghtcat","kind":"greetUser","nick":"midnlghtcat","phrase":"кошка мяукнула следующее:","sound":"sounds/chat/snezhinka-upala-mne-na-iaichko.mp3","vol":100},
     {"id":"gu-kathran","kind":"greetUser","nick":"kathran","phrase":"проснулся таки","sound":"sounds/chat/kto-pchelok-uvazhaet.mp3","vol":100},
-    {"id":"gu-i_sergeevna_i","kind":"greetUser","nick":"i_sergeevna_i","phrase":"доброе сердце на связи","sound":"sounds/chat/i-want-a-hamburger.mp3","vol":100}
+    {"id":"gu-i_sergeevna_i","kind":"greetUser","nick":"i_sergeevna_i","phrase":"доброе сердце на связи","sound":"sounds/chat/irina-eb-tvau-mat.mp3","vol":100},
+    {"id":"gu-65_hamieav__66","kind":"greetUser","nick":"65_hamieav__66","phrase":"на сцене","sound":"sounds/chat/saliut-eblany-batia-doma-billy-butcher-i.mp3","vol":100}
   ]
 }
