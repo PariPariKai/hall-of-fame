@@ -218,17 +218,27 @@ body { font-family: var(--font); color: var(--tc); -webkit-font-smoothing: antia
 .gr__b { min-width: 0; }
 .gr__cap { font-size: calc(22 * var(--k)); font-weight: 700; color: var(--acc); line-height: 1.2; }
 .gr__nick { font-size: calc(44 * var(--k)); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-.gr__phr { font-size: calc(28 * var(--k)); font-weight: 600; line-height: 1.25; margin-top: calc(2 * var(--k)); overflow-wrap: anywhere; }
+.gr__phr { font-size: calc(28 * var(--k)); font-weight: 600; line-height: 1.25; margin-top: calc(2 * var(--k)); overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--acc) 45%, #fff); }
+/* слова самого зрителя: белый пузырь с хвостиком, чтобы не путать с припиской */
 .gr__msg {
-  font-size: calc(26 * var(--k)); font-weight: 500; line-height: 1.35; margin-top: calc(6 * var(--k)); opacity: .85; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  position: relative; width: fit-content; max-width: 100%; margin-top: calc(18 * var(--k)); padding: calc(8 * var(--k)) calc(20 * var(--k)) calc(10 * var(--k));
+  border-radius: calc(16 * var(--k)); background: #fff; color: #10131f; font-size: calc(28 * var(--k)); font-weight: 600; line-height: 1.35;
+  transform-origin: calc(30 * var(--k)) 0; animation: gr-say .4s .45s cubic-bezier(.2,1.6,.4,1) both;
 }
+.gr__msg::before {
+  content: ""; position: absolute; left: calc(22 * var(--k)); bottom: calc(100% - 1px); width: calc(22 * var(--k)); height: calc(13 * var(--k));
+  background: inherit; clip-path: polygon(0 100%, 15% 0, 100% 100%);
+}
+.gr__msg > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+@keyframes gr-say { from { opacity: 0; transform: scale(.6); } }
 
 /* зритель и новенький: небольшая плашка */
 .gr--viewer .gr__ic, .gr--new .gr__ic { width: calc(58 * var(--k)); height: calc(58 * var(--k)); }
 .gr--viewer .gr__card, .gr--new .gr__card { padding: calc(12 * var(--k)) calc(26 * var(--k)) calc(12 * var(--k)) calc(14 * var(--k)); gap: calc(16 * var(--k)); }
 .gr--viewer .gr__nick, .gr--new .gr__nick { font-size: calc(32 * var(--k)); }
 .gr--viewer .gr__cap, .gr--new .gr__cap { font-size: calc(20 * var(--k)); }
+.gr--viewer .gr__msg, .gr--new .gr__msg { font-size: calc(24 * var(--k)); }
 
 /* саб: цветная рамка и блик */
 .gr--sub .gr__card { border: calc(3 * var(--k)) solid var(--acc); background: linear-gradient(100deg, var(--acc-a), transparent 60%), rgba(10,12,20,.92); }

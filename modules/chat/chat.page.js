@@ -597,7 +597,7 @@ function greetEl(a) {
     (a.cap ? `<div class="gr__cap">${esc(a.cap)}</div>` : '') +
     `<div class="gr__nick" style="color:${a.nickColor}">${esc(a.nick)}</div>` +
     (a.phrase ? `<div class="gr__phr">${esc(a.phrase)}</div>` : '') +
-    (a.html ? `<div class="gr__msg">${a.html}</div>` : '') + '</div></div>';
+    (a.html ? `<div class="gr__msg"><span>${a.html}</span></div>` : '') + '</div></div>';
   return el;
 }
 
