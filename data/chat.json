@@ -18,6 +18,7 @@
     {"id":"gr-new","kind":"greetRole","role":"new","on":true,"cap":"Новенький на канале","phrase":"","msg":true,"color":"#7CE0B8","sound":"pop","dur":4,"confetti":false},
     {"id":"gr-sub","kind":"greetRole","role":"sub","on":true,"cap":"Саб, месяцев: {n}","phrase":"Свои люди пришли","msg":true,"color":"#B68CFF","sound":"pop","dur":5,"confetti":false},
     {"id":"gr-vip","kind":"greetRole","role":"vip","on":true,"cap":"VIP в чате","phrase":"Расступитесь, важный человек","msg":true,"color":"#FF7EC8","sound":"chime","dur":7,"confetti":false},
-    {"id":"gr-mod","kind":"greetRole","role":"mod","on":true,"cap":"Модер на посту","phrase":"Все резко сели ровно","msg":true,"color":"#4BE08A","sound":"fanfare","dur":7,"confetti":true}
+    {"id":"gr-mod","kind":"greetRole","role":"mod","on":true,"cap":"Модер на посту","phrase":"Все резко сели ровно","msg":true,"color":"#4BE08A","sound":"fanfare","dur":7,"confetti":true},
+    {"id":"gu-0_pelmechka_0","kind":"greetUser","nick":"0_pelmechka_0","phrase":"поглотителница пельмешек пришла!","sound":"sounds/chat/pelmen.mp3"}
   ]
 }
