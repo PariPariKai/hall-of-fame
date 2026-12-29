@@ -13,7 +13,7 @@
     {"id":"ev-highlight","kind":"event","event":"highlight","on":true,"hl":true,"alert":false,"min":0,"cap":"Выделено","text":"{nick}","sub":"{msg}","color":"#FAC775","anim":"banner","sound":"pop","vol":100,"dur":6},
     {"id":"ev-reward","kind":"event","event":"reward","on":false,"hl":true,"alert":false,"min":0,"cap":"Награда","text":"{nick}","sub":"{msg}","color":"#FAC775","anim":"banner","sound":"pop","vol":100,"dur":6},
     {"id":"ev-announce","kind":"event","event":"announce","on":true,"hl":true,"alert":false,"min":0,"cap":"Объявление","text":"Объявление","sub":"{msg}","color":"#5BC0FF","anim":"banner","sound":"chime","vol":100,"dur":8},
-    {"id":"greet","kind":"greet","on":true,"gap":4,"raidMute":3,"pos":"top","scale":100,"resetAt":"2026-12-28T15:12:52.676Z","stop":"пидор, пидар, нигер, нигга, хохол, хохл, кацап, чурка, жидов, nigger, nigga, faggot, retard"},
+    {"id":"greet","kind":"greet","on":true,"gap":4,"raidMute":3,"pos":"top","scale":100,"resetAt":"2026-12-29T16:51:12.316Z","stop":"пидор, пидар, нигер, нигга, хохол, хохл, кацап, чурка, жидов, nigger, nigga, faggot, retard"},
     {"id":"gr-viewer","kind":"greetRole","role":"viewer","on":true,"cap":"Первый раз за стрим","phrase":"","msg":true,"color":"#8FB4E8","sound":"off","vol":100,"dur":3,"confetti":false},
     {"id":"gr-new","kind":"greetRole","role":"new","on":true,"cap":"Новенький на канале","phrase":"","msg":true,"color":"#7CE0B8","sound":"pop","vol":100,"dur":4,"confetti":false},
     {"id":"gr-sub","kind":"greetRole","role":"sub","on":true,"cap":"Саб, месяцев: {n}","phrase":"Свои люди пришли","msg":true,"color":"#B68CFF","sound":"pop","vol":100,"dur":5,"confetti":false},
