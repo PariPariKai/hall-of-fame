@@ -49,6 +49,7 @@
     {"nick":"Rebel_dragons","prize":"Ещё счас стрима","chance":"0.7","rank":"epic","quote":"","date":"11.12.2026","unique":"FALSE","prize_image_url":"","id":"dbbc94bd"},
     {"nick":"65_hamieav__66","prize":"Джекпот: ещё 2 крутки подрряд","chance":"0.19%","rank":"legendary","quote":"","date":"16.12.2026","unique":"FALSE","prize_image_url":"","id":"16092dcc"},
     {"nick":"65_hamieav__66","prize":"Мут до конца стрима","chance":"0.08%","rank":"artifact","quote":"БВАХВАХАХАХА!!!/","date":"17.12.2026","unique":"FALSE","prize_image_url":"","id":"29045b04"},
-    {"nick":"65_hamieav__66","prize":"Добавить постоянный элемент на стрим до конца месяца","chance":"0.19","rank":"legendary","quote":"!ХУЙ","date":"28.12.2026","unique":"FALSE","prize_image_url":"","id":"59a0f09c"}
+    {"nick":"65_hamieav__66","prize":"Добавить постоянный элемент на стрим до конца месяца","chance":"0.19","rank":"legendary","quote":"!ХУЙ","date":"28.12.2026","unique":"FALSE","prize_image_url":"","id":"59a0f09c"},
+    {"nick":"65_hamieav__66","prize":"дать или отнять випку до конца стрима","chance":"0.19","rank":"legendary","quote":"Випка пропала до конца стрима ахахахах","date":"29.12.2026","unique":"FALSE","prize_image_url":"","id":"efdfb235"}
   ]
 }
