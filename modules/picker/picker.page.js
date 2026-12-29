@@ -23,10 +23,14 @@ function findCol(headers, hints) {
 }
 
 // Приводим статус к одному из трёх. Пустое и незнакомое = «ещё не смотрели».
+// У игр свои слова: пройдена, поиграли и дропнута для колеса одно и то же: «уже было».
+const DONE_WORDS = ['watched', 'completed', 'played', 'dropped', 'смотрел', 'готов', 'пройден', 'играли', 'дроп'];
+const NOW_WORDS = ['watching', 'playing', 'смотрим', 'играем', 'процесс'];
 function normStatus(raw) {
   const s = (raw || '').trim().toLowerCase();
-  if (s.indexOf('watched') >= 0 || s.indexOf('смотрел') >= 0 || s.indexOf('готов') >= 0) return 'watched';
-  if (s.indexOf('watching') >= 0 || s.indexOf('смотрим') >= 0 || s.indexOf('процесс') >= 0) return 'watching';
+  const has = words => words.some(w => s.indexOf(w) >= 0);
+  if (has(DONE_WORDS)) return 'watched';
+  if (has(NOW_WORDS)) return 'watching';
   return 'pending';
 }
 
