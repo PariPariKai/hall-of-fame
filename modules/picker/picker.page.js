@@ -30,6 +30,36 @@ function normStatus(raw) {
   return 'pending';
 }
 
+// Обложка и ссылка, найденные роботом (.github/scripts/orders-meta.mjs): в заказе они часто пустые,
+// страницы фильмов и аниме берут их отсюда же (applyOrdersMeta в modules/orders/orders.js).
+let ordersMeta = {};
+async function loadMeta() {
+  try {
+    const res = await fetch('orders-meta.json', { cache: 'no-cache', signal: AbortSignal.timeout(12000) });
+    if (res.ok) ordersMeta = (await res.json()).items || {};
+  } catch (e) { /* без обложек рулетка крутится */ }
+}
+const metaKey = (list, title) => list + '|' + title.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
+// Обложки по порядку: своя, найденная роботом, превью YouTube. Не открылась первая, пробуем следующую.
+function coversOf(item) {
+  const m = ordersMeta[metaKey(item.source, item.title)] || {};
+  const yt = linkOf(item).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/);
+  return [item.cover, m.found && m.cover, yt && `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`]
+    .filter((u, i, all) => /^https?:\/\//i.test(u || '') && all.indexOf(u) === i);
+}
+function linkOf(item) {
+  const m = ordersMeta[metaKey(item.source, item.title)] || {};
+  return item.link || (m.found && m.url) || '';
+}
+
+// Заказ в анонсе: показ назначен на сегодня или позже (по часам стримера). Как в афише и в админке.
+function isAnnounced(item) {
+  const d = item.scheduled && siteTime.parse(item.scheduled);
+  if (!d || isNaN(d.getTime())) return false;
+  const p = siteTime.parts(new Date());
+  return d >= siteTime.at(p.y, p.mo, p.d, 0, 0);
+}
+
 function rowsToItems(rows, source) {
   if (rows.length < 1) return [];
   const headers = rows[0].map(h => h.trim().toLowerCase());
@@ -37,6 +67,7 @@ function rowsToItems(rows, source) {
   let whoIdx    = findCol(headers, WHO_HINTS);
   const statIdx = findCol(headers, STATUS_HINTS);
   const typeIdx = findCol(headers, TYPE_HINTS);
+  const showIdx = headers.indexOf('scheduled_at');
   // cover_url тоже содержит 'url', поэтому обложку ищем раньше ссылки
   const coverIdx = findCol(headers, COVER_HINTS);
   let linkIdx = -1;
@@ -58,6 +89,7 @@ function rowsToItems(rows, source) {
       type:   cell(r, typeIdx).toLowerCase(),
       cover:  cell(r, coverIdx),
       link:   cell(r, linkIdx),
+      scheduled: /^paused$/i.test(cell(r, statIdx)) ? '' : cell(r, showIdx),   // заказ на паузе не анонсируем
       source: source.id,
     }));
 }
@@ -85,8 +117,10 @@ async function loadSource(source) {
   const st = srcState[source.id];
   try {
     const items = rowsToItems(parseCSV(await siteData.text(source.csv, { signal: AbortSignal.timeout(20000) })), source);
-    st.note = '';
-    return items;
+    // То, что уже стоит в анонсе, второй раз не разыгрываем
+    const free = items.filter(it => it.status === 'watched' || !isAnnounced(it));
+    st.note = free.length < items.length ? `в анонсе, не крутим: ${items.length - free.length}` : '';
+    return free;
   } catch (e) {
     st.note = 'ошибка загрузки';
     st.error = true;
@@ -133,6 +167,7 @@ async function loadAll() {
   // грузим параллельно и дорисовываем, когда придут.
   loadViewers().then(ok => { if (ok) renderPeople(); });
 
+  loadMeta();   // обложки нужны только победителю, колесо их не ждёт
   const lists = await Promise.all(SOURCES.map(loadSource));
 
   allItems = [];
@@ -842,15 +877,16 @@ function showWinner(item) {
   const cover = document.getElementById('winner-cover');
   cover.classList.remove('show');
   cover.removeAttribute('src');
-  if (item.cover && /^https?:\/\//i.test(item.cover)) {
-    cover.onload  = () => cover.classList.add('show');
-    cover.onerror = () => cover.classList.remove('show');
-    cover.src = item.cover;
-  }
+  const covers = coversOf(item);
+  const nextCover = () => { cover.classList.remove('show'); if (covers.length) cover.src = covers.shift(); };
+  cover.onload = () => cover.classList.add('show');
+  cover.onerror = nextCover;
+  nextCover();
 
   const link = document.getElementById('winner-link');
-  if (item.link && /^https?:\/\//i.test(item.link)) {
-    link.href = item.link; link.classList.add('show');
+  const href = linkOf(item);
+  if (/^https?:\/\//i.test(href)) {
+    link.href = href; link.classList.add('show');
   } else {
     link.classList.remove('show'); link.removeAttribute('href');
   }
