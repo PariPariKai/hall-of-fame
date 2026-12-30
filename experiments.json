@@ -13,8 +13,8 @@
       ],
       "accent": "#20bb83",
       "gallery": [
-        "experiments/paricpu/tray-01.svg",
-        "experiments/paricpu/colors-02.svg"
+        "experiments/paricpu/tray-01.svg?v=2",
+        "experiments/paricpu/colors-02.svg?v=2"
       ],
       "summary": "Играешь, а комп греется как утюг? Чтобы это заметить, не надо открывать громоздкие окна с сотней графиков. PariCPU ставит у часов два значка с температурой CPU и GPU крупными цифрами. Зелёный, оранжевый, красный: глянул и всё понял.",
       "features": [

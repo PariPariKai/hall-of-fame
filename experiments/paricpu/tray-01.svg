@@ -18,10 +18,11 @@
 <rect width="1600" height="900" fill="url(#bg)"/>
 <circle cx="860" cy="720" r="430" fill="url(#glow)"/>
 <g font-family="Segoe UI, Arial, sans-serif">
-<text x="96" y="190" font-size="116" font-weight="700" fill="#f4f8ff">PariCPU</text>
-<text x="100" y="268" font-size="46" fill="#aebed2">Температура CPU и GPU прямо у часов</text>
-<rect x="100" y="306" width="300" height="56" rx="28" fill="#20bb83" fill-opacity="0.16" stroke="#20bb83" stroke-opacity="0.55"/>
-<text x="250" y="344" font-size="30" font-weight="600" fill="#5fe0ac" text-anchor="middle">3.0 Alpha 1</text>
+<text x="96" y="340" font-size="116" font-weight="700" fill="#f4f8ff">PariCPU</text>
+<text x="100" y="412" font-size="44" fill="#aebed2">Температура CPU и GPU</text>
+<text x="100" y="464" font-size="44" fill="#aebed2">прямо у часов</text>
+<rect x="100" y="496" width="300" height="56" rx="28" fill="#20bb83" fill-opacity="0.16" stroke="#20bb83" stroke-opacity="0.55"/>
+<text x="250" y="534" font-size="30" font-weight="600" fill="#5fe0ac" text-anchor="middle">3.0 Alpha 1</text>
 <rect x="0" y="590" width="1600" height="310" fill="#1a2232"/>
 <rect x="0" y="590" width="1600" height="2" fill="#2e3a4f"/>
 <rect x="96" y="672" width="116" height="116" rx="24" fill="#2a3448"/>

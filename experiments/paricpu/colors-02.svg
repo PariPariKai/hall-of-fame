@@ -40,29 +40,27 @@
 </defs>
 <rect width="1600" height="900" fill="url(#bg)"/>
 <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
-<text x="800" y="140" font-size="76" font-weight="700" fill="#f4f8ff">Цвет сам скажет, когда жарко</text>
-<rect x="110" y="210" width="430" height="560" rx="34" fill="#182131" stroke="#20bb83" stroke-opacity="0.45" stroke-width="3"/>
-<rect x="585" y="210" width="430" height="560" rx="34" fill="#182131" stroke="#ff982a" stroke-opacity="0.45" stroke-width="3"/>
-<rect x="1060" y="210" width="430" height="560" rx="34" fill="#182131" stroke="#ff5259" stroke-opacity="0.45" stroke-width="3"/>
-<text x="325" y="318" font-size="80" font-weight="700" fill="#5fe0ac">45 °C</text>
-<text x="800" y="318" font-size="80" font-weight="700" fill="#ffb25c">68 °C</text>
-<text x="1275" y="318" font-size="80" font-weight="700" fill="#ff7a80">86 °C</text>
-<use href="#cpu45" x="145" y="380" width="168" height="168"/>
-<use href="#gpu45" x="337" y="380" width="168" height="168"/>
-<use href="#cpu68" x="620" y="380" width="168" height="168"/>
-<use href="#gpu68" x="812" y="380" width="168" height="168"/>
-<use href="#cpu86" x="1095" y="380" width="168" height="168"/>
-<use href="#gpu86" x="1287" y="380" width="168" height="168"/>
-<g font-size="36" fill="#aebed2">
-<text x="229" y="600">CPU</text><text x="421" y="600">GPU</text>
-<text x="704" y="600">CPU</text><text x="896" y="600">GPU</text>
-<text x="1179" y="600">CPU</text><text x="1371" y="600">GPU</text>
+<rect x="250" y="270" width="340" height="500" rx="30" fill="#182131" stroke="#20bb83" stroke-opacity="0.45" stroke-width="3"/>
+<rect x="630" y="270" width="340" height="500" rx="30" fill="#182131" stroke="#ff982a" stroke-opacity="0.45" stroke-width="3"/>
+<rect x="1010" y="270" width="340" height="500" rx="30" fill="#182131" stroke="#ff5259" stroke-opacity="0.45" stroke-width="3"/>
+<text x="420" y="370" font-size="72" font-weight="700" fill="#5fe0ac">45 °C</text>
+<text x="800" y="370" font-size="72" font-weight="700" fill="#ffb25c">68 °C</text>
+<text x="1180" y="370" font-size="72" font-weight="700" fill="#ff7a80">86 °C</text>
+<use href="#cpu45" x="278" y="420" width="128" height="128"/>
+<use href="#gpu45" x="434" y="420" width="128" height="128"/>
+<use href="#cpu68" x="658" y="420" width="128" height="128"/>
+<use href="#gpu68" x="814" y="420" width="128" height="128"/>
+<use href="#cpu86" x="1038" y="420" width="128" height="128"/>
+<use href="#gpu86" x="1194" y="420" width="128" height="128"/>
+<g font-size="32" fill="#aebed2">
+<text x="342" y="598">CPU</text><text x="498" y="598">GPU</text>
+<text x="722" y="598">CPU</text><text x="878" y="598">GPU</text>
+<text x="1102" y="598">CPU</text><text x="1258" y="598">GPU</text>
 </g>
-<g font-size="46" font-weight="600">
-<text x="325" y="700" fill="#5fe0ac">спокойно</text>
+<g font-size="44" font-weight="600">
+<text x="420" y="700" fill="#5fe0ac">спокойно</text>
 <text x="800" y="700" fill="#ffb25c">тепло</text>
-<text x="1275" y="700" fill="#ff7a80">горячо</text>
+<text x="1180" y="700" fill="#ff7a80">горячо</text>
 </g>
-<text x="800" y="850" font-size="34" fill="#8796ad">CPU: рамка одного цвета. GPU: трёхцветная шкала.</text>
 </g>
 </svg>
