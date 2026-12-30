@@ -8,17 +8,18 @@
   const ROWS = 3;            // сколько пустых строк в новой категории
   const MAX_TEXT = 300, MAX_GOALS = 40, MAX_OWN = 12;
 
-  // Категории: id, название, иконка, пример в первой строке. id хранится в черновике — не менять.
+  // Категории: id, название, иконка, цвет ёлочного шара (на странице и на листе), пример в первой строке. id хранится в черновике — не менять.
   const CATS = [
-    ['health', 'Здоровье', 'heart', 'Спать больше 5 часов'],
-    ['money', 'Финансы', 'coins', 'Накопить на отпуск'],
-    ['work', 'Работа', 'briefcase', 'Выбить повышение'],
-    ['study', 'Учёба', 'book', 'Дочитать хоть одну книгу'],
-    ['family', 'Семья и друзья', 'users', 'Чаще звонить маме'],
-    ['hobby', 'Хобби', 'palette', 'Достать гитару из шкафа'],
-    ['travel', 'Путешествия', 'plane', 'Увидеть океан'],
-    ['home', 'Дом', 'home', 'Доделать ремонт'],
-  ].map(([id, title, icon, sample]) => ({ id, title, icon, sample }));
+    ['health', 'Здоровье', 'heart', '#e0393e', 'Спать больше 5 часов'],
+    ['money', 'Финансы', 'coins', '#cf8500', 'Накопить на отпуск'],
+    ['work', 'Работа', 'briefcase', '#2f7de0', 'Выбить повышение'],
+    ['study', 'Учёба', 'book', '#2ea65a', 'Дочитать хоть одну книгу'],
+    ['family', 'Семья и друзья', 'users', '#e0559c', 'Чаще звонить маме'],
+    ['hobby', 'Хобби', 'palette', '#8a55dc', 'Достать гитару из шкафа'],
+    ['travel', 'Путешествия', 'plane', '#14a3b8', 'Увидеть океан'],
+    ['home', 'Дом', 'home', '#e2702a', 'Доделать ремонт'],
+  ].map(([id, title, icon, color, sample]) => ({ id, title, icon, color, sample }));
+  const OWN_COLOR = '#c9372c';
 
   const $ = id => document.getElementById(id);
   const cut = s => { const a = Array.from(s); return a.length > MAX_TEXT ? a.slice(0, MAX_TEXT).join('') : s; };
@@ -75,9 +76,9 @@
   function catCard(cat, goals) {
     const own = !cat.id;
     const el = document.createElement('section');
-    el.className = 'gl-cat';
+    el.className = 'gl-cat snowcap';
     if (!own) el.dataset.id = cat.id;
-    el.innerHTML = `<div class="gl-cat__head">${icon(own ? 'star' : cat.icon)}` + (own
+    el.innerHTML = `<div class="gl-cat__head"><span class="gl-ball" style="--c:${own ? OWN_COLOR : cat.color}">${icon(own ? 'star' : cat.icon)}</span>` + (own
       ? `<input class="gl-cat__title" maxlength="40" placeholder="Название категории" aria-label="Название категории"><button type="button" class="gl-cat__x" aria-label="Убрать категорию" title="Убрать категорию">${icon('x')}</button>`
       : `<h2 class="gl-cat__title">${esc(cat.title)}</h2>`) +
       `</div><ul class="gl-goals"></ul><button type="button" class="gl-add">${icon('plus')}Ещё пункт</button>`;
@@ -99,7 +100,7 @@
       cats: [...document.querySelectorAll('.gl-cat')].map(el => {
         const known = CATS.find(c => c.id === el.dataset.id);
         return {
-          id: known ? known.id : '', icon: known ? known.icon : 'star',
+          id: known ? known.id : '', icon: known ? known.icon : 'star', color: known ? known.color : OWN_COLOR,
           title: known ? known.title : el.querySelector('input').value.trim(),
           goals: areas(el).map(t => t.value.trim()).filter(Boolean),
         };
@@ -209,7 +210,8 @@
       const a = document.createElement('a');
       a.href = link; a.download = name;
       document.body.append(a); a.click(); a.remove();
-      say(`Готово, PDF скачан. Не нашёл файл? <a href="${link}" target="_blank" rel="noopener">Открой его тут</a>`);
+      GoalsSalute.party();
+      say(`Готово, PDF скачан. С наступающим! Не нашёл файл? <a href="${link}" target="_blank" rel="noopener">Открой его тут</a>`);
     });
   });
   $('gl-print').addEventListener('click', () => make(async pages => {

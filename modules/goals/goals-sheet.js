@@ -1,5 +1,5 @@
 // Лист с целями (раздел goals): рисует страницы A4 на canvas и упаковывает их в PDF. Без библиотек.
-//   GoalsSheet.pages({ nick, year, link, cats: [{ title, icon, goals: [] }] }) → [{ blob, w, h }] — JPEG 300 dpi
+//   GoalsSheet.pages({ nick, year, link, cats: [{ title, icon, color, goals: [] }] }) → [{ blob, w, h }] — JPEG 300 dpi
 //   GoalsSheet.pdf(pages, title) → Blob с PDF
 // Лист картинкой, а не текстом: так кириллица и эмодзи выглядят одинаково на любом устройстве без вшитых шрифтов.
 // Размеры ниже — в пунктах PDF (A4 = 595.28 × 841.89).
@@ -7,7 +7,8 @@
   'use strict';
   const W = 595.28, H = 841.89, PX = 2480, S = PX / W;
   const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-  const INK = '#15243d', BLUE = '#1d5f9f', GOLD = '#b5852c', GREY = '#6b7a90';
+  const INK = '#1d2233', GOLD = '#c8901f', GREY = '#7a7060', RED = '#c9372c';
+  const LIGHTS = ['#e8353d', '#f7b51e', '#23a455', '#2b7fe0', '#e64fa0'];
   const SIDE = 50, TOP = 156, BOTTOM = H - 78, GUTTER = 28;
 
   // Чем меньше целей, тем крупнее текст: берём первый вариант, который влез на один лист.
@@ -37,7 +38,7 @@
   function units(ctx, cats, size, colW) {
     const out = [], lh = size * 1.36, indent = size * 1.75;
     cats.forEach(c => {
-      out.push({ head: c, h: size * 2.35, gap: size * 1.35 });
+      out.push({ head: c, h: size * 2.5, gap: size * 1.35 });
       font(ctx, size);
       c.goals.forEach(g => {
         const lines = wrap(ctx, g, colW - indent);
@@ -134,7 +135,7 @@
     chars.forEach((c, i) => { ctx.fillText(c, x, y); x += ws[i] + gap; });
   }
   function checkbox(ctx, x, y, size, mark) {
-    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.9, size * 0.085); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(1.1, size * 0.1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const p = new Path2D(); roundBox(p, x, y, size, size, size * 0.18);
     ctx.fillStyle = '#fff'; ctx.fill(p); ctx.stroke(p);
     if (!mark) return;
@@ -146,6 +147,50 @@
     ctx.stroke(m);
   }
 
+  // Золото с переливом: полоса градиента от (x0, y0) до (x1, y1)
+  function gilt(ctx, x0, y0, x1, y1) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    [[0, '#a56a10'], [.2, '#e9b233'], [.32, '#f8d778'], [.46, '#d3951f'], [.6, '#a56a10'], [.78, '#eab536'], [.88, '#f8d778'], [1, '#b67b17']].forEach(([p, c]) => g.addColorStop(p, c));
+    return g;
+  }
+  // Ёлочный шар; string — длина нитки вверх (0 — без нитки)
+  function ball(ctx, x, y, r, color, string) {
+    if (string) { ctx.strokeStyle = GOLD; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x, y - r - string); ctx.lineTo(x, y - r); ctx.stroke(); }
+    ctx.fillStyle = gilt(ctx, x - r * .4, y, x + r * .4, y);
+    ctx.fillRect(x - r * 0.28, y - r * 1.22, r * 0.56, r * 0.34);
+    const circle = () => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+    ctx.fillStyle = color; circle();
+    let g = ctx.createRadialGradient(x - r * .2, y - r * .25, r * .45, x, y, r);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = g; circle();
+    g = ctx.createRadialGradient(x - r * .36, y - r * .44, 0, x - r * .36, y - r * .44, r * .6);
+    g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.35, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; circle();
+  }
+  // Гирлянда: провод провисает фестонами вдоль верха рамки
+  function garland(ctx, x0, x1, y, spans, sag) {
+    const step = (x1 - x0) / spans;
+    let k = 0;
+    ctx.strokeStyle = '#2c6b45'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x0, y);
+    for (let i = 0; i < spans; i++) ctx.quadraticCurveTo(x0 + step * (i + .5), y + sag * 2, x0 + step * (i + 1), y);
+    ctx.stroke();
+    for (let i = 0; i < spans; i++) for (const t of [.17, .39, .61, .83]) {
+      const x = x0 + step * (i + t), yy = y + sag * 4 * t * (1 - t), c = LIGHTS[k++ % LIGHTS.length];
+      const g = ctx.createRadialGradient(x, yy + 6, 0, x, yy + 6, 12);
+      g.addColorStop(0, c + '66'); g.addColorStop(1, c + '00');
+      ctx.fillStyle = g; ctx.fillRect(x - 12, yy - 6, 24, 24);
+      ctx.fillStyle = '#2c6b45'; ctx.fillRect(x - 1.5, yy - .5, 3, 3);
+      ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, yy + 6.4, 2.9, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(x - 1, yy + 4.9, .8, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function star(ctx, x, y, r, color) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y - r);
+    [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([a, b]) => ctx.quadraticCurveTo(x, y, x + a * r, y + b * r));
+    ctx.fill();
+  }
+
   function background(ctx, year) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     // год в два этажа почти на весь лист
@@ -153,34 +198,40 @@
     font(ctx, 100, 800);
     const size = 100 * (W - 96) / Math.max(...rows.map(r => ctx.measureText(r).width));
     font(ctx, size, 800);
-    ctx.fillStyle = BLUE; ctx.globalAlpha = 0.075; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const cap = size * 0.71, gap = 26, y0 = (H - cap * 2 - gap) / 2 + 24;
+    const sun = ctx.createLinearGradient(0, y0, 0, y0 + cap * 2 + gap);
+    sun.addColorStop(0, '#ffc928'); sun.addColorStop(.5, '#f7a51c'); sun.addColorStop(1, '#ef6b2e');
+    ctx.fillStyle = sun; ctx.globalAlpha = 0.19; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(rows[0], W / 2, y0 + cap);
     ctx.fillText(rows[1], W / 2, y0 + cap * 2 + gap);
     ctx.globalAlpha = 1;
-    [[72, 88, 15], [118, 60, 9], [526, 78, 20], [474, 58, 9], [128, 96, 7], [478, 98, 7]].forEach(([x, yy, r]) => flake(ctx, x, yy, r, BLUE, 0.2));
     // рамка
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 1.2; ctx.strokeRect(22, 22, W - 44, H - 44);
-    ctx.lineWidth = 0.5; ctx.strokeRect(26.5, 26.5, W - 53, H - 53);
-    [[24, 24], [W - 24, 24], [24, H - 24], [W - 24, H - 24]].forEach(([x, yy]) => {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, yy, 13, 0, Math.PI * 2); ctx.fill();
-      flake(ctx, x, yy, 10, GOLD, 1);
+    ctx.strokeStyle = gilt(ctx, 0, 0, W, H);
+    ctx.lineWidth = 3; ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.lineWidth = 0.9; ctx.strokeRect(25.5, 25.5, W - 51, H - 51);
+    // шары на нитках по бокам от заголовка, искры между ними
+    [[60, 84, 13, 0], [96, 62, 8, 1], [122, 88, 9, 2], [535, 88, 13, 3], [499, 64, 8, 4], [473, 86, 9, 0]]
+      .forEach(([x, yy, r, c]) => ball(ctx, x, yy, r, LIGHTS[c], yy - r - 27));
+    [[80, 108, 6], [143, 62, 5], [103, 100, 3.5], [515, 108, 6], [452, 62, 5], [492, 101, 3.5], [48, 128, 3.5], [548, 128, 3.5]].forEach(([x, yy, r]) => star(ctx, x, yy, r, '#eab02c'));
+    garland(ctx, 34, W - 34, 27, 7, 7);
+    [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]].forEach(([x, yy]) => {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, yy, 14, 0, Math.PI * 2); ctx.fill();
+      flake(ctx, x, yy, 12, GOLD, 1);
     });
   }
 
   function header(ctx, d) {
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = INK; font(ctx, 40, 700);
-    spaced(ctx, 'ЦЕЛИ ' + d.year, W / 2, 90, 5);
+    ctx.fillStyle = gilt(ctx, 165, 0, 430, 0); font(ctx, 41, 800);
+    spaced(ctx, 'ЦЕЛИ ' + d.year, W / 2, 94, 4);
     let half = 12;
-    const y = 119;
+    const y = 122;
     if (d.nick) {
       let size = 19;
       font(ctx, size, 600);
       const w = ctx.measureText(d.nick).width;
       if (w > 330) { size *= 330 / w; font(ctx, size, 600); }
-      ctx.fillStyle = GOLD; ctx.textAlign = 'center';
+      ctx.fillStyle = RED; ctx.textAlign = 'center';
       ctx.fillText(d.nick, W / 2, y + size * 0.34);
       half = Math.min(w, 330) / 2 + 14;
     } else flake(ctx, W / 2, y, 7, GOLD, 1);
@@ -213,16 +264,18 @@
     items.forEach(u => {
       const y = TOP + u.y;
       if (u.head) {
-        drawIcon(ctx, u.head.icon, x, y, size * 1.35, BLUE);
-        ctx.fillStyle = BLUE; ctx.textAlign = 'left';
-        const max = colW - size * 1.9;
+        const tint = u.head.color || RED;
+        ball(ctx, x + size * 0.92, y + size * 0.7, size * 0.92, tint, 0);
+        drawIcon(ctx, u.head.icon, x + size * 0.4, y + size * 0.2, size * 1.04, '#fff');
+        ctx.fillStyle = tint; ctx.textAlign = 'left';
+        const max = colW - size * 2.3;
         let s = size * 1.12;
         font(ctx, s, 700);
         const title = (u.head.title || 'Разное').toUpperCase(), w = ctx.measureText(title).width;
         if (w > max) { s *= max / w; font(ctx, s, 700); }
-        ctx.fillText(title, x + size * 1.9, y + size * 1.08);
-        ctx.strokeStyle = GOLD; ctx.lineWidth = 0.7;
-        ctx.beginPath(); ctx.moveTo(x, y + size * 1.72); ctx.lineTo(x + colW, y + size * 1.72); ctx.stroke();
+        ctx.fillText(title, x + size * 2.3, y + size * 1.1);
+        ctx.strokeStyle = gilt(ctx, x, 0, x + colW, 0); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x, y + size * 1.86); ctx.lineTo(x + colW, y + size * 1.86); ctx.stroke();
         return;
       }
       checkbox(ctx, x + 0.5, y + size * 0.14, size * 1.05);
