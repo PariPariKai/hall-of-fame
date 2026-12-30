@@ -774,6 +774,18 @@
       "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/9bf7d047-5dc6-4944-b2de-549295b740b6/600x900",
       "source": "kinopoisk"
     },
+    "movies|адмиралъ": {
+      "list": "movies",
+      "title": "Адмиралъ",
+      "checked": "2026-12-30T19:43:54.610Z",
+      "found": true,
+      "fromUrl": "280938",
+      "year": 2008,
+      "kp": "280938",
+      "url": "https://www.kinopoisk.ru/film/280938/",
+      "cover": "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/353c169b-3391-4c08-8ec4-af9623720c59/600x900",
+      "source": "kinopoisk"
+    },
     "series|неукротимый: повелитель чэньцин (сериал 2019)": {
       "list": "series",
       "title": "Неукротимый: Повелитель Чэньцин (сериал 2019)",
