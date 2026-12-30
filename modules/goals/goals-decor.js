@@ -100,15 +100,27 @@
     hang(el, list, right);
     if (first) parent.prepend(el); else parent.append(el);
   }
+  // Толчок как у маятника: плавно разгоняется, качается всё слабее и замирает. Складывается с обычным
+  // покачиванием (composite: add), поэтому шар не дёргается ни в начале, ни в конце, ни при повторных кликах.
+  const PUSH = 9, SWINGS = 4;   // наибольший угол в градусах и сколько раз качнётся туда-обратно
+  function swing(el) {
+    if (!el.animate || (el.swings || 0) >= 2) return;
+    const len = parseFloat(el.style.getPropertyValue('--len')) + 40;
+    const angle = PUSH * Math.min(1, 90 / len) * (Math.random() < 0.5 ? -1 : 1);   // длинная нитка: угол меньше, качается медленнее
+    const frames = [];
+    for (let i = 0; i <= 120; i++) {
+      const t = i / 120, fade = Math.min(1, t * SWINGS * 2) * (1 - t) ** 2;
+      frames.push({ transform: `rotate(${(angle * fade * Math.sin(t * SWINGS * 2 * Math.PI)).toFixed(3)}deg)` });
+    }
+    el.swings = (el.swings || 0) + 1;
+    el.animate(frames, { duration: SWINGS * (1900 + Math.min(len, 700) * 2), composite: 'add' }).onfinish = () => { el.swings--; };
+  }
   document.addEventListener('click', e => {
     const svg = e.target.closest && e.target.closest('.gl-hang svg');
     if (!svg) return;
     e.preventDefault();
     ding();
-    const el = svg.parentNode;
-    if (still || !el.animate) return;
-    const side = Math.random() < 0.5 ? -1 : 1, k = Math.min(1, 90 / (parseFloat(el.style.getPropertyValue('--len')) + 40));   // длинная нитка — угол меньше
-    el.animate([0, 34, -26, 18, -12, 7, -3, 0].map(a => ({ transform: `rotate(${a * side * k}deg)` })), { duration: 2600, easing: 'ease-out' });
+    if (!still) swing(svg.parentNode);
   });
 
   // ---------- снеговик ----------
