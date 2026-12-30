@@ -2,6 +2,50 @@
   "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; links[].browsers = edge|brave|yandex|opera — логотипы, выезжают при наведении; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
   "experiments": [
     {
+      "id": "paricpu",
+      "title": "PariCPU",
+      "kind": "tool",
+      "status": "testing",
+      "version": "Версия 3.0 Alpha 1",
+      "date": "2026-12-29",
+      "ai": [
+        "GPT"
+      ],
+      "accent": "#20bb83",
+      "gallery": [
+        "experiments/paricpu/tray-01.svg",
+        "experiments/paricpu/colors-02.svg"
+      ],
+      "summary": "Играешь, а комп греется как утюг? Чтобы это заметить, не надо открывать громоздкие окна с сотней графиков. PariCPU ставит у часов два значка с температурой CPU и GPU крупными цифрами. Зелёный, оранжевый, красный: глянул и всё понял.",
+      "features": [
+        "CPU: рамка одного цвета. GPU: трёхцветная шкала",
+        "Навёл мышку: модель и температура",
+        "Правый клик: как часто опрашивать датчики, тонкая рамка, выбор или скрытие GPU",
+        "Сам говорит по-русски, по-английски или на иврите",
+        "Написан на Rust, .NET не нужен"
+      ],
+      "requirements": [
+        "Windows 10 или 11, 64 бита",
+        "Нужны права администратора: внутри подписанный драйвер PawnIO для чтения датчиков",
+        "Сам установщик PariCPU пока без подписи, Windows может переспросить"
+      ],
+      "warning": "Это альфа. Что покажет, зависит от датчиков и драйверов твоего железа.",
+      "links": [
+        {
+          "type": "download",
+          "host": "github",
+          "label": "Скачать для Windows",
+          "size": "3,45 МБ",
+          "url": "https://github.com/PariPariKai/PariCPU/releases/download/v3.0.0-alpha.1/PariCPU-3.0-alpha1-x64-Setup.exe"
+        },
+        {
+          "type": "page",
+          "label": "Страница на GitHub",
+          "url": "https://github.com/PariPariKai/PariCPU"
+        }
+      ]
+    },
+    {
       "id": "clip-factory",
       "title": "Фабрика клипов",
       "kind": "tool",

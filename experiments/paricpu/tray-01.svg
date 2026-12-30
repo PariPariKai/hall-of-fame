@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="PariCPU: значки температуры CPU и GPU в трее рядом с часами">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1420"/><stop offset="1" stop-color="#16233a"/></linearGradient>
+<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#26d78d" stop-opacity="0.22"/><stop offset="1" stop-color="#26d78d" stop-opacity="0"/></radialGradient>
+<symbol id="cpu45" viewBox="0 0 16 16" shape-rendering="crispEdges">
+<path fill="#0c1018" d="M3 3h3v1h-3ZM7 3h1v1h-1ZM12 3h1v1h-1ZM3 4h2v1h-2ZM7 4h1v1h-1ZM9 4h4v1h-4ZM3 5h2v1h-2ZM7 5h1v1h-1ZM9 5h4v1h-4ZM3 6h1v1h-1ZM5 6h1v1h-1ZM7 6h1v1h-1ZM9 6h4v1h-4ZM4 7h2v1h-2ZM7 7h1v1h-1ZM11 7h2v1h-2ZM4 8h2v1h-2ZM7 8h1v1h-1ZM11 8h2v1h-2ZM7 9h4v1h-4ZM12 9h1v1h-1ZM3 10h3v1h-3ZM7 10h4v1h-4ZM12 10h1v1h-1ZM3 11h3v1h-3ZM7 11h4v1h-4ZM12 11h1v1h-1ZM3 12h3v1h-3ZM7 12h1v1h-1ZM11 12h2v1h-2Z"/>
+<path fill="#20bb83" d="M1 0h14v1h-14ZM0 1h16v2h-16ZM0 3h3v10h-3ZM13 3h3v10h-3ZM0 13h16v2h-16ZM1 15h14v1h-14Z"/>
+<path fill="#f9fcff" d="M6 3h1v1h-1ZM8 3h4v1h-4ZM5 4h2v1h-2ZM8 4h1v1h-1ZM5 5h2v1h-2ZM8 5h1v1h-1ZM4 6h1v1h-1ZM6 6h1v1h-1ZM8 6h1v1h-1ZM3 7h1v1h-1ZM6 7h1v1h-1ZM8 7h3v1h-3ZM3 8h1v1h-1ZM6 8h1v1h-1ZM8 8h3v1h-3ZM3 9h4v1h-4ZM11 9h1v1h-1ZM6 10h1v1h-1ZM11 10h1v1h-1ZM6 11h1v1h-1ZM11 11h1v1h-1ZM6 12h1v1h-1ZM8 12h3v1h-3Z"/>
+</symbol>
+<symbol id="gpu68" viewBox="0 0 16 16" shape-rendering="crispEdges">
+<path fill="#0c1018" d="M3 3h1v1h-1ZM7 3h2v1h-2ZM11 3h2v1h-2ZM4 4h4v1h-4ZM9 4h2v1h-2ZM12 4h1v1h-1ZM4 5h4v1h-4ZM9 5h2v1h-2ZM12 5h1v1h-1ZM4 6h4v1h-4ZM9 6h2v1h-2ZM12 6h1v1h-1ZM6 7h3v1h-3ZM11 7h2v1h-2ZM6 8h3v1h-3ZM11 8h2v1h-2ZM4 9h2v1h-2ZM7 9h1v1h-1ZM9 9h2v1h-2ZM12 9h1v1h-1ZM4 10h2v1h-2ZM7 10h1v1h-1ZM9 10h2v1h-2ZM12 10h1v1h-1ZM4 11h2v1h-2ZM7 11h1v1h-1ZM9 11h2v1h-2ZM12 11h1v1h-1ZM3 12h1v1h-1ZM6 12h3v1h-3ZM11 12h2v1h-2Z"/>
+<path fill="#26d78d" d="M1 0h14v1h-14Z"/>
+<path fill="#f9fcff" d="M4 3h3v1h-3ZM9 3h2v1h-2ZM3 4h1v1h-1ZM8 4h1v1h-1ZM11 4h1v1h-1ZM3 5h1v1h-1ZM8 5h1v1h-1ZM11 5h1v1h-1ZM3 6h1v1h-1ZM8 6h1v1h-1ZM11 6h1v1h-1ZM3 7h3v1h-3ZM9 7h2v1h-2ZM3 8h3v1h-3ZM9 8h2v1h-2ZM3 9h1v1h-1ZM6 9h1v1h-1ZM8 9h1v1h-1ZM11 9h1v1h-1ZM3 10h1v1h-1ZM6 10h1v1h-1ZM8 10h1v1h-1ZM11 10h1v1h-1ZM3 11h1v1h-1ZM6 11h1v1h-1ZM8 11h1v1h-1ZM11 11h1v1h-1ZM4 12h2v1h-2ZM9 12h2v1h-2Z"/>
+<path fill="#ff5259" d="M1 15h14v1h-14Z"/>
+<path fill="#ffcf40" d="M0 1h16v2h-16ZM0 3h3v10h-3ZM13 3h3v10h-3ZM0 13h16v2h-16Z"/>
+</symbol>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="860" cy="720" r="430" fill="url(#glow)"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="96" y="190" font-size="116" font-weight="700" fill="#f4f8ff">PariCPU</text>
+<text x="100" y="268" font-size="46" fill="#aebed2">Температура CPU и GPU прямо у часов</text>
+<rect x="100" y="306" width="300" height="56" rx="28" fill="#20bb83" fill-opacity="0.16" stroke="#20bb83" stroke-opacity="0.55"/>
+<text x="250" y="344" font-size="30" font-weight="600" fill="#5fe0ac" text-anchor="middle">3.0 Alpha 1</text>
+<rect x="0" y="590" width="1600" height="310" fill="#1a2232"/>
+<rect x="0" y="590" width="1600" height="2" fill="#2e3a4f"/>
+<rect x="96" y="672" width="116" height="116" rx="24" fill="#2a3448"/>
+<rect x="244" y="672" width="116" height="116" rx="24" fill="#2a3448"/>
+<rect x="392" y="672" width="116" height="116" rx="24" fill="#2a3448"/>
+<path d="M566 752l26-30 26 30" fill="none" stroke="#8796ad" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<use href="#cpu45" x="650" y="626" width="208" height="208"/>
+<use href="#gpu68" x="890" y="626" width="208" height="208"/>
+<text x="1160" y="726" font-size="100" font-weight="600" fill="#f4f8ff">21:37</text>
+<text x="1164" y="802" font-size="50" fill="#aebed2">29.12.2026</text>
+<rect x="824" y="412" width="340" height="120" rx="22" fill="#283246" stroke="#45536c" stroke-width="3"/>
+<path d="M972 530l22 26 22-26Z" fill="#283246"/>
+<path d="M972 532l22 26 22-26" fill="none" stroke="#45536c" stroke-width="3" stroke-linejoin="round"/>
+<text x="994" y="490" font-size="54" font-weight="600" fill="#f4f8ff" text-anchor="middle">GPU · 68 °C</text>
+</g>
+</svg>
