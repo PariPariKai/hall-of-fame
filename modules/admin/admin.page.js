@@ -1754,7 +1754,7 @@ const modulesSection = {
         <label class="check-line" title="${locked ? 'Админку не выключить' : 'Раздел на сайте'}"><input type="checkbox" data-f="on"${on ? ' checked' : ''}${locked ? ' disabled' : ''}>${on ? 'Включён' : 'Выключен'}</label>
         <input class="inp" data-f="title" value="${esc(m.title)}" aria-label="Название в меню">
         <span class="mods__page">${on ? `<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.page)}</a>` : esc(m.page)}${blocks[b].name === null
-          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}</span>
+          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}${siteModules.inMenu(m) ? '' : '<span class="hint-inline">нет в меню, вход с главной</span>'}</span>
         ${moveBtns(b, r, last)}
       </div>`;
     };

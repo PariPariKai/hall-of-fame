@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Цели 2027 - Hall of Fame</title>
+<meta name="description" content="Запиши цели на 2027 год и забери их красивым листом в PDF.">
+<link rel="stylesheet" href="core/site.css?v=12">
+<!--
+  Цели 2027 — временная страница: зритель пишет цели по категориям и забирает лист A4 в PDF или на принтер.
+  Ничего никуда не отправляется: черновик лежит в браузере зрителя, PDF собирается там же (modules/goals/goals-sheet.js).
+  Убрать с сайта: админка → «Разделы» → выключить «Цели 2027» (пропадёт и кнопка на главной).
+-->
+<link rel="stylesheet" href="modules/goals/goals.page.css?v=1">
+</head>
+<body class="goals-page">
+<script src="core/core.js?v=2"></script><script src="core/site.js?v=37"></script>
+
+<div class="gl-year" aria-hidden="true"><span>20</span><span>27</span></div>
+
+<div class="wrap">
+  <header class="header">
+    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg>Цели 2027<svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg></h1>
+    <p class="subtitle">Запиши сейчас, <span class="accent">проверь через год</span></p>
+  </header>
+
+  <form id="gl-form" novalidate>
+    <label class="gl-nick"><span>Чьи цели</span>
+      <input class="inp" id="gl-nick" maxlength="40" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Твой ник"></label>
+
+    <div class="gl-cats" id="gl-cats"><button type="button" class="gl-more" id="gl-more"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Своя категория</button></div>
+
+    <section class="panel gl-end">
+      <h2>Готово? Забирай</h2>
+      <p>Лист A4 с твоими целями. В конце 2027 поставишь в квадратиках галочки и крестики.</p>
+      <div class="gl-btns">
+        <button type="submit" class="btn btn--solid" id="gl-pdf"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg><span>Скачать PDF</span></button>
+        <button type="button" class="btn" id="gl-print"><svg class="ic" aria-hidden="true"><use href="#i-printer"></use></svg><span>Распечатать</span></button>
+      </div>
+      <p class="gl-status" id="gl-status" role="status"></p>
+      <p class="gl-note">Цели видишь только ты: они хранятся в твоём браузере и никуда не отправляются.
+        <button type="button" class="gl-wipe" id="gl-wipe">Стереть всё</button></p>
+    </section>
+  </form>
+</div>
+
+<div class="gl-print" id="gl-sheets" aria-hidden="true"></div>
+
+<script src="modules/goals/goals-sheet.js?v=1"></script>
+<script src="modules/goals/goals.page.js?v=1"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@
 //   siteModules.pageOn('movies.html') — страница открыта?  siteModules.on('movies') — то же по id раздела
 //   siteModules.list() — разделы по порядку; siteModules.ready — промис свежих данных; siteModules.onChange(fn)
 //   siteModules.isPrivate(m) — раздел «только для меня»; siteModules.streamer() — этот браузер вошёл (токен или код)
+//   siteModules.inMenu(m) — показывать ли раздел в верхнем меню (menu: FALSE — нет)
 //   siteModules.isSeparator(m) — разделитель внутри выпадающего списка (id «sep-…», без страницы, title — подпись)
 //   siteProfile.name / .channel / .twitchUrl / .tz / .season / .donateUrl
 //   В разметке: data-module="movies" — блок спрячется, если раздел выключен.
@@ -25,12 +26,13 @@
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
     ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'], ['suggest', 'Предложка', 'suggest.html', '', 'TRUE'],
+    ['goals', 'Цели 2027', 'goals.html', '', '', 'TRUE', 'FALSE'],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['sep-wheels', 'Рулетки', '', 'Для стримера'],
     ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
     ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
-  ].map(([id, title, page, group, hot, on]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '' }));
+  ].map(([id, title, page, group, hot, on, menu]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '', menu: menu || '' }));
   const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
@@ -38,6 +40,8 @@
   const truthy = v => /^(true|1|yes|да)$/i.test(String(v == null ? '' : v).trim());
   const isOn = m => String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on);
   const isPrivate = m => truthy(m.private);
+  // menu: FALSE — раздел работает и находится поиском, но в верхнем меню его нет (на него ведёт кнопка на другой странице)
+  const inMenu = m => !/^(false|0|no|нет)$/i.test(String(m.menu == null ? '' : m.menu).trim());
   const isSeparator = m => /^sep-/.test(String(m.id || '')) && !m.page;
   // «Свой» браузер: здесь входили в админку (токен) или вводили код рулеток. Только он видит разделы «только для меня» в меню.
   // Это не защита (страницы открываются по прямой ссылке и всё равно просят вход), а просто не дразним посетителей.
@@ -109,7 +113,7 @@
     on: id => { const m = state.modules.find(x => x.id === id); return !m || isOn(m); },
     pageOn: href => !closedPages().includes(fileOf(href)),
     onChange: fn => listeners.push(fn),
-    isOn, isPrivate, isSeparator, streamer,
+    isOn, isPrivate, isSeparator, inMenu, streamer,
     ready: null,
   };
 
@@ -118,7 +122,7 @@
     window.hof ? hof.config().catch(() => null) : null,
   ]).then(([mods, cfg]) => {
     const next = {
-      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '' })) : state.modules,
+      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '', menu: m.menu || '' })) : state.modules,
       profile: cfg ? profileFrom(cfg) : state.profile,
     };
     if (JSON.stringify(next) === JSON.stringify(state)) return api;
@@ -196,6 +200,14 @@
     gavel: '<path d="m14.5 12.5-8 8a2.12 2.12 0 1 1-3-3l8-8M16 16l6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/>',
     ban: '<circle cx="12" cy="12" r="9.5"/><path d="m5.3 5.3 13.4 13.4"/>',
     tree: '<path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z"/><path d="M12 22v-3"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    briefcase: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect x="2" y="6" width="20" height="14" rx="2"/>',
+    book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2z"/>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+    home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
     copy: '<rect x="8" y="8" width="14" height="14" rx="2.5"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>',
   };
 
@@ -203,7 +215,7 @@
   // Разделы «только для меня» видны только в браузере, где стример вошёл (siteModules.streamer()).
   function navLinks() {
     const out = [], groups = {}, mine = siteModules.streamer();
-    siteModules.list().filter(m => (m.page || siteModules.isSeparator(m)) && siteModules.isOn(m) && (mine || !siteModules.isPrivate(m))).forEach(m => {
+    siteModules.list().filter(m => (m.page || siteModules.isSeparator(m)) && siteModules.isOn(m) && siteModules.inMenu(m) && (mine || !siteModules.isPrivate(m))).forEach(m => {
       const sep = siteModules.isSeparator(m);
       if (sep && !m.group) return;   // разделитель имеет смысл только внутри выпадающего списка
       // hot — кнопка выделена золотой мерцающей рамкой (только отдельные ссылки, не пункты выпадающих списков)
