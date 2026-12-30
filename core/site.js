@@ -14,7 +14,9 @@
 //   siteModules.list() — разделы по порядку; siteModules.ready — промис свежих данных; siteModules.onChange(fn)
 //   siteModules.isPrivate(m) — раздел «только для меня»; siteModules.streamer() — этот браузер вошёл (токен или код)
 //   siteModules.inMenu(m) — показывать ли раздел в верхнем меню (menu: FALSE — нет)
-//   siteModules.expired(m) — у раздела вышел срок: until (ГГГГ-ММ-ДД) — последний день, когда он открыт, дальше закрывается сам
+//   siteModules.offSeason(m) — включён, но сейчас не его время. from и until — первый и последний день раздела:
+//     ГГГГ-ММ-ДД — один раз, ММ-ДД в обоих — каждый год (12-18 и 01-14: с 18 декабря по 14 января)
+//   siteModules.today() — сегодня у стримера, ГГГГ-ММ-ДД;  siteModules.newYear() — какой Новый год встречаем: с июля уже следующий. В разметке: <span data-new-year></span>
 //   siteModules.isSeparator(m) — разделитель внутри выпадающего списка (id «sep-…», без страницы, title — подпись)
 //   siteProfile.name / .channel / .twitchUrl / .tz / .season / .donateUrl
 //   В разметке: data-module="movies" — блок спрячется, если раздел выключен.
@@ -27,24 +29,31 @@
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
     ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'], ['suggest', 'Предложка', 'suggest.html', '', 'TRUE'],
-    ['goals', 'Цели 2027', 'goals.html', '', '', 'TRUE', 'FALSE', '2027-01-14'],
+    ['goals', 'Цели на год', 'goals.html', '', '', 'TRUE', 'FALSE', '12-18', '01-14'],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['sep-wheels', 'Рулетки', '', 'Для стримера'],
     ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
     ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
-  ].map(([id, title, page, group, hot, on, menu, until]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '', menu: menu || '', until: until || '' }));
+  ].map(([id, title, page, group, hot, on, menu, from, until]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '', menu: menu || '', from: from || '', until: until || '' }));
   const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
 
   const truthy = v => /^(true|1|yes|да)$/i.test(String(v == null ? '' : v).trim());
-  // until — последний день раздела по часовому поясу стримера; на следующий день isOn станет false без всяких правок
-  const expired = m => {
-    const until = String(m.until || '').trim();
-    return /^\d{4}-\d\d-\d\d$/.test(until) && new Intl.DateTimeFormat('en-CA', { timeZone: profile.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) > until;
+  // Сроки считаются по часовому поясу стримера, раздел открывается и закрывается сам, без правок в файлах
+  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: profile.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const offSeason = m => {
+    const from = String(m.from || '').trim(), until = String(m.until || '').trim(), now = today();
+    if (/^\d\d-\d\d$/.test(from) && /^\d\d-\d\d$/.test(until)) {
+      const d = now.slice(5);
+      return from <= until ? d < from || d > until : d < from && d > until;   // второй случай — срок через Новый год
+    }
+    const full = s => /^\d{4}-\d\d-\d\d$/.test(s);
+    return (full(from) && now < from) || (full(until) && now > until);
   };
-  const isOn = m => (String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on)) && !expired(m);
+  const newYear = () => { const [y, mo] = today().split('-').map(Number); return mo >= 7 ? y + 1 : y; };
+  const isOn = m => (String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on)) && !offSeason(m);
   const isPrivate = m => truthy(m.private);
   // menu: FALSE — раздел работает и находится поиском, но в верхнем меню его нет (на него ведёт кнопка на другой странице)
   const inMenu = m => !/^(false|0|no|нет)$/i.test(String(m.menu == null ? '' : m.menu).trim());
@@ -97,6 +106,7 @@
       '.hof-closed-box h1{font-size:28px;letter-spacing:2px;text-transform:uppercase;color:var(--gold,#FAC775);margin:0 0 12px}' +
       '.hof-closed-box p{color:var(--muted,rgba(255,255,255,.62));line-height:1.6;margin:0 0 20px}' +
       '.hof-closed-box a{color:var(--gold,#FAC775)}';
+    document.querySelectorAll('[data-new-year]').forEach(el => { el.textContent = newYear(); });
     if (here() === 'index.html') document.title = profile.name;   // заголовок главной — имя стримера
     const shut = closed.includes(here());
     const shutTitle = 'Раздел закрыт · ';
@@ -119,7 +129,7 @@
     on: id => { const m = state.modules.find(x => x.id === id); return !m || isOn(m); },
     pageOn: href => !closedPages().includes(fileOf(href)),
     onChange: fn => listeners.push(fn),
-    isOn, expired, isPrivate, isSeparator, inMenu, streamer,
+    isOn, offSeason, newYear, today, isPrivate, isSeparator, inMenu, streamer,
     ready: null,
   };
 
@@ -128,7 +138,7 @@
     window.hof ? hof.config().catch(() => null) : null,
   ]).then(([mods, cfg]) => {
     const next = {
-      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '', menu: m.menu || '', until: m.until || '' })) : state.modules,
+      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '', menu: m.menu || '', from: m.from || '', until: m.until || '' })) : state.modules,
       profile: cfg ? profileFrom(cfg) : state.profile,
     };
     if (JSON.stringify(next) === JSON.stringify(state)) return api;

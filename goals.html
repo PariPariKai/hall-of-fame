@@ -3,24 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Цели 2027 - Hall of Fame</title>
-<meta name="description" content="Запиши цели на 2027 год и забери их красивым листом в PDF.">
+<title>Цели на год - Hall of Fame</title>
+<meta name="description" content="Запиши цели на год и забери их красивым листом в PDF.">
 <link rel="stylesheet" href="core/site.css?v=12">
 <!--
-  Цели 2027 — временная страница: зритель пишет цели по категориям и забирает лист A4 в PDF или на принтер.
+  Цели на год — сезонная страница: сама открывается 18 декабря и закрывается после 14 января, номер года подставляется сам.
+  Зритель пишет цели по категориям и забирает лист A4 в PDF или на принтер.
   Ничего никуда не отправляется: черновик лежит в браузере зрителя, PDF собирается там же (modules/goals/goals-sheet.js).
-  Убрать с сайта: админка → «Разделы» → выключить «Цели 2027» (пропадёт и кнопка на главной).
+  Сроки и выключатель: админка → «Разделы» → «Цели на год» (вместе со страницей прячется и кнопка на главной).
 -->
 <link rel="stylesheet" href="modules/goals/goals.page.css?v=5">
 </head>
 <body class="goals-page">
-<script src="core/core.js?v=2"></script><script src="core/site.js?v=38"></script>
+<script src="core/core.js?v=2"></script><script src="core/site.js?v=39"></script>
 
-<div class="gl-year" aria-hidden="true"><span>20</span><span>27</span></div>
+<div class="gl-year" aria-hidden="true"><span></span><span></span></div>
 
 <div class="wrap">
   <header class="header">
-    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg>Цели 2027<svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg></h1>
+    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg>Цели <span data-new-year></span><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg></h1>
     <p class="subtitle">Запиши сейчас, <span class="accent">проверь через год</span></p>
   </header>
 
@@ -32,7 +33,7 @@
 
     <section class="panel gl-end snowcap">
       <h2>Готово? Забирай</h2>
-      <p>Лист A4 с твоими целями. В конце 2027 поставишь в квадратиках галочки и крестики.</p>
+      <p>Лист A4 с твоими целями. В конце <span data-new-year></span> поставишь в квадратиках галочки и крестики.</p>
       <p class="gl-until" id="gl-until" hidden></p>
       <div class="gl-btns">
         <button type="submit" class="btn btn--solid" id="gl-pdf"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg><span>Скачать PDF</span></button>
@@ -49,7 +50,7 @@
 
 <script src="modules/goals/goals-salute.js?v=1"></script>
 <script src="modules/goals/goals-sheet.js?v=3"></script>
-<script src="modules/goals/goals-decor.js?v=3"></script>
-<script src="modules/goals/goals.page.js?v=4"></script>
+<script src="modules/goals/goals-decor.js?v=4"></script>
+<script src="modules/goals/goals.page.js?v=5"></script>
 </body>
 </html>

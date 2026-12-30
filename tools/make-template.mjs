@@ -100,7 +100,7 @@ for (const name of EMPTY_TABLES) {
 }
 {
   const d = JSON.parse(rd('data/modules.json'));
-  d.items.forEach(m => { m.on = 'TRUE'; delete m.until; if (m.id === 'pain') m.title = 'Боль стримера'; });
+  d.items.forEach(m => { m.on = 'TRUE'; if (m.id === 'pain') m.title = 'Боль стримера'; });
   wr('data/modules.json', table(d));
 }
 { // личные приветствия зрителей в шаблон не берём

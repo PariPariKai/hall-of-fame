@@ -30,12 +30,12 @@
 </script>
 
 <link rel="stylesheet" href="core/site.css?v=12">
-<link rel="stylesheet" href="modules/home/index.page.css?v=10">
+<link rel="stylesheet" href="modules/home/index.page.css?v=11">
 </head>
 
 <body>
 
-<script src="core/core.js?v=2"></script><script src="core/site.js?v=38"></script>
+<script src="core/core.js?v=2"></script><script src="core/site.js?v=39"></script>
 
 <!-- Розыгрыш: виден, только когда в листе Config raffle_active = TRUE -->
 <section class="event" id="event" hidden aria-label="Розыгрыш">
@@ -48,15 +48,15 @@
   </a>
 </section>
 
-<!-- Временно: цели на 2027 год. Убрать — админка → «Разделы» → выключить «Цели 2027» -->
-<section class="goals27" data-module="goals">
-  <a class="goals27__link snowcap" href="goals.html">
-    <span class="goals27__year" aria-hidden="true">2027</span>
-    <span class="goals27__text">
-      <span class="goals27__title">Какие планы на 2027?</span>
-      <span class="goals27__sub">Запиши цели и забери красивый лист в PDF. Через год проверим</span>
+<!-- Цели на год: видна с 18 декабря по 14 января, номер года подставляет site.js. Сроки — админка → «Разделы» → «Цели на год» -->
+<section class="goals-banner" data-module="goals">
+  <a class="goals-banner__link snowcap" href="goals.html">
+    <span class="goals-banner__year" aria-hidden="true" data-new-year></span>
+    <span class="goals-banner__text">
+      <span class="goals-banner__title">Какие планы на <span data-new-year></span>?</span>
+      <span class="goals-banner__sub">Запиши цели и забери красивый лист в PDF. Через год проверим</span>
     </span>
-    <span class="goals27__cta"><svg class="ic" aria-hidden="true"><use href="#i-pencil"></use></svg>Записать цели</span>
+    <span class="goals-banner__cta"><svg class="ic" aria-hidden="true"><use href="#i-pencil"></use></svg>Записать цели</span>
   </a>
 </section>
 

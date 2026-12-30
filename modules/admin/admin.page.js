@@ -1739,6 +1739,27 @@ const modulesSection = {
     const root = document.createElement('div');
     box.replaceChildren(root);
     const moveBtns = (b, r, last) => `<span class="mods__move"><button type="button" class="btn btn--sm" data-move="-1" title="Выше"${b || r ? '' : ' disabled'}>↑</button><button type="button" class="btn btn--sm" data-move="1" title="Ниже"${last ? ' disabled' : ''}>↓</button></span>`;
+    // Сроки раздела: from и until. «Каждый год» хранит их без года (ММ-ДД), см. siteModules.offSeason
+    const yearly = new Set(blocks.flatMap(b => b.items).filter(m => /^\d\d-\d\d$/.test(m.from || m.until || '')).map(m => m.id));
+    const switchedOn = m => siteModules.isOn(Object.assign({}, m, { from: '', until: '' }));   // галочка раздела, без оглядки на сроки
+    // Ежегодную дату показываем с годом: ближайший срок, который ещё не прошёл
+    const seasonDates = m => {
+      if (!yearly.has(m.id)) return [m.from || '', m.until || ''];
+      const now = siteModules.today(), y = +now.slice(0, 4), from = m.from || '', until = m.until || '';
+      const end = y + (until && until < now.slice(5) ? 1 : 0);
+      return [from && (end - (until && from > until ? 1 : 0)) + '-' + from, until && end + '-' + until];
+    };
+    const seasonNote = m => !switchedOn(m) || !siteModules.offSeason(m) ? '' : m.from && (yearly.has(m.id) || m.from > siteModules.today())
+      ? 'Сейчас закрыт, откроется сам ' + new Date(seasonDates(m)[0] + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long' }) : 'Срок вышел, раздел закрыт';
+    const seasonHtml = m => {
+      if (!m.from && !m.until && siteModules.inMenu(m)) return '';
+      const [from, until] = seasonDates(m);
+      return `<div class="mods__season" title="Первый и последний день раздела. Пусто: открыт, пока не выключишь">
+        <label>Открыт с <input type="date" class="inp" data-f="from" value="${esc(from)}"></label>
+        <label>по <input type="date" class="inp" data-f="until" value="${esc(until)}"></label>
+        <label class="check-line"><input type="checkbox" data-f="yearly"${yearly.has(m.id) ? ' checked' : ''}>Каждый год</label>
+        <span class="mods__season-note">${seasonNote(m)}</span></div>`;
+    };
     const rowHtml = (m, b, r, last) => {
       if (siteModules.isSeparator(m)) return `<div class="mods__row mods__row--sep" data-b="${b}" data-r="${r}">
         <span class="mods__grip" draggable="true" title="Перетащить разделитель"></span>
@@ -1748,15 +1769,14 @@ const modulesSection = {
         ${moveBtns(b, r, last)}
       </div>`;
       const locked = LOCKED_MODULES.includes(m.id);
-      const on = siteModules.isOn(m);
+      const on = switchedOn(m);
       return `<div class="mods__row${on ? '' : ' is-off'}" data-b="${b}" data-r="${r}">
         <span class="mods__grip" draggable="true" title="Перетащить раздел"></span>
         <label class="check-line" title="${locked ? 'Админку не выключить' : 'Раздел на сайте'}"><input type="checkbox" data-f="on"${on ? ' checked' : ''}${locked ? ' disabled' : ''}>${on ? 'Включён' : 'Выключен'}</label>
         <input class="inp" data-f="title" value="${esc(m.title)}" aria-label="Название в меню">
         <span class="mods__page">${on ? `<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.page)}</a>` : esc(m.page)}${blocks[b].name === null
-          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}${siteModules.inMenu(m) ? '' : '<span class="hint-inline">нет в меню, вход с главной</span>'}${m.until || !siteModules.inMenu(m)
-          ? `<label class="mods__until" title="Последний день раздела. На следующий день он закроется сам. Пусто: открыт, пока не выключишь">Открыт по <input type="date" class="inp" data-f="until" value="${esc(m.until || '')}"></label>` : ''}</span>
-        ${moveBtns(b, r, last)}
+          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}${siteModules.inMenu(m) ? '' : '<span class="hint-inline">нет в меню, вход с главной</span>'}</span>
+        ${moveBtns(b, r, last)}${seasonHtml(m)}
       </div>`;
     };
     const gap = k => `<div class="mods__gap" data-gap="${k}"></div>`;
@@ -1791,9 +1811,18 @@ const modulesSection = {
       const row = e.target.closest('[data-r]'); const f = e.target.dataset.f;
       if (!row || !f) return;
       const m = blocks[+row.dataset.b].items[+row.dataset.r];
-      if (f === 'on') { if (e.type === 'change') { m.on = e.target.checked ? 'TRUE' : 'FALSE'; if (e.target.checked && siteModules.expired(m)) m.until = ''; draw(); } }   // включают после срока — срок снимаем
+      if (f === 'on') { if (e.type === 'change') { m.on = e.target.checked ? 'TRUE' : 'FALSE'; draw(); } }
       else if (f === 'hot') { if (e.type === 'change') m.hot = e.target.checked ? 'TRUE' : ''; }
-      else m[f] = e.target.value.trim();
+      else if (f === 'yearly') {
+        if (e.type !== 'change') return;
+        const [from, until] = seasonDates(m);
+        if (e.target.checked) { yearly.add(m.id); m.from = from.slice(5); m.until = until.slice(5); }
+        else { yearly.delete(m.id); m.from = from; m.until = until; }
+        draw();
+      } else if (f === 'from' || f === 'until') {
+        m[f] = yearly.has(m.id) ? e.target.value.slice(5) : e.target.value;
+        row.querySelector('.mods__season-note').textContent = seasonNote(m);
+      } else m[f] = e.target.value.trim();
     };
     root.addEventListener('input', edit);
     root.addEventListener('change', edit);
@@ -1913,12 +1942,14 @@ const modulesSection = {
       if (new Set(named.map(b => b.name)).size < named.length) return toast('Две группы с одинаковым названием: переименуй одну', true);
       const list = flat();
       if (list.some(m => !m.title && !siteModules.isSeparator(m))) return toast('У каждого раздела должно быть название', true);
+      const half = list.find(m => yearly.has(m.id) && !m.from !== !m.until);
+      if (half) return toast(`«${half.title}»: для «Каждый год» нужны обе даты`, true);
       const before = items('modules');
       const changed = list.map(m => {
         const was = before.find(x => x.id === m.id);
         if (!was) return 'добавлен разделитель';
-        if (was.on !== m.on) return (siteModules.isOn(m) ? 'включён ' : 'выключен ') + m.title;
-        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private || (was.hot || '') !== (m.hot || '') || (was.until || '') !== (m.until || '')) return 'изменён ' + (m.title || 'разделитель');
+        if (was.on !== m.on) return (switchedOn(m) ? 'включён ' : 'выключен ') + m.title;
+        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private || (was.hot || '') !== (m.hot || '') || (was.from || '') !== (m.from || '') || (was.until || '') !== (m.until || '')) return 'изменён ' + (m.title || 'разделитель');
         return '';
       }).filter(Boolean).concat(before.some(x => removed.has(x.id)) ? ['убран разделитель'] : []);
       const moved = list.map(m => m.id).join() !== before.map(m => m.id).join();
@@ -1927,6 +1958,7 @@ const modulesSection = {
         // Порядок и значения — как в редакторе; разделы, которых тут нет (добавлены с другого устройства), — в конец
         if (!data.columns.includes('private')) data.columns.push('private');
         if (!data.columns.includes('hot')) data.columns.push('hot');
+        if (!data.columns.includes('from')) data.columns.push('from');
         if (!data.columns.includes('until')) data.columns.push('until');
         const fresh = list.map(m => Object.assign(data.items.find(x => x.id === m.id) || {}, m));
         data.items = fresh.concat(data.items.filter(x => !list.some(m => m.id === x.id) && !removed.has(x.id)));

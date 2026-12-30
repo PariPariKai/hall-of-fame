@@ -3,7 +3,7 @@
 // Лист A4 рисует и упаковывает в PDF goals-sheet.js (GoalsSheet.pages / GoalsSheet.pdf).
 (function () {
   'use strict';
-  const YEAR = 2027;
+  const YEAR = siteModules.newYear();
   const KEY = 'hof-goals-' + YEAR;
   const ROWS = 3;            // сколько пустых строк в новой категории
   const MAX_TEXT = 300, MAX_GOALS = 40, MAX_OWN = 12;
@@ -224,11 +224,15 @@
     window.print();
   }));
 
+  // Номер года: огромные цифры на фоне и вкладка браузера (в тексте его подставляет site.js, data-new-year)
+  document.querySelectorAll('.gl-year span').forEach((el, i) => { el.textContent = String(YEAR).slice(i * 2, i * 2 + 2); });
+  if (siteModules.pageOn('goals.html')) document.title = 'Цели ' + YEAR + ' - Hall of Fame';
+
   // До какого числа открыт раздел (until в data/modules.json): предупреждаем, чтобы успели забрать лист
   function until() {
-    const day = (siteModules.list().find(m => m.id === 'goals') || {}).until, el = $('gl-until');
+    const day = String((siteModules.list().find(m => m.id === 'goals') || {}).until || '').slice(-5), el = $('gl-until');
     el.hidden = !day;
-    if (day) el.textContent = 'Страничка открыта по ' + new Date(day + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long' }) + '. Успей забрать свой лист.';
+    if (day) el.textContent = 'Страничка открыта по ' + new Date(2000, day.slice(0, 2) - 1, +day.slice(3)).toLocaleDateString('ru', { day: 'numeric', month: 'long' }) + '. Успей забрать свой лист.';
   }
   until();
   siteModules.onChange(until);

@@ -79,10 +79,10 @@ body {
   white-space: nowrap;
 }
 
-/* ========== ЦЕЛИ 2027 (временная большая кнопка; раздел goals) ==========
+/* ========== ЦЕЛИ НА ГОД (сезонная большая кнопка; раздел goals) ==========
    Золото настоящее, а не var(--gold): зимой тема голубая, а кнопка должна выделяться */
-.goals27 { max-width: var(--page); margin: 58px auto 0; }
-.goals27__link {
+.goals-banner { max-width: var(--page); margin: 58px auto 0; }
+.goals-banner__link {
   position: relative; display: flex; align-items: center; gap: 20px 34px; padding: 26px 34px; border-radius: 20px;
   color: #fff; text-decoration: none; border: 1px solid rgba(255,205,90,0.5);
   background:
@@ -91,37 +91,37 @@ body {
   box-shadow: 0 0 34px rgba(255,190,60,0.18), 0 14px 34px rgba(0,0,0,0.35);
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
-.goals27__link:hover { transform: translateY(-3px); border-color: rgba(255,220,130,0.9); box-shadow: 0 0 54px rgba(255,190,60,0.34), 0 18px 40px rgba(0,0,0,0.4); }
-.goals27__link:focus-visible { outline: 2px solid #ffd76a; outline-offset: 4px; }
-.goals27__year {
+.goals-banner__link:hover { transform: translateY(-3px); border-color: rgba(255,220,130,0.9); box-shadow: 0 0 54px rgba(255,190,60,0.34), 0 18px 40px rgba(0,0,0,0.4); }
+.goals-banner__link:focus-visible { outline: 2px solid #ffd76a; outline-offset: 4px; }
+.goals-banner__year {
   flex: 0 0 auto; font-size: 104px; line-height: .95; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums;
   color: #f0c04f; background: linear-gradient(110deg, #c8922a 0%, #ffe08a 28%, #fff6d2 38%, #f0c04f 52%, #ffe08a 74%, #c8922a 100%) 0 0 / 220% 100%;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 16px rgba(255,190,60,0.4)); animation: goals27-shine 6s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 16px rgba(255,190,60,0.4)); animation: goals-banner-shine 6s ease-in-out infinite alternate;
 }
-@keyframes goals27-shine { to { background-position: 100% 0; } }
-.goals27__text { flex: 1 1 auto; min-width: 0; display: grid; gap: 8px; }
-.goals27__title { font-size: 30px; font-weight: 700; line-height: 1.2; }
-.goals27__sub { font-size: 16px; line-height: 1.5; color: rgba(255,255,255,0.72); }
-.goals27__cta {
+@keyframes goals-banner-shine { to { background-position: 100% 0; } }
+.goals-banner__text { flex: 1 1 auto; min-width: 0; display: grid; gap: 8px; }
+.goals-banner__title { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.goals-banner__sub { font-size: 16px; line-height: 1.5; color: rgba(255,255,255,0.72); }
+.goals-banner__cta {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 17px 28px; border-radius: 13px;
   font-size: 18px; font-weight: 700; color: #241a04; background: linear-gradient(180deg, #ffe08a, #edb93f); box-shadow: 0 6px 20px rgba(255,190,60,0.3);
 }
 @media (max-width: 1000px) {
-  .goals27 { margin-bottom: 22px; }   /* место для шапки на аватарке */
-  .goals27__link { flex-wrap: wrap; }
-  .goals27__text { flex-basis: 300px; }
-  .goals27__cta { flex: 1 1 100%; }
+  .goals-banner { margin-bottom: 22px; }   /* место для шапки на аватарке */
+  .goals-banner__link { flex-wrap: wrap; }
+  .goals-banner__text { flex-basis: 300px; }
+  .goals-banner__cta { flex: 1 1 100%; }
 }
 @media (max-width: 720px) {
-  .goals27__link { flex-direction: column; text-align: center; padding: 22px 18px 20px; gap: 14px; }
-  .goals27__text { flex-basis: auto; }
-  .goals27__cta { flex: 0 0 auto; width: 100%; }
-  .goals27__year { font-size: 84px; }
-  .goals27__title { font-size: 24px; }
-  .goals27__sub { font-size: 15px; }
+  .goals-banner__link { flex-direction: column; text-align: center; padding: 22px 18px 20px; gap: 14px; }
+  .goals-banner__text { flex-basis: auto; }
+  .goals-banner__cta { flex: 0 0 auto; width: 100%; }
+  .goals-banner__year { font-size: 84px; }
+  .goals-banner__title { font-size: 24px; }
+  .goals-banner__sub { font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .goals27__year { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .goals-banner__year { animation: none; } }
 
 /* ========== HERO ========== */
 .hero {
