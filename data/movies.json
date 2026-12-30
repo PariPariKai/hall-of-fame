@@ -218,6 +218,6 @@
     {"id":"5df48c7f","nick":"Si_ve","title":"Барби: Мечты большого города","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"f19adb92","nick":"Si_ve","title":"Барби: Академия принцесс","year":"","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"01.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
     {"id":"1fc3e827","nick":"Rebel_dragons","title":"Время ведьм","year":"2010","type":"movie","url":"","status":"pending","rating":"","cover_url":"","date_added":"18.12.2026","date_completed":"","notes":"","scheduled_at":"","format":""},
-    {"id":"f8451c84","nick":"Rebel_dragons","title":"Адмиралъ","year":"2008","type":"movie","url":"https://www.kinopoisk.ru/film/280938/","status":"pending","rating":"","cover_url":"","date_added":"30.12.2026","date_completed":"","notes":"","scheduled_at":"30.12.2026 19:00","format":""}
+    {"id":"f8451c84","nick":"Rebel_dragons","title":"Адмиралъ","year":"2008","type":"movie","url":"https://www.kinopoisk.ru/film/280938/","status":"watched","rating":"6","cover_url":"","date_added":"30.12.2026","date_completed":"30.12.2026","notes":"Кажется пора учить историю","scheduled_at":"30.12.2026 19:00","format":""}
   ]
 }
