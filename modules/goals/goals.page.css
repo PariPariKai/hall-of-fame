@@ -60,7 +60,7 @@ body.goals-page .header { position: relative; }
 
 /* ---------- снеговик на сугробе карточки ---------- */
 .gl-snowman { position: absolute; right: 20px; bottom: calc(100% - 3px); width: 88px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 3; -webkit-tap-highlight-color: transparent; }
-.gl-snowman svg { display: block; width: 100%; height: auto; transform-origin: 50% 100%; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
+.gl-snowman svg { display: block; overflow: visible; width: 100%; height: auto; transform-origin: 50% 100%; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
 .gl-snowman:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 12px; }
 .sm-arm { transform-origin: 94px 92px; animation: gl-wave 3.4s ease-in-out infinite; }
 .sm-head { transform-origin: 65px 74px; animation: gl-nod 5s ease-in-out infinite; }

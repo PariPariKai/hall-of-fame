@@ -52,7 +52,7 @@
     '<linearGradient id="gl-carrot"><stop offset="0" stop-color="#ff9d2e"/><stop offset="1" stop-color="#f0641e"/></linearGradient></defs>' +
     // рука слева держит бенгальский огонь
     '<g stroke="#7a4a24" stroke-width="4" stroke-linecap="round" fill="none"><path d="M36 92 13 74M20 79l-9 2"/></g><path d="M13 76 8 48" stroke="#8a8f9c" stroke-width="2" stroke-linecap="round"/>' +
-    '<g class="sm-fire" stroke-linecap="round" stroke-width="2.2">' + [0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => `<path transform="rotate(${a} 8 46)" d="M8 42v-${i % 2 ? 6 : 9}" stroke="${i % 2 ? '#ff8a3c' : '#ffd23f'}" transform-origin="8 46"/>`).join('') + '<circle cx="8" cy="46" r="3" fill="#fff6c9" stroke="none"/></g>' +
+    '<g class="sm-fire" stroke-linecap="round" stroke-width="2.2">' + [0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => `<path transform="rotate(${a} 8 46)" d="M8 42v-${i % 2 ? 6 : 9}" stroke="${i % 2 ? '#ff8a3c' : '#ffd23f'}"/>`).join('') + '<circle cx="8" cy="46" r="3" fill="#fff6c9" stroke="none"/></g>' +
     // рука справа машет
     '<g class="sm-arm" stroke="#7a4a24" stroke-width="4" stroke-linecap="round" fill="none"><path d="M94 92 116 70M109 77l1-10M109 77l11 1"/></g>' +
     '<ellipse cx="65" cy="155" rx="42" ry="5" fill="#5f8fbd" opacity=".3"/>' +
