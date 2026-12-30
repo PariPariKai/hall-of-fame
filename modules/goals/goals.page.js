@@ -88,6 +88,7 @@
     const rows = goals.slice(0, MAX_GOALS);
     while (rows.length < ROWS) rows.push('');
     rows.forEach((g, i) => list.append(goalRow(g, i ? '' : cat.sample, list.dataset.title)));
+    GoalsDecor.card(el, cat.id);
     return el;
   }
   const more = $('gl-more');

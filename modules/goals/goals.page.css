@@ -37,6 +37,44 @@ body.goals-page .title .ic { color: #ffe08a; }
 body.goals-page .subtitle { color: rgba(255, 243, 214, 0.8); }
 @keyframes gl-shine { to { background-position: -200% 0; } }
 
+/* ---------- стеклянные шары на нитках (развешивает goals-decor.js) ---------- */
+.gl-deco { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; }
+.gl-hang { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: gl-sway 5s ease-in-out infinite alternate; }
+.gl-hang i { width: 1.5px; height: var(--len); background: linear-gradient(#fff2bd, #d9a441); opacity: .85; }
+.gl-hang svg { display: block; width: 100%; height: auto; margin-top: -3px; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 0 9px var(--glow)); }
+.gl-hang svg:hover { filter: drop-shadow(0 0 16px var(--glow)) brightness(1.12); }
+@keyframes gl-sway { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+/* по бокам экрана, на длинных нитках: только когда рядом с карточками есть поля */
+.gl-deco--side { display: none; position: fixed; left: 0; right: auto; width: 96px; z-index: 1; }
+.gl-deco--right { left: auto; right: 0; }
+@media (min-width: 1440px) { .gl-deco--side { display: block; } }
+.gl-deco--side .gl-hang { animation-name: gl-sway-long; }
+@keyframes gl-sway-long { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+/* по бокам от заголовка, нитки уходят под меню */
+body.goals-page .header { position: relative; }
+.gl-deco--head { top: -34px; }
+@media (max-width: 1100px) { .gl-deco--head { display: none; } }
+.gl-deco--card { top: 2px; }
+.gl-deco--end { top: 2px; }
+@media (max-width: 720px) { .gl-deco--end { display: none; } }
+
+/* ---------- снеговик на сугробе карточки ---------- */
+.gl-snowman { position: absolute; right: 20px; bottom: calc(100% - 3px); width: 88px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 3; -webkit-tap-highlight-color: transparent; }
+.gl-snowman svg { display: block; width: 100%; height: auto; transform-origin: 50% 100%; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
+.gl-snowman:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 12px; }
+.sm-arm { transform-origin: 94px 92px; animation: gl-wave 3.4s ease-in-out infinite; }
+.sm-head { transform-origin: 65px 74px; animation: gl-nod 5s ease-in-out infinite; }
+.sm-fire { transform-origin: 8px 46px; animation: gl-fire .5s linear infinite; }
+@keyframes gl-wave { 0%, 50%, 100% { transform: rotate(0); } 58%, 74%, 90% { transform: rotate(-20deg); } 66%, 82% { transform: rotate(9deg); } }
+@keyframes gl-nod { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+@keyframes gl-fire { 0%, 100% { transform: scale(1) rotate(0); } 35% { transform: scale(1.25) rotate(14deg); } 70% { transform: scale(.85) rotate(-10deg); } }
+.gl-says {
+  position: absolute; right: calc(100% + 2px); bottom: 52%; width: max-content; max-width: 190px; padding: 9px 13px; border-radius: 14px 14px 3px 14px; pointer-events: none;
+  font: 600 14px/1.35 var(--font); text-align: left; color: #1d2233; background: #fff; box-shadow: 0 0 0 2px #ffd76a, 0 8px 22px rgba(0, 0, 0, 0.45);
+  opacity: 0; transform: scale(.6); transform-origin: 100% 100%; transition: opacity .18s ease, transform .22s cubic-bezier(.3, 1.6, .5, 1);
+}
+.is-talking .gl-says { opacity: 1; transform: none; }
+
 /* ---------- ник ---------- */
 .gl-nick { display: block; max-width: 420px; margin: 0 auto 30px; text-align: center; }
 .gl-nick > span { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
@@ -135,8 +173,8 @@ body.goals-page .gl-btns .btn--solid:hover { background: linear-gradient(180deg,
 .gl-end .gl-note { margin-top: 10px; font-size: 13px; }
 .gl-wipe { font: inherit; color: var(--gold); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; border-radius: 4px; }
 
-@media (max-width: 720px) { body.goals-page .title { font-size: 36px; } }
-@media (prefers-reduced-motion: reduce) { body.goals-page .title, .gl-cat::after, .gl-end::after, .gl-cat .gl-ball { animation: none !important; } }
+@media (max-width: 720px) { body.goals-page .title { font-size: 36px; } .gl-snowman { width: 72px; } }
+@media (prefers-reduced-motion: reduce) { body.goals-page .title, .gl-cat::after, .gl-end::after, .gl-cat .gl-ball, .gl-hang, .gl-snowman g { animation: none !important; } }
 @media (max-width: 520px) {
   .gl-cat { padding: 16px 14px 10px; }
   .gl-btns .btn { flex: 1 1 100%; justify-content: center; }

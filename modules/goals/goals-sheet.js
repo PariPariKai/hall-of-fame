@@ -242,7 +242,7 @@
     ctx.stroke();
   }
 
-  function footer(ctx, d, page, total) {
+  function footer(ctx, d, page, total, man) {
     const y = H - 50, size = 9.5, parts = [`31 декабря ${d.year}:`, 'yes', 'сбылось', 'no', 'не вышло'];
     font(ctx, size);
     const wOf = p => (p === 'yes' || p === 'no' ? 11 : ctx.measureText(p).width);
@@ -257,7 +257,8 @@
     font(ctx, 8); ctx.fillStyle = GREY;
     ctx.fillText(d.link, SIDE - 4, y);
     ctx.textAlign = 'right';
-    if (total > 1) ctx.fillText(`${page} из ${total}`, W - SIDE + 4, y);
+    if (total > 1) ctx.fillText(`${page} из ${total}`, W - SIDE - 48, y);
+    if (man) ctx.drawImage(man, W - SIDE - 40, H - 80, 42, 42 * 160 / 130);   // снеговик стоит на рамке
   }
 
   function column(ctx, items, x, size, colW) {
@@ -284,18 +285,28 @@
     });
   }
 
+  // Снеговик — та же картинка, что на странице (goals-decor.js). Не нарисовался — лист обойдётся без него.
+  async function snowman() {
+    try {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(GoalsDecor.snowmanSvg);
+      await img.decode();
+      return img;
+    } catch (e) { return null; }
+  }
+
   async function pages(d) {
     const canvas = document.createElement('canvas');
     canvas.width = PX; canvas.height = Math.round(H * S);
     const ctx = canvas.getContext('2d');
     ctx.scale(S, S);
-    const plan = layout(ctx, d.cats), out = [];
+    const plan = layout(ctx, d.cats), out = [], man = await snowman();
     for (let p = 0; p < plan.sheets; p++) {
       background(ctx, d.year);
       header(ctx, d);
       plan.columns.slice(p * plan.cols, (p + 1) * plan.cols)
         .forEach((items, i) => column(ctx, items, SIDE + i * (plan.colW + GUTTER), plan.size, plan.colW));
-      footer(ctx, d, p + 1, plan.sheets);
+      footer(ctx, d, p + 1, plan.sheets, man);
       // не toBlob: он ждёт простоя страницы и под анимацией снега тянет по несколько секунд на лист
       const url = canvas.toDataURL('image/jpeg', 0.92);
       if (!url.startsWith('data:image/jpeg')) throw new Error('canvas.toDataURL');
