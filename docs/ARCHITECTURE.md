@@ -32,7 +32,7 @@ img/ sounds/ friends/ experiments/   картинки и звуки
 | `search.js` | Поиск в меню по заказам, играм «Боли», никам и разделам. `site.js` подгружает его сам при первом наведении на поле. Результат ведёт к карточке: `movies.html#show=название`, `movies.html#nick=ник` (так же работают `anime`, `series`, `games`, `pain-games`). |
 | `gate.css` | Экран входа по коду на страницах стримера. |
 | `github.js` | Чтение и запись файлов репозитория через GitHub API (`siteGit`), вход на страницы стримера (`siteGit.gate`). |
-| `winter.css`, `winter-ice.svg` | Зимняя тема (включается в админке: «Настройки» → «Оформление»). |
+| `winter.css`, `winter-ice.svg` | Зимняя тема. Сама включается 1 декабря и выключается 1 марта (`site_season: winter-auto`, даты — `site_season_on` и `site_season_off`); в админке — «Настройки» → «Оформление». |
 
 ### kits/ — общие детали
 

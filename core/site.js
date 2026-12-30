@@ -18,7 +18,7 @@
 //     ГГГГ-ММ-ДД — один раз, ММ-ДД в обоих — каждый год (12-18 и 01-14: с 18 декабря по 14 января)
 //   siteModules.today() — сегодня у стримера, ГГГГ-ММ-ДД;  siteModules.newYear() — какой Новый год встречаем: с июля уже следующий. В разметке: <span data-new-year></span>
 //   siteModules.isSeparator(m) — разделитель внутри выпадающего списка (id «sep-…», без страницы, title — подпись)
-//   siteProfile.name / .channel / .twitchUrl / .tz / .season / .donateUrl
+//   siteProfile.name / .channel / .twitchUrl / .tz / .donateUrl;  siteModules.season() — тема сайта сегодня: 'winter' или ''
 //   В разметке: data-module="movies" — блок спрячется, если раздел выключен.
 (function () {
   'use strict';
@@ -36,7 +36,7 @@
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
     ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
   ].map(([id, title, page, group, hot, on, menu, from, until]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '', menu: menu || '', from: from || '', until: until || '' }));
-  const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
+  const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter-auto', seasonOn: '12-01', seasonOff: '03-01', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
 
@@ -51,6 +51,12 @@
     }
     const full = s => /^\d{4}-\d\d-\d\d$/.test(s);
     return (full(from) && now < from) || (full(until) && now > until);
+  };
+  // 'winter-auto' — зима сама, каждый год: с дня seasonOn (ММ-ДД) до дня seasonOff, в сам этот день её уже нет
+  const season = () => {
+    if (profile.season !== 'winter-auto') return profile.season;
+    const d = today().slice(5), on = profile.seasonOn || '12-01', off = profile.seasonOff || '03-01';
+    return (on <= off ? d >= on && d < off : d >= on || d < off) ? 'winter' : '';
   };
   const newYear = () => { const [y, mo] = today().split('-').map(Number); return mo >= 7 ? y + 1 : y; };
   const isOn = m => (String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on)) && !offSeason(m);
@@ -71,6 +77,8 @@
     if (m) p.channel = m[1].toLowerCase();
     if (isZone(String(c.streamer_timezone || '').trim())) p.tz = c.streamer_timezone.trim();
     if ('site_season' in c) p.season = String(c.site_season || '').trim();
+    if (c.site_season_on) p.seasonOn = c.site_season_on;
+    if (c.site_season_off) p.seasonOff = c.site_season_off;
     if ('streamer_donate_url' in c) p.donateUrl = String(c.streamer_donate_url || '').trim();
     return p;
   }
@@ -129,7 +137,7 @@
     on: id => { const m = state.modules.find(x => x.id === id); return !m || isOn(m); },
     pageOn: href => !closedPages().includes(fileOf(href)),
     onChange: fn => listeners.push(fn),
-    isOn, offSeason, newYear, today, isPrivate, isSeparator, inMenu, streamer,
+    isOn, offSeason, newYear, today, season, isPrivate, isSeparator, inMenu, streamer,
     ready: null,
   };
 
@@ -376,10 +384,10 @@
 
 // ===== Сезонное оформление =====
 // SEASON = 'winter' — ледяные цвета (winter.css), кристаллы льда на фоне (winter-ice.svg) и лёгкий снег.
-// Включается в админке: «Настройки» → «Оформление» (ключ site_season в data/config.json). Проверить без зимы на одной странице — ?season=off в адресе.
+// Включается в админке: «Настройки» → «Оформление» (ключи site_season, site_season_on и site_season_off в data/config.json). Проверить без зимы на одной странице — ?season=off в адресе.
 (function () {
   'use strict';
-  const SEASON = siteProfile.season; // 'winter' или '' — админка → «Настройки» → «Оформление»
+  const SEASON = siteModules.season(); // 'winter' или ''
   const me = document.currentScript;
   // Сезон виден страницам: window.siteSeason и класс season-winter на <html>
   // (по нему, например, шары Хаос-рулетки становятся ёлочными игрушками — и в OBS-оверлее тоже)

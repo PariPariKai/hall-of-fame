@@ -1975,7 +1975,8 @@ const TIMEZONES = [['Asia/Jerusalem', 'Израиль'], ['Europe/Moscow', 'Мо
 const CONFIG_GROUPS = [
   ['Стример', [['streamer_name', 'Имя (в меню и на главной)'], ['streamer_twitch_url', 'Ссылка на Twitch (канал для чата и рулеток)', 'url'], ['streamer_avatar_url', 'Аватарка', 'url'],
     ['streamer_timezone', 'Часовой пояс (время на сайте)', 'select', TIMEZONES], ['streamer_donate_url', 'Ссылка на донат', 'url'], ['streamer_steam_id', 'SteamID64 (часы в играх)'], ['streamer_intro', 'Приветствие на главной', 'textarea']]],
-  ['Оформление', [['site_season', 'Сезонная тема', 'select', [['winter', 'Зима: лёд и снег'], ['', 'Без сезона']]]]],
+  ['Оформление', [['site_season', 'Сезонная тема', 'select', [['winter-auto', 'Зима каждый год, сама по датам'], ['winter', 'Зима всегда'], ['', 'Без сезона']]],
+    ['site_season_on', 'Зима включается', 'monthday', '12-01'], ['site_season_off', 'Зима выключается', 'monthday', '03-01']]],
   // На сайт уходит только SHA-256 хэш кода; пустое поле — код не меняется
   ['Доступ к рулеткам', [['streamer_code_hash', 'Новый код для рулеток, карточек и «Боли»', 'code']]],
   ['Розыгрыш', [['raffle_active', 'Розыгрыш идёт', 'bool'], ['raffle_title', 'Подпись таймера'], ['raffle_date', 'Дата розыгрыша', 'raffle'], ['tickets_banner_url', 'Баннер над билетами', 'url']]],
@@ -1999,6 +2000,13 @@ const configSection = {
         <p class="hint-inline" style="flex:1 1 100%">Верный код помнится в браузере. Сменишь код, и все браузеры и OBS спросят новый.</p>`;
       if (type === 'textarea') return `<label class="field" style="flex:1 1 100%"><span>${esc(label)}</span><textarea class="inp" data-k="${k}" rows="3">${esc(v)}</textarea></label>`;
       if (type === 'bool') return `<div class="field" style="flex:1 1 160px"><span>${esc(label)}</span><label class="check-line"><input type="checkbox" data-k="${k}"${truthy(v) ? ' checked' : ''}>Да</label></div>`;
+      if (type === 'monthday') { // день без года, «ММ-ДД»; options — значение, если в файле пусто
+        const [mo, d] = (/^\d\d-\d\d$/.test(v) ? v : options).split('-');
+        const opts = (n, cur, text) => Array.from({ length: n }, (_, i) => `<option value="${pad(i + 1)}"${+cur === i + 1 ? ' selected' : ''}>${text(i)}</option>`).join('');
+        const month = i => new Date(2000, i, 1).toLocaleDateString('ru', { day: 'numeric', month: 'long' }).replace(/^\S+\s/, '');   // «декабря»
+        return `<div class="field" style="flex:0 1 240px" data-monthday><span>${esc(label)}</span><span class="cfg-md">
+          <select class="inp" data-k="${k}" data-part="md" aria-label="${esc(label)}: день">${opts(31, d, i => i + 1)}</select><select class="inp" data-md-month="${k}" aria-label="${esc(label)}: месяц">${opts(12, mo, month)}</select></span></div>`;
+      }
       if (type === 'raffle') { // в Config дата розыгрыша — «YYYY-MM-DD HH:MM»
         const m = v.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?/) || [];
         return `<label class="field" style="flex:1 1 160px"><span>${esc(label)}</span><input class="inp" type="date" data-k="${k}" data-part="d" value="${m[1] || ''}"></label>
@@ -2011,6 +2019,11 @@ const configSection = {
       (Object.keys(c).some(k => !known.has(k)) ? `<div class="cfg-group"><h3>Прочее</h3><div class="row">${Object.keys(c).filter(k => !known.has(k)).map(k => input([k, k])).join('')}</div></div>` : '') +
       `<div class="cfg-group"><h3>Рулетки</h3><p class="hint-inline">Настройки всех рулеток — на вкладке <a href="#wheels" style="color:var(--gold)">«Рулетки»</a>.</p></div>` +
       `<div class="row"><button type="button" class="btn btn--solid" id="cfg-save">${icon('check')}Сохранить настройки</button></div>`;
+    // Даты зимы нужны, только когда она включается сама
+    const theme = box.querySelector('[data-k="site_season"]');
+    const showDates = () => box.querySelectorAll('[data-monthday]').forEach(el => { el.hidden = theme.value !== 'winter-auto'; });
+    theme.addEventListener('change', showDates);
+    showDates();
     $('cfg-save').addEventListener('click', async e => {
       const btn = e.currentTarget;
       const vals = {};
@@ -2025,6 +2038,7 @@ const configSection = {
         const k = el.dataset.k;
         if (el.dataset.code) return;
         if (el.type === 'checkbox') vals[k] = el.checked ? 'TRUE' : 'FALSE';
+        else if (el.dataset.part === 'md') vals[k] = box.querySelector(`[data-md-month="${k}"]`).value + '-' + el.value;
         else if (el.dataset.part === 'd') vals[k] = el.value ? el.value + (box.querySelector(`[data-k="${k}"][data-part="t"]`).value ? ' ' + box.querySelector(`[data-k="${k}"][data-part="t"]`).value : '') : '';
         else if (el.dataset.part !== 't') vals[k] = el.value.trim();
       });
