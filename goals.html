@@ -11,10 +11,10 @@
   Ничего никуда не отправляется: черновик лежит в браузере зрителя, PDF собирается там же (modules/goals/goals-sheet.js).
   Убрать с сайта: админка → «Разделы» → выключить «Цели 2027» (пропадёт и кнопка на главной).
 -->
-<link rel="stylesheet" href="modules/goals/goals.page.css?v=4">
+<link rel="stylesheet" href="modules/goals/goals.page.css?v=5">
 </head>
 <body class="goals-page">
-<script src="core/core.js?v=2"></script><script src="core/site.js?v=37"></script>
+<script src="core/core.js?v=2"></script><script src="core/site.js?v=38"></script>
 
 <div class="gl-year" aria-hidden="true"><span>20</span><span>27</span></div>
 
@@ -33,6 +33,7 @@
     <section class="panel gl-end snowcap">
       <h2>Готово? Забирай</h2>
       <p>Лист A4 с твоими целями. В конце 2027 поставишь в квадратиках галочки и крестики.</p>
+      <p class="gl-until" id="gl-until" hidden></p>
       <div class="gl-btns">
         <button type="submit" class="btn btn--solid" id="gl-pdf"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg><span>Скачать PDF</span></button>
         <button type="button" class="btn" id="gl-print"><svg class="ic" aria-hidden="true"><use href="#i-printer"></use></svg><span>Распечатать</span></button>
@@ -49,6 +50,6 @@
 <script src="modules/goals/goals-salute.js?v=1"></script>
 <script src="modules/goals/goals-sheet.js?v=3"></script>
 <script src="modules/goals/goals-decor.js?v=3"></script>
-<script src="modules/goals/goals.page.js?v=3"></script>
+<script src="modules/goals/goals.page.js?v=4"></script>
 </body>
 </html>

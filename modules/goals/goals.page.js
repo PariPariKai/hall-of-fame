@@ -224,5 +224,14 @@
     window.print();
   }));
 
+  // До какого числа открыт раздел (until в data/modules.json): предупреждаем, чтобы успели забрать лист
+  function until() {
+    const day = (siteModules.list().find(m => m.id === 'goals') || {}).until, el = $('gl-until');
+    el.hidden = !day;
+    if (day) el.textContent = 'Страничка открыта по ' + new Date(day + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long' }) + '. Успей забрать свой лист.';
+  }
+  until();
+  siteModules.onChange(until);
+
   draw(load());
 })();

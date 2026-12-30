@@ -1754,7 +1754,8 @@ const modulesSection = {
         <label class="check-line" title="${locked ? 'Админку не выключить' : 'Раздел на сайте'}"><input type="checkbox" data-f="on"${on ? ' checked' : ''}${locked ? ' disabled' : ''}>${on ? 'Включён' : 'Выключен'}</label>
         <input class="inp" data-f="title" value="${esc(m.title)}" aria-label="Название в меню">
         <span class="mods__page">${on ? `<a href="${esc(m.page)}" target="_blank" rel="noopener">${esc(m.page)}</a>` : esc(m.page)}${blocks[b].name === null
-          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}${siteModules.inMenu(m) ? '' : '<span class="hint-inline">нет в меню, вход с главной</span>'}</span>
+          ? `<label class="mods__hot" title="Кнопка в меню с золотой мерцающей рамкой"><input type="checkbox" data-f="hot"${truthy(m.hot) ? ' checked' : ''}>Золотая рамка</label>` : ''}${siteModules.inMenu(m) ? '' : '<span class="hint-inline">нет в меню, вход с главной</span>'}${m.until || !siteModules.inMenu(m)
+          ? `<label class="mods__until" title="Последний день раздела. На следующий день он закроется сам. Пусто: открыт, пока не выключишь">Открыт по <input type="date" class="inp" data-f="until" value="${esc(m.until || '')}"></label>` : ''}</span>
         ${moveBtns(b, r, last)}
       </div>`;
     };
@@ -1790,7 +1791,7 @@ const modulesSection = {
       const row = e.target.closest('[data-r]'); const f = e.target.dataset.f;
       if (!row || !f) return;
       const m = blocks[+row.dataset.b].items[+row.dataset.r];
-      if (f === 'on') { if (e.type === 'change') { m.on = e.target.checked ? 'TRUE' : 'FALSE'; draw(); } }
+      if (f === 'on') { if (e.type === 'change') { m.on = e.target.checked ? 'TRUE' : 'FALSE'; if (e.target.checked && siteModules.expired(m)) m.until = ''; draw(); } }   // включают после срока — срок снимаем
       else if (f === 'hot') { if (e.type === 'change') m.hot = e.target.checked ? 'TRUE' : ''; }
       else m[f] = e.target.value.trim();
     };
@@ -1917,7 +1918,7 @@ const modulesSection = {
         const was = before.find(x => x.id === m.id);
         if (!was) return 'добавлен разделитель';
         if (was.on !== m.on) return (siteModules.isOn(m) ? 'включён ' : 'выключен ') + m.title;
-        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private || (was.hot || '') !== (m.hot || '')) return 'изменён ' + (m.title || 'разделитель');
+        if (was.title !== m.title || (was.group || '') !== m.group || (was.private || '') !== m.private || (was.hot || '') !== (m.hot || '') || (was.until || '') !== (m.until || '')) return 'изменён ' + (m.title || 'разделитель');
         return '';
       }).filter(Boolean).concat(before.some(x => removed.has(x.id)) ? ['убран разделитель'] : []);
       const moved = list.map(m => m.id).join() !== before.map(m => m.id).join();
@@ -1926,6 +1927,7 @@ const modulesSection = {
         // Порядок и значения — как в редакторе; разделы, которых тут нет (добавлены с другого устройства), — в конец
         if (!data.columns.includes('private')) data.columns.push('private');
         if (!data.columns.includes('hot')) data.columns.push('hot');
+        if (!data.columns.includes('until')) data.columns.push('until');
         const fresh = list.map(m => Object.assign(data.items.find(x => x.id === m.id) || {}, m));
         data.items = fresh.concat(data.items.filter(x => !list.some(m => m.id === x.id) && !removed.has(x.id)));
       }, e.target.closest('#mods-save'));

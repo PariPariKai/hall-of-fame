@@ -14,6 +14,7 @@
 //   siteModules.list() — разделы по порядку; siteModules.ready — промис свежих данных; siteModules.onChange(fn)
 //   siteModules.isPrivate(m) — раздел «только для меня»; siteModules.streamer() — этот браузер вошёл (токен или код)
 //   siteModules.inMenu(m) — показывать ли раздел в верхнем меню (menu: FALSE — нет)
+//   siteModules.expired(m) — у раздела вышел срок: until (ГГГГ-ММ-ДД) — последний день, когда он открыт, дальше закрывается сам
 //   siteModules.isSeparator(m) — разделитель внутри выпадающего списка (id «sep-…», без страницы, title — подпись)
 //   siteProfile.name / .channel / .twitchUrl / .tz / .season / .donateUrl
 //   В разметке: data-module="movies" — блок спрячется, если раздел выключен.
@@ -26,19 +27,24 @@
     ['pain-games', 'Боль', 'pain-games.html', 'Заказы зрителя'],
     ['experiments', 'Эксперименты', 'experiments.html', ''], ['rules', 'Правила', 'rules.html', ''],
     ['prices', 'Прайс-лист', 'prices.html', '', 'TRUE'], ['suggest', 'Предложка', 'suggest.html', '', 'TRUE'],
-    ['goals', 'Цели 2027', 'goals.html', '', '', 'TRUE', 'FALSE'],
+    ['goals', 'Цели 2027', 'goals.html', '', '', 'TRUE', 'FALSE', '2027-01-14'],
     ['admin', 'Админка сайта', 'admin.html', 'Для стримера'], ['templates', 'Шаблоны', 'templates.html', 'Для стримера'],
     ['sep-wheels', 'Рулетки', '', 'Для стримера'],
     ['picker', 'Рулетка заказов', 'picker.html', 'Для стримера'], ['chat-wheel', 'Чат-рулетка', 'chat-wheel.html', 'Для стримера'],
     ['court', 'Рулетка наказаний', 'court.html', 'Для стримера'], ['pain', 'Боль стримера за шекели', 'pain.html', 'Для стримера'],
     ['cards-stream', 'Хаос-рулетка', 'cards.html?stream', 'Для стримера'], ['cards', 'Админка-рулетка', 'cards.html', 'Для стримера'],
-  ].map(([id, title, page, group, hot, on, menu]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '', menu: menu || '' }));
+  ].map(([id, title, page, group, hot, on, menu, until]) => ({ id, title, page, group, on: on || 'TRUE', private: group === 'Для стримера' ? 'TRUE' : '', hot: hot || '', menu: menu || '', until: until || '' }));
   const DEFAULT_PROFILE = { name: 'ParipariKai', channel: 'pariparikai', tz: 'Asia/Jerusalem', season: 'winter', donateUrl: 'https://dalink.to/pariparikai' };
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
 
   const truthy = v => /^(true|1|yes|да)$/i.test(String(v == null ? '' : v).trim());
-  const isOn = m => String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on);
+  // until — последний день раздела по часовому поясу стримера; на следующий день isOn станет false без всяких правок
+  const expired = m => {
+    const until = String(m.until || '').trim();
+    return /^\d{4}-\d\d-\d\d$/.test(until) && new Intl.DateTimeFormat('en-CA', { timeZone: profile.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) > until;
+  };
+  const isOn = m => (String(m.on == null ? '' : m.on).trim() === '' || truthy(m.on)) && !expired(m);
   const isPrivate = m => truthy(m.private);
   // menu: FALSE — раздел работает и находится поиском, но в верхнем меню его нет (на него ведёт кнопка на другой странице)
   const inMenu = m => !/^(false|0|no|нет)$/i.test(String(m.menu == null ? '' : m.menu).trim());
@@ -113,7 +119,7 @@
     on: id => { const m = state.modules.find(x => x.id === id); return !m || isOn(m); },
     pageOn: href => !closedPages().includes(fileOf(href)),
     onChange: fn => listeners.push(fn),
-    isOn, isPrivate, isSeparator, inMenu, streamer,
+    isOn, expired, isPrivate, isSeparator, inMenu, streamer,
     ready: null,
   };
 
@@ -122,7 +128,7 @@
     window.hof ? hof.config().catch(() => null) : null,
   ]).then(([mods, cfg]) => {
     const next = {
-      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '', menu: m.menu || '' })) : state.modules,
+      modules: Array.isArray(mods) && mods.length ? mods.map(m => ({ id: m.id, title: m.title, page: m.page, group: m.group || '', on: m.on, private: m.private || '', hot: m.hot || '', menu: m.menu || '', until: m.until || '' })) : state.modules,
       profile: cfg ? profileFrom(cfg) : state.profile,
     };
     if (JSON.stringify(next) === JSON.stringify(state)) return api;

@@ -167,6 +167,7 @@ body.goals-page .gl-end {
 .gl-btns .btn { padding: 16px 30px; font-size: 18px; font-weight: 700; gap: 10px; border-radius: 13px; }
 body.goals-page .gl-btns .btn--solid { color: #241a04; border-color: #ffe9ad; background: linear-gradient(180deg, #ffe89f, #edb02f); box-shadow: 0 0 30px rgba(255, 190, 60, 0.5); }
 body.goals-page .gl-btns .btn--solid:hover { background: linear-gradient(180deg, #fff3c9, #ffc64a); box-shadow: 0 0 44px rgba(255, 190, 60, 0.75); }
+.gl-end .gl-until { margin-top: 4px; font-weight: 600; color: var(--gold); }
 .gl-end .gl-status { min-height: 22px; color: #fff; }
 .gl-status.is-err { color: var(--red); }
 .gl-status a { color: var(--gold); }
