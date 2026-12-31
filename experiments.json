@@ -2,6 +2,64 @@
   "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; links[].browsers = edge|brave|yandex|opera — логотипы, выезжают при наведении; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
   "experiments": [
     {
+      "id": "paripari-vault",
+      "title": "PariPariVault",
+      "kind": "tool",
+      "status": "done",
+      "date": "2026-12-31",
+      "ai": [
+        "Claude Opus 5.6",
+        "Fable 5.2",
+        "Sonnet 5.5",
+        "GPT-6.3 Astra"
+      ],
+      "accent": "#a1305e",
+      "gallery": [
+        "experiments/kaivault/v2-01.webp",
+        "experiments/kaivault/v2-02.webp",
+        "experiments/kaivault/v2-03.webp",
+        "experiments/kaivault/v2-04.webp",
+        "experiments/kaivault/v2-05.webp",
+        "experiments/kaivault/v2-06.webp"
+      ],
+      "summary": "Помнишь смешной тикток, который лайкнул год назад? В лайках TikTok нет поиска, листать час. PariPariVault качает твои лайки и избранное на комп и ищет по ним за секунды: по описанию, по словам в видео и даже по тексту на экране. А ещё качает целые каналы и переводит речь.",
+      "features": [
+        "Поиск по описанию, автору, хэштегам, речи и тексту на экране",
+        "Каналы: скачай все видео автора, новые программа найдёт сама",
+        "Перевод речи и текста с экрана прямо на компе, без интернета. С английского нормально, с японского бывает смешно",
+        "Фильтры по языку, стране, категории и музыке",
+        "Удалят видео или забанят автора? Твоя копия останется, с пометкой \"удалено в TikTok\"",
+        "\"Ностальгия\": что ты лайкал в эти дни год назад. И \"Случайное\", если скучно",
+        "Таймлайн по месяцам. Надоел автор или тег? Жми \"Скрыть\"",
+        "5 цветовых тем, 10 языков, обновляется сама"
+      ],
+      "requirements": [
+        "Windows 10 или 11. Бесплатно, без рекламы и регистрации",
+        "Выгрузка данных из TikTok. Программа подскажет, где её взять",
+        "Для перевода модель на 2,8 ГБ. Качается отдельно, если захочешь"
+      ],
+      "storyLabel": "Зачем я это сделал",
+      "storyTitle": "Час листать лайки ради одной шутки",
+      "story": [
+        "Вспоминаешь смешной тикток прямо в разговоре, а найти не можешь: названия не помнишь, поиска в лайках нет. Через час листания шутка уже не в тему. А если автора забанили, видео вообще пропало. Обидно.",
+        "Раньше называлась KaiVault. С TikTok и ByteDance никак не связана. Видео и авторы на скринах выдуманные, картинки нарисовал ИИ."
+      ],
+      "links": [
+        {
+          "type": "download",
+          "host": "github",
+          "label": "Скачать для Windows",
+          "size": "182 МБ",
+          "url": "https://github.com/PariPariKai/PariPariVault/releases/latest"
+        },
+        {
+          "type": "page",
+          "label": "Страница на GitHub",
+          "url": "https://github.com/PariPariKai/PariPariVault"
+        }
+      ]
+    },
+    {
       "id": "paricpu",
       "title": "PariCPU",
       "kind": "tool",
@@ -125,61 +183,6 @@
             "yandex",
             "opera"
           ]
-        }
-      ]
-    },
-    {
-      "id": "paripari-vault",
-      "title": "PariPariVault",
-      "kind": "tool",
-      "status": "done",
-      "date": "2026-11-11",
-      "ai": [
-        "Claude Opus 5.5",
-        "Fable 5.2"
-      ],
-      "badge": {
-        "value": "Ctrl+F",
-        "label": "по лайкам из TikTok"
-      },
-      "accent": "#a1305e",
-      "gallery": [
-        "experiments/kaivault/vault-01.webp",
-        "experiments/kaivault/vault-02.webp",
-        "experiments/kaivault/vault-03.webp",
-        "experiments/kaivault/vault-04.webp"
-      ],
-      "summary": "Помнишь смешной тикток, который лайкнул год назад? В лайках TikTok нет поиска, листать час. PariPariVault качает твои лайки и избранное на комп и делает из них архив с поиском. Нашёл за секунды, скинул другу, пока шутка в тему.",
-      "features": [
-        "Поиск по описанию, автору, хэштегам и даже по тому, что говорят в видео",
-        "Таймлайн по месяцам и категории",
-        "Удалят видео или забанят автора? Твоя копия останется",
-        "Смотреть можно без интернета",
-        "Надоел автор или тег? Жми \"Скрыть\"",
-        "\"Ностальгия\": что ты лайкал в эти дни год назад"
-      ],
-      "requirements": [
-        "Windows 10 или 11. Бесплатно, без регистрации",
-        "Выгрузка данных из TikTok. Программа подскажет, где её взять"
-      ],
-      "storyLabel": "Зачем я это сделал",
-      "storyTitle": "Час листать лайки ради одной шутки",
-      "story": [
-        "Вспоминаешь смешной тикток прямо в разговоре, а найти не можешь: названия не помнишь, поиска в лайках нет. Через час листания шутка уже не в тему. А если автора забанили, видео вообще пропало. Обидно.",
-        "Раньше называлась KaiVault. Сделано с Claude Opus 5.5 и Fable 5.2. С TikTok никак не связана."
-      ],
-      "links": [
-        {
-          "type": "download",
-          "host": "github",
-          "label": "Скачать для Windows",
-          "size": "180 МБ",
-          "url": "https://github.com/PariPariKai/PariPariVault/releases/latest"
-        },
-        {
-          "type": "page",
-          "label": "Страница на GitHub",
-          "url": "https://github.com/PariPariKai/PariPariVault"
         }
       ]
     },
