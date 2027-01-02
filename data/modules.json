@@ -21,6 +21,8 @@
     {"id":"court","title":"Рулетка наказаний","page":"court.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"pain","title":"Боль стримера за шекели","page":"pain.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
     {"id":"cards-stream","title":"Хаос-рулетка","page":"cards.html?stream","group":"Для стримера","on":"TRUE","private":"TRUE"},
-    {"id":"cards","title":"Админка-рулетка","page":"cards.html","group":"Для стримера","on":"TRUE","private":"TRUE"}
+    {"id":"cards","title":"Админка-рулетка","page":"cards.html","group":"Для стримера","on":"TRUE","private":"TRUE"},
+    {"id":"sep-games","title":"Игры с чатом","page":"","group":"Для стримера","on":"TRUE","private":"TRUE"},
+    {"id":"dock","title":"Стыковка","page":"dock.html","group":"Для стримера","on":"TRUE","private":"TRUE"}
   ]
 }

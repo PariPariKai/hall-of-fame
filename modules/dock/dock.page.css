@@ -1,0 +1,84 @@
+/* Стыковка. Сцена всегда 16:9; 1rem = 10 точек экрана 1920×1080 (ставит dock.page.js), поэтому экраны ложатся в рамки 3D-пульта. */
+:root { --amber: #ffb340; --mint: #8ff0c0; --red: #ff4a2e; --paper: #efe9d8; --screen: #0d0f0c;
+  --sign: 'Sofia Sans Extra Condensed', 'Arial Narrow', sans-serif; --mono: 'Martian Mono', Consolas, monospace; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #000; overflow: hidden; }
+body { display: grid; place-items: center; color: var(--paper); font-family: var(--sign); }
+.stage { position: relative; width: 192rem; height: 108rem; overflow: hidden; background: #000; }
+.stage.idle { cursor: none; }
+.view, .hud, .static, .flash { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud { transition: opacity .3s; }
+.stage:is([data-phase=load], [data-phase=blast], [data-phase=lost], [data-phase=credits]) .hud { opacity: 0; transition: none; }
+
+/* ---------- экраны пульта: координаты как SCREENS в dock-cockpit.js ---------- */
+.screen { position: absolute; background: var(--screen); border-radius: 1rem; overflow: hidden; transition: filter .25s, opacity .25s; }
+.screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(rgba(0,0,0,.16) 0 .1rem, transparent .1rem .4rem), linear-gradient(160deg, rgba(255,255,255,.09), transparent 32%); }
+.board { left: 52rem; top: 2rem; width: 88rem; height: 14.2rem; display: flex; align-items: center; justify-content: center; gap: 3rem; padding: 0 3rem; color: var(--amber); background: #140d04; text-shadow: 0 0 1.4rem rgba(255,160,50,.55); }
+.mark { display: block; fill: none; stroke: currentColor; stroke-width: 3.4; }
+.board-sign .mark { width: 10rem; height: 10rem; }
+.board-sign:empty { display: none; } .board-sign:empty + div { text-align: center; }
+.board-main { font-size: 7.4rem; line-height: .95; font-weight: 800; letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
+.board-sub { font-size: 3.9rem; line-height: 1.05; font-weight: 500; color: #ffd9a0; white-space: nowrap; }
+.board-sub b { font-weight: 800; color: #fff; }
+.board.hot { color: #fff; background: #7d1508; text-shadow: none; animation: blink .9s steps(2, jump-none) infinite; }
+.board.calm { color: var(--mint); background: #06130d; text-shadow: 0 0 1.4rem rgba(100,240,170,.4); } .board.calm .board-sub { color: #c9f5dd; }
+@keyframes blink { to { background: #b32412; } }
+.nav { left: 9.2rem; top: 84.2rem; width: 35rem; height: 21.2rem; }
+.keys { left: 50.6rem; top: 84.2rem; width: 90.8rem; height: 21.2rem; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; padding: 1.2rem; }
+.speed { left: 147.8rem; top: 84.2rem; width: 35rem; height: 21.2rem; padding: 1.4rem 1.8rem; }
+
+.key { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: .8rem; background: #1d211c; color: #cfcbb9; transition: background .25s, color .25s; }
+.key .mark { width: 7.4rem; height: 7.4rem; } .key span { font-size: 3.7rem; line-height: 1; font-weight: 700; margin-top: .9rem; } .key em { font: 400 1.7rem/1 var(--mono); opacity: .6; margin-top: .9rem; font-style: normal; }
+.key.want { background: var(--amber); color: #1a1004; }
+.key.bump { animation: bump .35s; }
+@keyframes bump { 0% { background: #fff; color: #000; } }
+
+.sp-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 2.6rem; line-height: 1.15; color: #b9b5a4; } .sp-row b { font: 600 2.3rem/1 var(--mono); color: var(--paper); }
+.sp-now { display: flex; align-items: baseline; gap: .8rem; margin-top: .9rem; color: var(--mint); } .sp-now b { font: 600 5.2rem/1 var(--mono); } .sp-now span { font-size: 2.6rem; } .sp-now em { margin-left: auto; font-size: 3rem; font-weight: 700; font-style: normal; }
+.speed.fast .sp-now { color: var(--red); }
+.sp-bar { position: relative; height: 1.6rem; margin-top: 1.2rem; background: #4a150c; border-radius: .4rem; } .sp-safe { position: absolute; inset: 0 auto 0 0; background: #256b49; border-radius: .4rem 0 0 .4rem; transition: width .6s; } .sp-pin { position: absolute; top: -.5rem; bottom: -.5rem; width: .6rem; margin-left: -.3rem; background: #fff; border-radius: .2rem; }
+
+.stage.dark .screen { filter: brightness(.05); } .stage.dark .screen.spark { filter: brightness(.7); }
+
+/* ---------- за стеклом ---------- */
+.aim { position: absolute; left: 96rem; top: 48rem; width: 15rem; height: 15rem; margin: -7.5rem; fill: none; stroke: rgba(255,255,255,.75); stroke-width: 1; }
+.gate { position: absolute; left: 0; top: 0; width: 8rem; height: 8rem; margin: -4rem; will-change: transform; color: var(--amber); }
+.gate i { position: absolute; width: 28%; height: 28%; border: .35rem solid currentColor; }
+.gate i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; } .gate i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; } .gate i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; } .gate i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.gate b { position: absolute; left: 50%; top: calc(100% + .6rem); transform: translateX(-50%); font-size: 3.2rem; font-weight: 700; white-space: nowrap; text-shadow: 0 0 .6rem #000, 0 0 .3rem #000; }
+.gate.ok { color: var(--mint); }
+.gate-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; } .gate-arrow::before { content: ''; position: absolute; left: -3rem; top: -3rem; border: 3rem solid transparent; border-left-color: var(--red); border-right-width: 0; }
+.floats { position: absolute; inset: 0; }
+.float { position: absolute; font-size: 3.8rem; font-weight: 800; white-space: nowrap; text-shadow: 0 0 .7rem #000, 0 .1rem .3rem #000; animation: fly 2s ease-out forwards; transform: translate(-50%, -50%); }
+@keyframes fly { 0% { opacity: 0; } 12% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); } }
+.feed { position: absolute; left: 10rem; bottom: 33rem; list-style: none; display: grid; gap: .3rem; font-size: 3rem; line-height: 1.1; font-weight: 700; text-shadow: 0 0 .7rem #000, 0 0 .3rem #000; }
+.feed li { max-width: 29rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .feed li:nth-last-child(n+5) { opacity: .5; } .feed span { color: #fff; font-weight: 500; }
+.stage:is([data-phase=lobby], [data-phase=docked]) :is(.aim, .gate, .gate-arrow, .feed) { display: none !important; }
+
+/* ---------- сбор экипажа ---------- */
+.lobby { position: absolute; left: 46rem; top: 21rem; width: 94rem; display: none; text-shadow: 0 0 2rem #000, 0 0 .5rem #000; }
+.stage[data-phase=lobby] .lobby { display: block; }
+.lobby h1 { font-size: 17rem; line-height: .86; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
+.lobby-lead { font-size: 4.8rem; line-height: 1.08; font-weight: 500; margin-top: 1.6rem; }
+.lobby-crew { font-size: 4.4rem; font-weight: 700; color: var(--amber); margin-top: 2rem; } .lobby-crew b { font: 600 4rem/1 var(--mono); }
+.lobby-names { font-size: 3.2rem; line-height: 1.15; font-weight: 700; height: 7.4rem; overflow: hidden; margin-top: .4rem; } .lobby-names span { margin-right: 1.8rem; display: inline-block; }
+.lobby-go { font-size: 3.6rem; font-weight: 500; margin-top: 1rem; }
+
+/* ---------- авария, вспышка, титры ---------- */
+.flash { background: #fff; opacity: 0; pointer-events: none; }
+.static { opacity: 0; image-rendering: pixelated; } .stage[data-phase=lost] .static { opacity: 1; }
+.lost { position: absolute; inset: 0; display: none; place-content: center; text-align: center; } .stage[data-phase=lost] .lost { display: grid; }
+.lost h2, .lost p { justify-self: center; background: #000; padding: .6rem 3rem; } .lost h2 { font-size: 12rem; line-height: 1; font-weight: 800; text-transform: uppercase; } .lost p { font-size: 5rem; font-weight: 500; }
+.credits { position: absolute; inset: 0; display: none; padding: 7rem 0 0 9rem; background: linear-gradient(90deg, rgba(3,5,8,.9) 0, rgba(3,5,8,.72) 48%, transparent 72%); }
+.stage[data-phase=credits] .credits { display: block; animation: show 1.2s; } @keyframes show { from { opacity: 0; } }
+.credits h2 { font-size: 13rem; line-height: .88; font-weight: 800; text-transform: uppercase; max-width: 100rem; } .credits .lead { font-size: 4.4rem; line-height: 1.1; font-weight: 500; margin-top: 1.4rem; max-width: 92rem; }
+.stats { display: flex; gap: 5rem; margin-top: 3rem; } .stats div { font-size: 2.9rem; color: #c8c3b2; } .stats b { display: block; font: 600 4.2rem/1.2 var(--mono); color: var(--paper); }
+.awards { margin-top: 3rem; display: grid; grid-template-columns: max-content 1fr; gap: .5rem 3rem; align-items: baseline; font-size: 4.2rem; line-height: 1.1; max-width: 92rem; } .awards dt { color: #c8c3b2; font-weight: 500; } .awards dd { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .awards small { font-size: 3rem; font-weight: 500; color: #c8c3b2; margin-left: 1rem; }
+.crew { margin-top: 3rem; max-width: 92rem; height: 30rem; overflow: hidden; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); } .crew h3 { font-size: 3rem; font-weight: 500; color: #c8c3b2; } .crew p { font-size: 3.4rem; line-height: 1.22; font-weight: 700; } .crew span { margin-right: 2rem; display: inline-block; }
+
+/* ---------- кнопки стримера: видны, пока двигается мышь ---------- */
+.tools { position: absolute; left: 50%; bottom: 29rem; transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; padding: 1rem; background: rgba(8,10,10,.88); border-radius: 1rem; font-size: 2.4rem; transition: opacity .25s; white-space: nowrap; }
+.stage.idle .tools { opacity: 0; pointer-events: none; }
+.tools button { font: 700 2.4rem var(--sign); color: var(--paper); background: #2b312d; border: 0; border-radius: .6rem; padding: .9rem 1.5rem; cursor: pointer; } .tools button:hover { background: #3d4540; } .tools button:focus-visible { outline: .3rem solid var(--amber); } .tools button.on { background: var(--amber); color: #1a1004; }
+.tools kbd { font: 400 1.5rem var(--mono); opacity: .65; margin-left: .5rem; } .tools span { padding: 0 1rem; color: #c8c3b2; }
+.load { position: absolute; inset: 0; display: none; place-items: center; font-size: 5rem; font-weight: 500; } .stage[data-phase=load] .load { display: grid; } .stage[data-phase=load] .tools { display: none; }

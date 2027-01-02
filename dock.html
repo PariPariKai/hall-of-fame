@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Стыковка</title>
+<!--
+  «Стыковка»: игра для всего чата на сцену вступления. Зрители пишут «влево», «вправо», «вверх», «вниз», «+», «-».
+  Открыть в отдельном окне и захватить его в OBS (или добавить адрес источником «Браузер» 1920×1080). Подробно: docs/DOCK.md
+    dock.html?min=5      — сколько минут лететь (от 1 до 15)
+    dock.html?bots=8     — сразу добавить зрителей понарошку
+    dock.html?auto=60    — вылет сам через 60 секунд после загрузки (для источника в OBS)
+    dock.html?vol=50     — громкость, 0..100
+    dock.html?channel=ник — другой канал Twitch
+  Клавиши: пробел — вылет, B — боты, M — звук, F — на весь экран, R — сначала, стрелки и +/- — рулит стример.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600&family=Sofia+Sans+Extra+Condensed:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="modules/dock/dock.page.css?v=1">
+</head>
+<body>
+<div class="stage" id="stage" data-phase="load">
+  <canvas class="view" id="view"></canvas>
+
+  <div class="hud" id="hud">
+    <svg class="aim" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-46 0H-14M14 0H46M0-46V-14M0 14V46"/><circle r="30"/><circle r="1.6"/></svg>
+    <div class="gate" id="gate"><i></i><i></i><i></i><i></i><b id="gate-m"></b></div>
+    <div class="gate-arrow" id="gate-arrow"></div>
+    <div class="floats" id="floats"></div>
+    <ol class="feed" id="feed"></ol>
+
+    <div class="screen board" id="board"><span class="board-sign" id="board-sign"></span><div><p class="board-main" id="board-main"></p><p class="board-sub" id="board-sub"></p></div></div>
+    <canvas class="screen nav" id="nav"></canvas>
+    <div class="screen keys" id="keys"></div>
+    <div class="screen speed" id="speed">
+      <div class="sp-row"><span>до шлюза</span><b id="sp-dist"></b></div>
+      <div class="sp-row"><span>прибытие</span><b id="sp-eta"></b></div>
+      <div class="sp-now"><b id="sp-now"></b><span>м/с</span><em id="sp-word"></em></div>
+      <div class="sp-bar"><i class="sp-safe" id="sp-safe"></i><i class="sp-pin" id="sp-pin"></i></div>
+    </div>
+  </div>
+
+  <section class="lobby" id="lobby">
+    <h1>Стыковка</h1>
+    <p class="lobby-lead">Корабль один, рулит весь чат.<br>Напиши любую команду, и ты в экипаже.</p>
+    <p class="lobby-crew"><b id="lobby-n">0</b> <span id="lobby-word">в экипаже</span></p>
+    <p class="lobby-names" id="lobby-names"></p>
+    <p class="lobby-go" id="lobby-go"></p>
+  </section>
+
+  <canvas class="static" id="static" width="480" height="270"></canvas>
+  <section class="lost" id="lost"><h2 id="lost-main"></h2><p id="lost-sub"></p></section>
+  <div class="flash" id="flash"></div>
+  <section class="credits" id="credits"></section>
+
+  <div class="tools" id="tools">
+    <button type="button" data-do="go">Вылет <kbd>пробел</kbd></button>
+    <button type="button" data-do="bots">Боты <kbd>B</kbd></button>
+    <button type="button" data-do="sound">Звук <kbd>M</kbd></button>
+    <button type="button" data-do="full">На весь экран <kbd>F</kbd></button>
+    <button type="button" data-do="reset">Сначала <kbd>R</kbd></button>
+    <span id="status"></span>
+  </div>
+  <p class="load" id="load">Прогреваем двигатели</p>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script>
+const VERSION = '2027-01-02.1';
+</script>
+<script src="core/core.js?v=3"></script>
+<script src="kits/twitch-chat.js?v=1"></script>
+<script type="module" src="modules/dock/dock.page.js?v=1"></script>
+</body>
+</html>
