@@ -425,7 +425,7 @@ const TIMEZONES = [['Asia/Jerusalem', 'Израиль'], ['Europe/Moscow', 'Мо
   ['Asia/Novosibirsk', 'Новосибирск'], ['Asia/Vladivostok', 'Владивосток'], ['America/New_York', 'Нью-Йорк'], ['UTC', 'UTC']];
 const CONFIG_GROUPS = [
   ['Стример', [['streamer_name', 'Имя (в меню и на главной)'], ['streamer_twitch_url', 'Ссылка на Twitch (канал для чата и рулеток)', 'url'], ['streamer_avatar_url', 'Аватарка', 'url'],
-    ['streamer_timezone', 'Часовой пояс (время на сайте)', 'select', TIMEZONES], ['streamer_donate_url', 'Ссылка на донат', 'url'], ['streamer_steam_id', 'SteamID64 (часы в играх)'], ['streamer_intro', 'Приветствие на главной', 'textarea']]],
+    ['streamer_timezone', 'Часовой пояс (время на сайте)', 'select', TIMEZONES], ['streamer_donate_url', 'Ссылка на донат', 'url'], ['streamer_donate_url_en', 'Донат для английской страницы (пусто - та же ссылка)', 'url'], ['streamer_steam_id', 'SteamID64 (часы в играх)'], ['streamer_intro', 'Приветствие на главной', 'textarea']]],
   ['Оформление', [['site_season', 'Сезонная тема', 'select', [['winter-auto', 'Зима каждый год, сама по датам'], ['winter', 'Зима всегда'], ['', 'Без сезона']]],
     ['site_season_on', 'Зима включается', 'monthday', '12-01'], ['site_season_off', 'Зима выключается', 'monthday', '03-01']]],
   // На сайт уходит только SHA-256 хэш кода; пустое поле — код не меняется

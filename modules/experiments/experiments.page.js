@@ -286,16 +286,21 @@ function render() {
 
 // Вступление: аватарка и ссылки — из настроек сайта, текст — из data/experiments.json
 function renderIntro() {
+  introLink('intro-donate', (XLang.lang === 'en' && state.donateEn) || siteProfile.donateUrl);   // иностранцам удобнее другой сервис
   const text = list((XLang.pick(state.intro || {})).text);
   document.getElementById('intro').hidden = !text.length;
   document.getElementById('intro-text').replaceChildren(...text.map(s => el('p', '', s)));
 }
+function introLink(id, url) {
+  const a = document.getElementById(id);
+  a.hidden = !/^https:/.test(url);
+  if (!a.hidden) a.href = url;
+}
 function setupIntro(config) {
   const ava = document.getElementById('intro-ava'), src = String(config.streamer_avatar_url || '').replace('70x70', '300x300');
   if (/^https:/.test(src)) { ava.src = src; ava.hidden = false; ava.onerror = () => { ava.hidden = true; }; }
-  const link = (id, url) => { const a = document.getElementById(id); a.hidden = !/^https:/.test(url); if (!a.hidden) a.href = url; };
-  link('intro-donate', siteProfile.donateUrl);
-  link('intro-twitch', siteProfile.channel ? siteProfile.twitchUrl : '');
+  state.donateEn = String(config.streamer_donate_url_en || '').trim();
+  introLink('intro-twitch', siteProfile.channel ? siteProfile.twitchUrl : '');
 }
 
 // Всё, что зависит от языка. Зовётся при загрузке и при каждом переключении.

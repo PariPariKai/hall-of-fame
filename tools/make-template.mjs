@@ -33,7 +33,7 @@ const CONFIG = {   // личное → заглушки; настройки ру
   streamer_name: 'Имя стримера',
   streamer_intro: 'Привет! Здесь хроника моих стримов, рулетки и заказы зрителей.',
   streamer_avatar_url: '', streamer_twitch_url: '', streamer_timezone: 'Europe/Moscow',
-  streamer_donate_url: '', streamer_steam_id: '', streamer_code_hash: '', site_season: '',
+  streamer_donate_url: '', streamer_donate_url_en: '', streamer_steam_id: '', streamer_code_hash: '', site_season: '',
   raffle_active: 'FALSE', raffle_title: '', raffle_date: '', tickets_banner_url: '',
   schedule_sun: '', schedule_mon: '19:00-23:00', schedule_tue: '19:00-23:00', schedule_wed: '19:00-23:00',
   schedule_thu: '19:00-23:00', schedule_fri: '19:00-23:00', schedule_sat: '',
