@@ -1,5 +1,6 @@
 // Стыковка: космос снаружи. Звёзды, планета, станция, маяки коридора, взрыв. Всё рисуется кодом, картинок нет.
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SUN = new THREE.Vector3(0.72, 0.42, 0.55).normalize();   // откуда светит солнце
 
@@ -59,34 +60,42 @@ function makeSky(renderer, rng) {
 // ===================== планета =====================
 function makePlanet(renderer) {
   const R = 9000;
-  const map = bake(renderer, 4096, `
-    vec3 w = d + .35 * vec3(fbm(d * 2. + 3., 5), fbm(d * 2. + 11., 5), fbm(d * 2. + 31., 5));
-    float h = fbm(w * 2.1 + 1.7, 9);
-    vec3 q = d * vec3(1., 1.8, 1.); q += .5 * vec3(fbm(q * 2.4 + 40., 6), fbm(q * 2.4 + 50., 6), fbm(q * 2.4 + 60., 6));
-    float cloud = fbm(q * 3.1, 9);
+  const map = bake(renderer, Math.min(8192, renderer.capabilities.maxTextureSize), `
+    vec3 w = d + .35 * vec3(fbm(d * 2. + 3., 6), fbm(d * 2. + 11., 6), fbm(d * 2. + 31., 6));
+    float h = fbm(w * 2.1 + 1.7, 10);
+    vec3 q = d * vec3(1., 1.7, 1.), k = vec3(fbm(q * 1.7 + 40., 5), fbm(q * 1.7 + 50., 5), fbm(q * 1.7 + 60., 5));
+    q += .95 * k; q += .16 * vec3(fbm(q * 7. + 4., 5), fbm(q * 7. + 14., 5), fbm(q * 7. + 24., 5));
+    float cloud = fbm(q * 3.4, 10) * .78 + fbm(d * 46. + k * 9., 5) * .22;
     float city = pow(noise(d * 420.), 5.) * smoothstep(.45, .7, fbm(d * 14. + 5., 4)) * 2.5;
     gl_FragColor = vec4(h, cloud, city, 1.);`);
   const group = new THREE.Group();
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: map }, sun: { value: SUN }, t: { value: 0 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN, vP; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 p = modelMatrix * vec4(position,1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 sun; uniform float t; varying vec2 vUv; varying vec3 vN, vP;
+    vertexShader: `varying vec2 vUv; varying vec3 vN, vP, vE, vU; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal);
+      vec3 e = normalize(vec3(normal.z, 0., -normal.x) + vec3(1e-5)); vE = mat3(modelMatrix) * e; vU = mat3(modelMatrix) * cross(normal, e);
+      vec4 p = modelMatrix * vec4(position,1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 sun; uniform float t; varying vec2 vUv; varying vec3 vN, vP, vE, vU;
+      float puff(float c){ return smoothstep(.47, .7, c); }
       void main(){
         vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
-        vec3 s = texture2D(map, vUv).rgb; float clouds = smoothstep(.5, .74, texture2D(map, vUv + vec2(t, 0.)).g);
-        float shade = smoothstep(.5, .74, texture2D(map, vUv + vec2(t + .0016, .0012)).g);
-        float land = smoothstep(.525, .54, s.r), lat = abs(vUv.y - .5) * 2.;
-        vec3 sea = mix(vec3(.006, .03, .085), vec3(.02, .16, .2), smoothstep(.44, .53, s.r));
-        vec3 ground = mix(vec3(.05, .09, .03), vec3(.26, .19, .1), smoothstep(.54, .68, s.r + lat * .03));
-        ground = mix(ground, vec3(.7, .74, .78), smoothstep(.74, .9, lat + (s.r - .5)));
+        vec2 toSun = vec2(dot(sun, vE), dot(sun, vU) * 2.), cu = vUv + vec2(t, 0.);      // куда по развёртке светит солнце
+        vec3 s = texture2D(map, vUv).rgb; float raw = texture2D(map, cu).g, clouds = puff(raw);
+        float relief = raw - texture2D(map, cu + toSun * .0011).g, hill = s.r - texture2D(map, vUv + toSun * .0006).r;
+        float shade = puff(texture2D(map, cu + toSun * .0022).g);                         // тень облака на земле
+        float land = smoothstep(.527, .535, s.r), lat = abs(vUv.y - .5) * 2.;
+        vec3 sea = mix(vec3(.004, .018, .06), vec3(.015, .12, .17), smoothstep(.455, .53, s.r));
+        vec3 ground = mix(vec3(.045, .075, .025), vec3(.23, .165, .09), smoothstep(.54, .66, s.r + lat * .03));
+        ground = mix(ground, vec3(.66, .7, .74), smoothstep(.72, .86, lat + (s.r - .5)));
+        ground *= 1. + clamp(hill * 26., -.6, .8);
         vec3 base = mix(sea, ground, land);
-        float l = dot(N, sun), day = smoothstep(-.06, .3, l);
-        float spec = pow(max(dot(reflect(-sun, N), V), 0.), 40.) * (1. - land) * (1. - clouds);
-        vec3 c = base * (1. - shade * .45) * day * 1.9 + vec3(1., .75, .45) * spec * .9;
-        c = mix(c, vec3(.9, .94, 1.) * (day * .78 + .004), clouds * .92);
+        float l = dot(N, sun), day = smoothstep(-.06, .32, l);
+        float spec = pow(max(dot(reflect(-sun, N), V), 0.), 46.) * (1. - land) * (1. - clouds);
+        vec3 c = base * (1. - shade * .55) * day * 2.1 + vec3(1., .78, .5) * spec * .8;
+        vec3 cc = mix(vec3(.52, .6, .72), vec3(.98, .98, .97), clamp(.55 + relief * 11., 0., 1.));
+        c = mix(c, cc * (day * .8 + .003), clouds * (.5 + .48 * smoothstep(.5, .78, raw)));
         c += vec3(1., .55, .2) * s.b * land * (1. - day) * (1. - clouds * .8) * .9;
-        float rim = pow(1. - max(dot(N, V), 0.), 3.2);
-        c += mix(vec3(.9, .35, .12), vec3(.2, .5, 1.), smoothstep(-.05, .25, l)) * rim * smoothstep(-.18, .2, l) * 1.25;
+        float rim = pow(1. - max(dot(N, V), 0.), 3.4);
+        c += mix(vec3(.9, .35, .12), vec3(.2, .48, 1.), smoothstep(-.05, .25, l)) * rim * smoothstep(-.18, .2, l) * 1.05;
         gl_FragColor = vec4(c, 1.); }`,
   });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 160, 100), mat);
@@ -120,7 +129,7 @@ function hullTextures(rng) {   // листы обшивки: цвет и рел�
   for (let y = 0; y < 1024; y += 128) for (let x = 0; x < 1024;) { const w = [64, 128, 128, 192, 256][Math.floor(rng() * 5)]; cells.push([x, y, Math.min(w, 1024 - x), 128, rng()]); x += w; }
   const color = canvasTexture(1024, 1024, g => {
     cells.forEach(([x, y, w, h, r]) => {
-      const l = 74 + r * 14; g.fillStyle = r > 0.93 ? '#b9783c' : r < 0.06 ? '#56605f' : `hsl(${40 + r * 20}, 8%, ${l}%)`; g.fillRect(x, y, w, h);
+      const l = 77 + r * 8; g.fillStyle = r > 0.975 ? '#a8703f' : r < 0.025 ? '#7d8683' : `hsl(${40 + r * 20}, 7%, ${l}%)`; g.fillRect(x, y, w, h);
       g.strokeStyle = 'rgba(20,24,28,.55)'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
       const s = g.createLinearGradient(0, y, 0, y + h); s.addColorStop(0, 'rgba(60,45,30,0)'); s.addColorStop(1, 'rgba(60,45,30,.16)'); g.fillStyle = s; g.fillRect(x, y, w, h);
     });
@@ -136,6 +145,15 @@ function hullTextures(rng) {   // листы обшивки: цвет и рел�
   return { color, bump };
 }
 
+// Ферма: четыре пояса и раскосы, одной геометрией
+function truss(len, w) {
+  const bars = [], bar = (a, b, r) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 6); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(...a.clone().lerp(b, 0.5).toArray()); bars.push(g); };
+  const corner = (x, i) => new THREE.Vector3(x, [1, 1, -1, -1][i % 4] * w / 2, [1, -1, -1, 1][i % 4] * w / 2), n = Math.round(len / w / 1.3), step = len / n;
+  for (let i = 0; i < 4; i++) bar(corner(-len / 2, i), corner(len / 2, i), 0.11);
+  for (let k = 0; k <= n; k++) for (let i = 0; i < 4; i++) { const x = -len / 2 + k * step; bar(corner(x, i), corner(x, i + 1), 0.06); if (k < n) bar(corner(x, i + k % 2), corner(x + step, i + 1 - k % 2), 0.06); }
+  return mergeGeometries(bars);
+}
+
 // ===================== станция =====================
 function makeStation(rng) {
   const st = new THREE.Group(), tex = hullTextures(rng);
@@ -145,7 +163,7 @@ function makeStation(rng) {
     return m;
   };
   const dark = new THREE.MeshStandardMaterial({ color: 0x2c3236, roughness: 0.55, metalness: 0.7 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa3a5, roughness: 0.32, metalness: 0.9 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x7f898c, roughness: 0.55, metalness: 0.7 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.34, metalness: 1, bumpMap: tex.bump, bumpScale: 4 });
   const lamp = (color, k = 4) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k) });
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = st) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
@@ -243,11 +261,19 @@ function makeStation(rng) {
   }, { repeat: [7, 2] });
   const solar = new THREE.MeshStandardMaterial({ map: cells, roughness: 0.22, metalness: 0.65, emissive: 0x0a1a44, emissiveIntensity: 0.35, side: THREE.DoubleSide });
   [-62, -80].forEach(z => [-1, 1].forEach(side => {
-    const arm = add(new THREE.BoxGeometry(76, 0.9, 0.9), steel, side * 44, 0, z);
+    const arm = add(truss(76, 1.5), steel, side * 44, 0, z);
     for (const up of [-1, 1]) { const p = add(new THREE.BoxGeometry(66, 15, 0.25), solar, side * 5, up * 8.6, 0, arm); p.receiveShadow = true; }
     arm.rotation.x = -0.35;
     const tip = add(new THREE.SphereGeometry(0.7, 10, 8), lamp(side < 0 ? 0xff2a1a : 0x2aff6a, 5), side * 38.5, 0, 0, arm); blink.push([tip, side < 0 ? 0 : 0.5]);
   }));
+  // --- радиаторы, красные полосы на кольце, имя станции
+  const fins = canvasTexture(512, 256, g => { g.fillStyle = '#dfe3e2'; g.fillRect(0, 0, 512, 256); g.fillStyle = 'rgba(70,84,92,.5)'; for (let i = 0; i < 512; i += 16) g.fillRect(i, 0, 3, 256); g.fillRect(0, 124, 512, 7); });
+  [1, -1].forEach(up => { const arm = add(truss(30, 1), steel, 0, up * 21, -52); arm.rotation.z = Math.PI / 2; for (const sx of [-1, 1]) { const p = add(new THREE.BoxGeometry(9, 24, 0.22), new THREE.MeshStandardMaterial({ map: fins, roughness: 0.5, metalness: 0.2 }), sx * 5.6, up * 23, -52); p.rotation.y = sx * 0.22; } });
+  for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2, band = add(new THREE.TorusGeometry(40, 4.28, 28, 5, 0.07), new THREE.MeshStandardMaterial({ color: 0xa8301c, roughness: 0.55, metalness: 0.2 }), 0, 0, 0, wheel); band.rotation.z = a; }
+  const name = canvasTexture(1024, 256, g => { g.clearRect(0, 0, 1024, 256); g.fillStyle = '#8f2a1a'; g.font = '800 230px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ПРИЧАЛ-7', 512, 140); });
+  [0, Math.PI].forEach(a => { const m = new THREE.Mesh(new THREE.CylinderGeometry(8.56, 8.56, 5.4, 40, 1, true, a - 0.62 + Math.PI / 2, 1.24), new THREE.MeshStandardMaterial({ map: name, transparent: true, roughness: 0.6 })); m.rotation.x = Math.PI / 2; m.position.z = -20; st.add(m); });
+  // --- грузовики у боковых причалов
+  [0.9, 2.5, 4.4].forEach((a, i) => { const s = makeShip(); s.visible = true; s.scale.setScalar(0.62); s.position.set(Math.cos(a) * 10.4, Math.sin(a) * 10.4, -96 + i); s.lookAt(s.position.x * 3, s.position.y * 3, s.position.z); st.add(s); });
   // --- антенны
   const dish = new THREE.LatheGeometry(Array.from({ length: 14 }, (_, i) => new THREE.Vector2(i * 0.42, (i * 0.42) ** 2 * 0.075)), 40);
   [[11, 9, -12, 0.9, -0.6], [-12, 8, -16, 1.1, 0.7], [3, -13, -20, 2.4, 0.2]].forEach(([x, y, z, rx, rz]) => {
@@ -292,17 +318,23 @@ function makeShip() {
 
 // ===================== маяки коридора: по ним видно скорость и ось =====================
 function makeBuoys(spread) {
-  const N = 26, mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshBasicMaterial(), N * 4), o = new THREE.Object3D(), c = new THREE.Color();
+  const N = 26, g = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color();
+  const parts = [new THREE.CylinderGeometry(0.34, 0.34, 0.9, 14), new THREE.CylinderGeometry(0.5, 0.5, 0.16, 14), new THREE.BoxGeometry(2.9, 0.05, 0.62), new THREE.BoxGeometry(0.07, 2.1, 0.07)];
+  parts[3].translate(0, -0.9, 0);
+  const shell = new THREE.InstancedMesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0xb9b6a8, roughness: 0.5, metalness: 0.5 }), N * 4);
+  const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshBasicMaterial(), N * 4), halo = [], dot = softDot();
   for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) {
-    const z = 30 + i * 62, r = 6.5 * spread(z) * 0.72, a = k * Math.PI / 2 + Math.PI / 4;
-    o.position.set(Math.cos(a) * r, Math.sin(a) * r, z); o.scale.setScalar(1 + z / 420); o.updateMatrix(); mesh.setMatrixAt(i * 4 + k, o.matrix); mesh.setColorAt(i * 4 + k, c.set(0));
+    const z = 30 + i * 62, r = 6.5 * spread(z) * 0.72, a = k * Math.PI / 2 + Math.PI / 4, s = 1 + z / 520;
+    o.position.set(Math.cos(a) * r, Math.sin(a) * r, z); o.scale.setScalar(s); o.rotation.set(0.2, 0.3 * (k % 2 ? 1 : -1), a - Math.PI / 2); o.updateMatrix(); shell.setMatrixAt(i * 4 + k, o.matrix);
+    o.translateY(0.62 * s); o.updateMatrix(); lamp.setMatrixAt(i * 4 + k, o.matrix); lamp.setColorAt(i * 4 + k, c.set(0));
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); h.position.copy(o.position); h.scale.setScalar(3.4 * s); g.add(h); halo.push(h);
   }
-  mesh.frustumCulled = false;
-  mesh.userData.tick = t => {
-    for (let i = 0; i < N; i++) { const p = ((t * 0.85 + i * 0.16) % 1), k = 0.35 + 5 * Math.max(0, 1 - p * 5); c.set(i % 4 ? 0xffa030 : 0xff4a28).multiplyScalar(k); for (let j = 0; j < 4; j++) mesh.setColorAt(i * 4 + j, c); }
-    mesh.instanceColor.needsUpdate = true;
+  shell.frustumCulled = lamp.frustumCulled = false; g.add(shell, lamp);
+  g.userData.tick = t => {   // огоньки бегут к станции
+    for (let i = 0; i < N; i++) { const p = ((t * 0.85 + i * 0.16) % 1), k = Math.max(0, 1 - p * 4); c.set(i % 4 ? 0xffa030 : 0xff3a20); for (let j = 0; j < 4; j++) { halo[i * 4 + j].material.color.copy(c).multiplyScalar(k * 1.1 + 0.05); lamp.setColorAt(i * 4 + j, c.clone().multiplyScalar(0.5 + 5 * k)); } }
+    lamp.instanceColor.needsUpdate = true;
   };
-  return mesh;
+  return g;
 }
 
 // ===================== пыль вокруг корабля, солнечный ветер и метеориты =====================
@@ -326,13 +358,28 @@ function makeDust(rng) {
   return m;
 }
 function makeRocks(rng) {
-  const geo = new THREE.IcosahedronGeometry(1, 2), p = geo.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.78 + 0.3 * Math.sin(v.x * 4 + 1) * Math.cos(v.y * 5) + 0.1 * Math.sin(v.z * 11); p.setXYZ(i, v.x * k, v.y * k * 0.8, v.z * k); }
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color: 0x6b5c50, roughness: 1, flatShading: true }), g = new THREE.Group();
+  // шар, помятый шумом: крупные вмятины, мелкая крошка и несколько кратеров
+  const h = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }, mix = (a, b, t) => a + (b - a) * t;
+  const noise = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = t => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k), e = (a, b, c) => h(i + a, j + b, k + c); return mix(mix(mix(e(0, 0, 0), e(1, 0, 0), u), mix(e(0, 1, 0), e(1, 1, 0), u), v), mix(mix(e(0, 0, 1), e(1, 0, 1), u), mix(e(0, 1, 1), e(1, 1, 1), u), v), w); };
+  const geo = mergeVertices(new THREE.IcosahedronGeometry(1, 22).deleteAttribute('uv').deleteAttribute('normal')), p = geo.attributes.position, v = new THREE.Vector3(), tint = new Float32Array(p.count * 3);
+  const pits = Array.from({ length: 9 }, () => [new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(), 0.16 + rng() * 0.3]);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize(); let k = 0.62, a = 0.46, f = 1.7; for (let o = 0; o < 6; o++) { k += a * noise(v.x * f + 9, v.y * f + 5, v.z * f + 3); a *= 0.48; f *= 2.1; }
+    pits.forEach(([c, r]) => { const d = v.distanceTo(c) / r; if (d < 1.25) k += d < 1 ? -0.1 * r / 0.3 * (1 - d * d) : 0.05 * (1.25 - d); });
+    p.setXYZ(i, v.x * k, v.y * k * 0.82, v.z * k * 0.92); const c = 0.55 + 0.6 * noise(v.x * 7, v.y * 7, v.z * 7); tint.set([c, c * 0.95, c * 0.9], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(tint, 3)); geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x84705f, roughness: 0.95, vertexColors: true }), g = new THREE.Group();
   const rocks = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(geo, mat); m.visible = false; m.userData = { v: new THREE.Vector3(), s: new THREE.Vector3() }; g.add(m); return m; });
-  let spawn = 0;
+  let spawn = 0; const big = new THREE.Mesh(geo, mat), chips = Array.from({ length: 22 }, () => { const m = new THREE.Mesh(geo, mat); m.visible = false; m.userData.v = new THREE.Vector3(); g.add(m); return m; }), aim = new THREE.Vector3(), from = new THREE.Vector3(); let fly = -1, sec = 1, chipT = 9; big.visible = false; g.add(big);
+  // dir — куда нас толкнёт, значит, камень прилетает с другой стороны
+  g.userData.throw = (dir, time) => { aim.set(-dir[0] * 2.2, -dir[1] * 0.95 + 0.15, -4); from.set(-dir[0] * 46 + (rng() - 0.5) * 20, -dir[1] * 24 + (rng() - 0.5) * 10, -170); fly = 0; sec = time; big.visible = true; };
   g.userData.tick = (dt, on) => {
+    if (fly >= 0) {
+      fly += dt / sec; big.position.lerpVectors(from, aim, Math.min(1, fly)); big.scale.setScalar(0.85); big.rotation.set(fly * 7, fly * 4, 1);
+      if (fly >= 1) { fly = -1; big.visible = false; chipT = 0; chips.forEach(m => { m.visible = true; m.position.copy(aim); m.scale.setScalar(0.04 + rng() ** 2 * 0.2); m.userData.v.set((rng() - 0.5) * 7, (rng() - 0.5) * 7, -rng() * 5); }); }
+    }
+    if (chipT < 2.2) { chipT += dt; chips.forEach(m => { m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 5; m.visible = chipT < 2.2; }); }
     spawn -= dt;
     if (on && spawn <= 0) {
       const m = rocks.find(r => !r.visible);
@@ -387,7 +434,7 @@ export function makeSpace(renderer, spread, rng = Math.random) {
   scene.add(sun, sun.target, fill, station, ship, buoys, near, blast);
 
   return {
-    scene, camera, station, ship, blast, buoys,
+    scene, camera, station, ship, blast, buoys, rock: rocks.userData.throw,
     tick(dt, t, { speed = 0, wind = null, meteors = false, cockpit = true } = {}) {
       far.position.copy(camera.position); near.position.copy(camera.position); near.quaternion.copy(camera.quaternion); near.visible = cockpit;
       planet.userData.tick(dt); station.userData.tick(dt, t); buoys.userData.tick(t); dust.userData.tick(dt, speed, wind); rocks.userData.tick(dt, meteors); blast.userData.tick(dt);

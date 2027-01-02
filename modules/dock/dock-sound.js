@@ -49,6 +49,7 @@ export function makeSound(volume = 0.8) {
     push(cmd, k = 1) { noise({ from: cmd === 'plus' ? 320 : 1500, to: cmd === 'plus' ? 700 : 480, q: 0.7, gain: 0.1 + 0.14 * k, attack: 0.02, len: 0.55, pan: { left: 0.7, right: -0.7 }[cmd] || 0 }); },
     join() { tone(660, { len: 0.12, gain: 0.05 }); tone(990, { len: 0.16, gain: 0.05, when: 0.09 }); },
     alarm() { [0, 0.34, 0.68].forEach(w => { tone(740, { len: 0.16, gain: 0.11, type: 'square', when: w }); tone(560, { len: 0.16, gain: 0.11, type: 'square', when: w + 0.17 }); }); },
+    whoosh(sec, pan) { noise({ from: 200, to: 1700, q: 1.6, gain: 0.34, attack: sec * 0.92, len: sec + 0.08, pan: pan * 0.8 }); },
     hit() { noise({ type: 'lowpass', from: 900, to: 60, gain: 0.9, len: 0.8 }); tone(82, { to: 36, len: 0.7, gain: 0.5, type: 'triangle' }); [430, 713, 1190].forEach(f => tone(f, { len: 0.9, gain: 0.05 })); },
     off() { tone(420, { to: 40, len: 1.1, gain: 0.2, type: 'sawtooth' }); },
     on() { tone(60, { to: 480, len: 0.7, gain: 0.12, type: 'sawtooth' }); },

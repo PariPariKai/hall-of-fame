@@ -43,6 +43,12 @@ export function parseCommand(text) {
   return out.length <= 2 ? out : [];
 }
 
+// Слова без управления: «я» — записаться в экипаж, «старт» — вылет (слушаемся только стримера и модеров)
+export function parseWord(text) {
+  const w = String(text).toLowerCase().replace(/[^a-zа-яё]+/g, '');
+  return w === 'я' ? 'join' : w === 'старт' || w === 'start' ? 'start' : null;
+}
+
 // ===================== неприятности =====================
 export const TROUBLES = {
   wind: { sec: 13 }, meteors: { sec: 10 }, throttle: { sec: 11 }, blackout: { sec: 12 },
@@ -77,6 +83,7 @@ export class DockSim {
     if (!m) { m = { ...user, good: 0, bad: 0, total: 0, last: -99, clock: -99 }; this.crew.set(user.login, m); this.emit('join', m); }
     return m;
   }
+  join(user) { const known = this.crew.has(user.login); return { m: this.member(user), fresh: !known }; }
   clock() { return this.totalTime; }
   active() {
     let n = 0;
@@ -182,11 +189,14 @@ export class DockSim {
       const ev = this.trouble;
       ev.left -= dt;
       if (ev.type === 'throttle') this.vGoal = Math.min(RULES.maxSpeed - 1, this.vGoal + 0.34 * this.danger() * dt);
-      if (ev.type === 'meteors' && ev.hits > 0 && ev.left < ev.nextHit) {
-        ev.hits--; ev.nextHit -= 2.4;
-        const a = r() * Math.PI * 2, hit = 1.3 * this.danger() / RULES.tau;
-        this.vx += Math.cos(a) * hit; this.vy += Math.sin(a) * hit;
-        this.emit('hit', { dir: [Math.cos(a), Math.sin(a)] });
+      if (ev.type === 'meteors' && ev.hits > 0) {   // камень сначала видно в окно, потом удар: нас сносит в другую сторону
+        if (!ev.rock && ev.left < ev.nextHit + 1.1) { const side = Object.keys(DIRS)[Math.floor(r() * 4)]; ev.rock = { side, dir: DIRS[side], sec: 1.1 }; this.emit('rock', ev.rock); }
+        if (ev.left < ev.nextHit) {
+          const hit = 2.5 * this.danger() / RULES.tau;
+          this.vx += ev.rock.dir[0] * hit; this.vy += ev.rock.dir[1] * hit;
+          this.emit('hit', ev.rock);
+          ev.hits--; ev.nextHit -= 2.6; ev.rock = null;
+        }
       }
       if (ev.left <= 0) { this.emit('troubleEnd', ev); this.trouble = null; this.troubleNext = this.t + 24 + r() * 14; }
     } else if (this.t >= this.troubleNext && this.z > 230) {

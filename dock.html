@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Стыковка</title>
 <!--
-  «Стыковка»: игра для всего чата на сцену вступления. Зрители пишут «влево», «вправо», «вверх», «вниз», «+», «-».
+  «Стыковка»: игра для всего чата на сцену вступления. «старт» в чате от стримера или модера — вылет, «я» — записаться в экипаж. Зрители пишут «влево», «вправо», «вверх», «вниз», «+», «-».
   Открыть в отдельном окне и захватить его в OBS (или добавить адрес источником «Браузер» 1920×1080). Подробно: docs/DOCK.md
     dock.html?min=5      — сколько минут лететь (от 1 до 15)
     dock.html?bots=8     — сразу добавить зрителей понарошку
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600&family=Sofia+Sans+Extra+Condensed:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="modules/dock/dock.page.css?v=1">
+<link rel="stylesheet" href="modules/dock/dock.page.css?v=2">
 </head>
 <body>
 <div class="stage" id="stage" data-phase="load">
@@ -44,7 +44,7 @@
 
   <section class="lobby" id="lobby">
     <h1>Стыковка</h1>
-    <p class="lobby-lead">Корабль один, рулит весь чат.<br>Напиши любую команду, и ты в экипаже.</p>
+    <p class="lobby-lead">Корабль один, рулит весь чат.<br>Хочешь в экипаж? Пиши в чат: <b>я</b></p>
     <p class="lobby-crew"><b id="lobby-n">0</b> <span id="lobby-word">в экипаже</span></p>
     <p class="lobby-names" id="lobby-names"></p>
     <p class="lobby-go" id="lobby-go"></p>
@@ -73,10 +73,10 @@
 } }
 </script>
 <script>
-const VERSION = '2027-01-02.1';
+const VERSION = '2027-01-02.2';
 </script>
 <script src="core/core.js?v=3"></script>
-<script src="kits/twitch-chat.js?v=1"></script>
-<script type="module" src="modules/dock/dock.page.js?v=1"></script>
+<script src="kits/twitch-chat.js?v=2"></script>
+<script type="module" src="modules/dock/dock.page.js?v=2"></script>
 </body>
 </html>

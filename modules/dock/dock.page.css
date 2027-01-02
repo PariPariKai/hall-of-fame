@@ -51,15 +51,16 @@ body { display: grid; place-items: center; color: var(--paper); font-family: var
 .floats { position: absolute; inset: 0; }
 .float { position: absolute; font-size: 3.8rem; font-weight: 800; white-space: nowrap; text-shadow: 0 0 .7rem #000, 0 .1rem .3rem #000; animation: fly 2s ease-out forwards; transform: translate(-50%, -50%); }
 @keyframes fly { 0% { opacity: 0; } 12% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); } }
-.feed { position: absolute; left: 10rem; bottom: 33rem; list-style: none; display: grid; gap: .3rem; font-size: 3rem; line-height: 1.1; font-weight: 700; text-shadow: 0 0 .7rem #000, 0 0 .3rem #000; }
-.feed li { max-width: 29rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .feed li:nth-last-child(n+5) { opacity: .5; } .feed span { color: #fff; font-weight: 500; }
+.feed { position: absolute; left: 23rem; bottom: 34.5rem; list-style: none; display: grid; gap: .3rem; font-size: 3rem; line-height: 1.1; font-weight: 700; text-shadow: 0 0 .7rem #000, 0 0 .3rem #000; }
+.feed li { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .feed li:nth-last-child(n+5) { opacity: .5; } .feed span { color: #fff; font-weight: 500; }
 .stage:is([data-phase=lobby], [data-phase=docked]) :is(.aim, .gate, .gate-arrow, .feed) { display: none !important; }
 
 /* ---------- сбор экипажа ---------- */
-.lobby { position: absolute; left: 46rem; top: 21rem; width: 94rem; display: none; text-shadow: 0 0 2rem #000, 0 0 .5rem #000; }
+.lobby { position: absolute; left: 54rem; top: 20rem; width: 86rem; display: none; text-shadow: 0 0 2rem #000, 0 0 .5rem #000; }
 .stage[data-phase=lobby] .lobby { display: block; }
 .lobby h1 { font-size: 17rem; line-height: .86; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
 .lobby-lead { font-size: 4.8rem; line-height: 1.08; font-weight: 500; margin-top: 1.6rem; }
+.lobby-lead b { color: #1a1004; background: var(--amber); border-radius: .6rem; padding: 0 1.3rem; margin-left: .4rem; text-shadow: none; font-weight: 800; }
 .lobby-crew { font-size: 4.4rem; font-weight: 700; color: var(--amber); margin-top: 2rem; } .lobby-crew b { font: 600 4rem/1 var(--mono); }
 .lobby-names { font-size: 3.2rem; line-height: 1.15; font-weight: 700; height: 7.4rem; overflow: hidden; margin-top: .4rem; } .lobby-names span { margin-right: 1.8rem; display: inline-block; }
 .lobby-go { font-size: 3.6rem; font-weight: 500; margin-top: 1rem; }
@@ -77,7 +78,7 @@ body { display: grid; place-items: center; color: var(--paper); font-family: var
 .crew { margin-top: 3rem; max-width: 92rem; height: 30rem; overflow: hidden; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); } .crew h3 { font-size: 3rem; font-weight: 500; color: #c8c3b2; } .crew p { font-size: 3.4rem; line-height: 1.22; font-weight: 700; } .crew span { margin-right: 2rem; display: inline-block; }
 
 /* ---------- кнопки стримера: видны, пока двигается мышь ---------- */
-.tools { position: absolute; left: 50%; bottom: 29rem; transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; padding: 1rem; background: rgba(8,10,10,.88); border-radius: 1rem; font-size: 2.4rem; transition: opacity .25s; white-space: nowrap; }
+.tools { position: absolute; left: 50%; bottom: 31.5rem; transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; padding: 1rem; background: rgba(8,10,10,.88); border-radius: 1rem; font-size: 2.4rem; transition: opacity .25s; white-space: nowrap; }
 .stage.idle .tools { opacity: 0; pointer-events: none; }
 .tools button { font: 700 2.4rem var(--sign); color: var(--paper); background: #2b312d; border: 0; border-radius: .6rem; padding: .9rem 1.5rem; cursor: pointer; } .tools button:hover { background: #3d4540; } .tools button:focus-visible { outline: .3rem solid var(--amber); } .tools button.on { background: var(--amber); color: #1a1004; }
 .tools kbd { font: 400 1.5rem var(--mono); opacity: .65; margin-left: .5rem; } .tools span { padding: 0 1rem; color: #c8c3b2; }

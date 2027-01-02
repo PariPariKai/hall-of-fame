@@ -4,10 +4,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { DockSim, Bots, RULES, DIRS, parseCommand } from './dock-sim.js';
-import { makeSpace } from './dock-space.js';
-import { makeCockpit } from './dock-cockpit.js';
-import { makeSound } from './dock-sound.js';
+import { DockSim, Bots, RULES, DIRS, parseCommand, parseWord } from './dock-sim.js?v=2';
+import { makeSpace } from './dock-space.js?v=2';
+import { makeCockpit } from './dock-cockpit.js?v=2';
+import { makeSound } from './dock-sound.js?v=2';
 
 const $ = id => document.getElementById(id), stage = $('stage'), qs = new URLSearchParams(location.search);
 const num = (key, def, a, b) => { const v = parseFloat(qs.get(key)); return isFinite(v) ? Math.max(a, Math.min(b, v)) : def; };
@@ -17,9 +17,10 @@ const spread = z => 1 + z * 0.02;   // издалека отклонение в 
 
 const KEYS = { left: ['←', 'влево', ''], right: ['→', 'вправо', ''], up: ['↑', 'вверх', ''], down: ['↓', 'вниз', ''], plus: ['+', 'быстрее', 'пиши +'], minus: ['-', 'медленнее', 'пиши -'] };
 const SIDE = { left: 'влево', right: 'вправо', up: 'вверх', down: 'вниз' };
+const OPP = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const TROUBLE = {
   wind: ev => ['Солнечный ветер', `нас тащит ${SIDE[ev.side]}, не сдаёмся`, `Солнечный ветер. Нас тащит ${SIDE[ev.side]}.`],
-  meteors: () => ['Метеориты!', 'держитесь, сейчас тряхнёт', 'Метеориты. Держитесь за кресло.'],
+  meteors: () => ['Метеориты!', 'сейчас нас посшибает с курса', 'Метеориты. Держитесь за кресло.'],
   throttle: () => ['Газ заклинило!', 'пишите <b>-</b>, пока не разогнались', 'Заклинило газ. Тормозите всем чатом.'],
   blackout: () => ['Свет вырубило', 'рулим на глаз', 'Кто выключил свет? Рулим на глаз.'],
 };
@@ -33,7 +34,7 @@ await Promise.all(['700 40px "Sofia Sans Extra Condensed"', '600 40px "Martian M
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const space = makeSpace(renderer, spread), cabin = makeCockpit(space.scene.environment);
+const space = makeSpace(renderer, spread), cabin = makeCockpit(renderer);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1920, 1080, { type: THREE.HalfFloatType, samples: 4 }));
 const cabinPass = new RenderPass(cabin.scene, cabin.camera); cabinPass.clear = false; cabinPass.clearDepth = true;
 const bloom = new UnrealBloomPass(new THREE.Vector2(960, 540), 0.32, 0.5, 1.25);
@@ -51,7 +52,7 @@ addEventListener('resize', resize); resize();
 const sound = makeSound(num('vol', 80, 0, 100) / 100);
 
 // ===================== состояние =====================
-let sim, bots = null, phase = 'load', phaseT = 0, time = 0, shake = 0, flash = 0, shown = { id: '', at: -9 }, marks = [], autoLeft = AUTO, darkAt = -1, tugX = 0, orbit = 0, lastWarn = -99, aside = 1;
+let sim, bots = null, phase = 'load', phaseT = 0, time = 0, shake = 0, flash = 0, shown = { id: '', at: -9 }, marks = [], autoLeft = AUTO, darkAt = -1, bang = null, tugX = 0, orbit = 0, lastWarn = -99, aside = 1;
 const counts = {}, trail = [];
 function setPhase(p) { phase = p; phaseT = 0; stage.dataset.phase = p; }
 
@@ -62,7 +63,11 @@ function emit(type, data) {
     if (data.type === 'blackout') darkAt = time + 2.4;
   }
   if (type === 'troubleEnd' && data.type === 'blackout') { darkAt = -1; if (phase === 'flight') sound.fx.on(); }
-  if (type === 'hit') { shake = Math.max(shake, 0.75); flash = 0.14; sound.fx.hit(); cabin.kick(...data.dir); }
+  if (type === 'rock') { space.rock(data.dir, data.sec); sound.fx.whoosh(data.sec, -data.dir[0]); }
+  if (type === 'hit') {
+    shake = Math.max(shake, 1); flash = 0.16; sound.fx.hit(); cabin.kick(data.dir[0] * 1.6, data.dir[1] * 1.6); tugX += data.dir[0] * 0.16; bang = { side: data.side, at: time };
+    cabin.crack(960 - data.dir[0] * 620 + (Math.random() - 0.5) * 120, 430 + data.dir[1] * 210 + (Math.random() - 0.5) * 60);
+  }
   if (type === 'touch') touch(data);
 }
 
@@ -71,12 +76,12 @@ function reset() {
   Object.keys(KEYS).forEach(k => { counts[k] = 0; }); paintKeys();
   $('feed').textContent = $('floats').textContent = ''; $('credits').textContent = '';
   space.station.userData.reset(); space.blast.userData.stop(); space.ship.visible = false; cabinPass.enabled = true;
-  darkAt = -1; flash = shake = 0; autoLeft = AUTO; trail.length = 0; shown = { id: '', at: -9 };
+  darkAt = -1; bang = null; cabin.mend(); flash = shake = 0; autoLeft = AUTO; trail.length = 0; shown = { id: '', at: -9 };
   setPhase('lobby'); paintLobby();
 }
 function launch() {
   sim.launch(); marks = [1000, 500, 200, 100].filter(m => m < sim.route - 100);
-  space.blast.userData.stop(); space.station.userData.reset(); cabinPass.enabled = true; trail.length = 0; flash = 0.0;
+  space.blast.userData.stop(); space.station.userData.reset(); cabinPass.enabled = true; cabin.mend(); bang = null; trail.length = 0; flash = 0;
   setPhase('flight');
   sound.fx.push('plus', 1);
   sound.say(sim.attempt === 1 ? 'Поехали!' : 'Выдан запасной корабль. Этот не разбейте.', true);
@@ -96,17 +101,25 @@ function play(user, cmds) {
   if (!res) return;
   const k = 1 / Math.sqrt(sim.active());
   cmds.forEach(cmd => {
-    counts[cmd]++; bumpKey(cmd); cabin.puff(cmd, k); sound.fx.push(cmd, k); floatNick(res.m, cmd);
-    if (DIRS[cmd]) { cabin.kick(DIRS[cmd][0] * 0.16 * k, DIRS[cmd][1] * 0.16 * k); tugX += DIRS[cmd][0] * 0.05 * k; }
+    counts[cmd]++; bumpKey(cmd); cabin.flip(); sound.fx.push(cmd, k); floatNick(res.m, cmd);
+    if (DIRS[cmd]) { cabin.kick(DIRS[cmd][0] * 0.2 * k, DIRS[cmd][1] * 0.2 * k); tugX += DIRS[cmd][0] * 0.07 * k; }
   });
-  if (flying) {
-    const li = document.createElement('li'); li.style.color = user.color;
-    li.append(res.m.nick + ' '); const s = document.createElement('span'); s.textContent = cmds.map(c => KEYS[c][0]).join(' '); li.append(s);
-    $('feed').append(li); while ($('feed').children.length > 6) $('feed').firstChild.remove();
-  } else paintLobby();
+  if (flying) feed(res.m, cmds.map(c => KEYS[c][0]).join(' ')); else paintLobby();
+}
+// «я» — записаться в экипаж. Можно и посреди полёта
+function enlist(user) {
+  if (phase !== 'lobby' && phase !== 'flight') return;
+  const { m, fresh } = sim.join(user);
+  if (fresh && phase === 'flight') feed(m, 'в экипаже');
+}
+// «старт» от стримера или модера. После титров собирает новый экипаж
+function order() { if (phase === 'lobby') launch(); else if (phase === 'credits') reset(); }
+function feed(m, text) {
+  const li = document.createElement('li'), s = document.createElement('span'); li.style.color = m.color; s.textContent = text; li.append(m.nick + ' ', s);
+  $('feed').append(li); while ($('feed').children.length > 6) $('feed').firstChild.remove();
 }
 // Откуда и куда летит ник. Места занимаются по кругу, чтобы ники не ложились друг на друга
-const SPOT = { left: [330, 250, -16, 0], right: [1590, 300, 16, 0], up: [960, 235, 0, -5], down: [960, 640, 0, 5], plus: [960, 590, 0, -6], minus: [960, 590, 0, 6] };
+const SPOT = { left: [400, 250, -9, 0], right: [1530, 250, 9, 0], up: [960, 235, 0, -5], down: [960, 640, 0, 5], plus: [960, 590, 0, -6], minus: [960, 590, 0, 6] };
 let lane = 0;
 function floatNick(m, cmd) {
   const box = $('floats'); if (box.children.length > 16) return;
@@ -134,6 +147,7 @@ const write = cmd => `пишите в чат: <b>${cmd === 'plus' ? '+' : cmd ==
 function paintBoard() {
   if (phase === 'lobby') return board('!lobby', '', '', 'Идёт набор экипажа', 'опыт не нужен, скафандр свой');
   if (phase === 'docked') return board('!docked', 'calm', '', 'Есть касание!', sim.done.kind === 'perfect' ? 'как по учебнику' : 'бампер потом поправим');
+  if (bang && time - bang.at < 2.2) return board('!bang' + bang.at, 'hot', OPP[bang.side], `Бум! Снесло ${SIDE[bang.side]}`, write(OPP[bang.side]));
   const ev = sim.trouble;
   if (ev && ev.sec - ev.left < 4) { const [main, sub] = TROUBLE[ev.type](ev); return board('!' + ev.type, 'hot', '', main, sub); }
   const h = sim.hint();
@@ -169,7 +183,7 @@ function paintNav() {   // точка — шлюз относительно на
 const probe = new THREE.Vector3();
 function paintGate() {
   probe.set(0, 0, 0).project(space.camera);
-  const behind = probe.z > 1, x = (probe.x + 1) * 96, y = (1 - probe.y) * 54, out = behind || x < 7 || x > 185 || y < 18 || y > 78;
+  const behind = probe.z > 1, x = (probe.x + 1) * 96, y = (1 - probe.y) * 54, out = behind || x < 21 || x > 171 || y < 18 || y > 76;
   const w = Math.max(8, Math.min(40, 620 / (sim.z + NOSE + 4)));
   $('gate').style.display = out ? 'none' : ''; $('gate').style.transform = `translate(${x}rem, ${y}rem)`; $('gate').style.width = $('gate').style.height = w + 'rem'; $('gate').style.margin = -w / 2 + 'rem';
   $('gate').classList.toggle('ok', sim.off() <= RULES.ok.off); put('gate-m', `шлюз ${Math.round(sim.z)} м`);
@@ -191,7 +205,7 @@ const ENDINGS = {
 function credits() {
   const { kind, off, v } = sim.done, [title, lead] = ENDINGS[kind], { pilot, saboteur, busy } = sim.awards();
   const who = m => `<span style="color:${esc(m.color)}">${esc(m.nick)}</span>`, times = (n, a, b, c) => `${n} ${plural(n, a, b, c)}`;
-  const crew = [...sim.crew.values()].filter(m => m.total).sort((a, b) => b.total - a.total);
+  const crew = [...sim.crew.values()].filter(m => m.total || !m.bot).sort((a, b) => b.total - a.total);
   const rows = [];
   if (pilot) rows.push(['Лучший пилот', who(pilot) + `<small>${times(pilot.good, 'точный толчок', 'точных толчка', 'точных толчков')}</small>`]);
   if (saboteur) rows.push(['Главный саботажник', who(saboteur) + `<small>не туда ${times(saboteur.bad, 'раз', 'раза', 'раз')}</small>`]);
@@ -212,7 +226,7 @@ function update(dt) {
   const flying = phase === 'flight';
   if (phase === 'lobby') {
     sim.totalTime += dt; lobbyTime = sim.totalTime;
-    if (AUTO) { autoLeft -= dt; put('lobby-go', `Вылет через ${clock(Math.max(0, autoLeft))}`); if (autoLeft <= 0) launch(); } else put('lobby-go', 'Вылет по команде капитана');
+    if (AUTO) { autoLeft -= dt; put('lobby-go', `Вылет через ${clock(Math.max(0, autoLeft))}`); if (autoLeft <= 0) launch(); } else put('lobby-go', 'Вылет, когда стример или модер напишет: старт');
   }
   if (bots && (flying || phase === 'lobby')) bots.tick(sim, flying).forEach(([b, cmds]) => play(b, cmds));
   if (flying) {
@@ -244,7 +258,7 @@ function update(dt) {
 
   const ev = flying ? sim.trouble : null, dark = darkAt > 0 && time > darkAt;
   space.tick(dt, time, { speed: flying || phase === 'lobby' ? sim.v : 0, wind: ev?.type === 'wind' ? ev.dir : null, meteors: ev?.type === 'meteors', cockpit: cabinPass.enabled });
-  cabin.tick(dt, time, { alarm: !!ev && ev.type !== 'blackout', dark, ax: tugX });
+  cabin.tick(dt, time, { alarm: !!ev && ev.type !== 'blackout', dark, roll: cam.rotation.z, yaw: cam.rotation.y, thrust: flying ? sim.v / RULES.maxSpeed : 0.05, nerves: flying ? Math.min(1, sim.off() / 8 + (ev ? 0.35 : 0) + (sim.v > sim.safeSpeed(sim.z) ? 0.3 : 0)) : 0.08 });
   sound.tick(dt, { flying, z: sim.z, speed: flying ? sim.v : 2, dark });
 
   // --- тряска, вспышка, помехи, приборы
@@ -260,7 +274,7 @@ function update(dt) {
 
 // ===================== кнопки =====================
 const doThe = {
-  go() { if (phase === 'lobby') launch(); else if (phase === 'credits') reset(); },
+  go: order,
   bots() { bots = bots ? null : new Bots(num('bots', 8, 1, 200)); bots?.list.forEach(b => { b.color = hof.nickColor('', b.login + b.nick, 0.68); }); paintTools(); },
   sound() { sound.toggle(); paintTools(); },
   full() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); },
@@ -291,7 +305,13 @@ async function connect() {
     emotes: false,
     onStatus: s => { $('status').textContent = s === 'online' ? `Чат ${channel} на связи` : 'Подключаюсь к чату'; },
     onBan: login => { if (sim.crew.delete(login)) paintLobby(); },
-    onMessage: m => { if (IGNORE.has(m.login)) return; const cmds = parseCommand(m.text); if (cmds.length) play({ login: m.login, nick: m.nick, color: m.color }, cmds); },
+    onMessage: m => {
+      if (IGNORE.has(m.login)) return;
+      const word = parseWord(m.text), user = { login: m.login, nick: m.nick, color: m.color };
+      if (word === 'start') { if (m.boss) order(); return; }
+      if (word === 'join') { enlist(user); return; }
+      const cmds = parseCommand(m.text); if (cmds.length) play(user, cmds);
+    },
   });
 }
 
@@ -305,4 +325,4 @@ const timer = new THREE.Timer(); timer.connect?.(document);
 renderer.setAnimationLoop(() => { timer.update(); update(Math.min(timer.getDelta(), 0.2)); composer.render(); });
 
 // Для проверки: dock.skip(30) — промотать 30 секунд, dock.sim — состояние полёта
-window.dock = { get sim() { return sim; }, get phase() { return phase; }, play, skip(sec) { for (let i = 0; i < sec * 15; i++) update(1 / 15); composer.render(); }, renderer };
+window.dock = { get sim() { return sim; }, get phase() { return phase; }, play, cabin, skip(sec) { for (let i = 0; i < sec * 15; i++) update(1 / 15); composer.render(); }, renderer };

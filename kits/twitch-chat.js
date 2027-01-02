@@ -1,6 +1,6 @@
 // Чат Twitch для игр и оверлеев: анонимно, только чтение, сам переподключается.
 //   const chat = TwitchChat.connect('канал', { onMessage(m), onBan(login), onStatus('online' | 'wait') });
-//   m = { login, nick, color, text, tags }; text — без смайликов Twitch, если передать { emotes: false }
+//   m = { login, nick, color, boss, text, tags }; boss — стример или модератор; text — без смайликов Twitch, если передать { emotes: false }
 //   chat.close()
 (function () {
   'use strict';
@@ -40,7 +40,8 @@
       if (cmd === 'CLEARCHAT' && text) { onBan(text.trim().toLowerCase()); return; }
       if (cmd !== 'PRIVMSG') return;
       const login = prefix.split('!')[0].toLowerCase();
-      onMessage({ login, nick: tags['display-name'] || login, color: hof.nickColor(tags.color, login, 0.68), text: emotes ? text : withoutEmotes(text, tags.emotes), tags });
+      const boss = tags.mod === '1' || /(^|,)(broadcaster|moderator|lead_moderator)\//.test(tags.badges || '');
+      onMessage({ login, boss, nick: tags['display-name'] || login, color: hof.nickColor(tags.color, login, 0.68), text: emotes ? text : withoutEmotes(text, tags.emotes), tags });
     };
     open();
     return { close() { closed = true; clearTimeout(timer); try { ws.close(); } catch (e) { /* уже закрыт */ } } };
