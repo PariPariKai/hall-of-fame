@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600&family=Sofia+Sans+Extra+Condensed:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="modules/dock/dock.page.css?v=2">
+<link rel="stylesheet" href="modules/dock/dock.page.css?v=3">
 </head>
 <body>
 <div class="stage" id="stage" data-phase="load">
@@ -36,7 +36,7 @@
     <div class="screen keys" id="keys"></div>
     <div class="screen speed" id="speed">
       <div class="sp-row"><span>до шлюза</span><b id="sp-dist"></b></div>
-      <div class="sp-row"><span>прибытие</span><b id="sp-eta"></b></div>
+      <div class="sp-row"><span>до стрима</span><b id="sp-eta"></b></div>
       <div class="sp-now"><b id="sp-now"></b><span>м/с</span><em id="sp-word"></em></div>
       <div class="sp-bar"><i class="sp-safe" id="sp-safe"></i><i class="sp-pin" id="sp-pin"></i></div>
     </div>
@@ -44,7 +44,8 @@
 
   <section class="lobby" id="lobby">
     <h1>Стыковка</h1>
-    <p class="lobby-lead">Корабль один, рулит весь чат.<br>Хочешь в экипаж? Пиши в чат: <b>я</b></p>
+    <p class="lobby-lead"><span id="lobby-when"></span><br>А пока что состыкуйте корабль.</p>
+    <p class="lobby-lead">Хочешь в экипаж? Пиши в чат: <b>я</b></p>
     <p class="lobby-crew"><b id="lobby-n">0</b> <span id="lobby-word">в экипаже</span></p>
     <p class="lobby-names" id="lobby-names"></p>
     <p class="lobby-go" id="lobby-go"></p>
@@ -73,10 +74,10 @@
 } }
 </script>
 <script>
-const VERSION = '2027-01-02.2';
+const VERSION = '2027-01-02.3';
 </script>
 <script src="core/core.js?v=3"></script>
 <script src="kits/twitch-chat.js?v=2"></script>
-<script type="module" src="modules/dock/dock.page.js?v=2"></script>
+<script type="module" src="modules/dock/dock.page.js?v=3"></script>
 </body>
 </html>

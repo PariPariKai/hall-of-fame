@@ -1,6 +1,8 @@
 // Стыковка: космос снаружи. Звёзды, планета, станция, маяки коридора, взрыв. Всё рисуется кодом, картинок нет.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeShip, makeLuggage } from './dock-ship.js?v=3';
+import { makeMega } from './dock-mega.js?v=3';
 
 export const SUN = new THREE.Vector3(0.72, 0.42, 0.55).normalize();   // откуда светит солнце
 
@@ -146,7 +148,7 @@ function hullTextures(rng) {   // листы обшивки: цвет и рел�
 }
 
 // Ферма: четыре пояса и раскосы, одной геометрией
-function truss(len, w) {
+export function truss(len, w) {
   const bars = [], bar = (a, b, r) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 6); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(...a.clone().lerp(b, 0.5).toArray()); bars.push(g); };
   const corner = (x, i) => new THREE.Vector3(x, [1, 1, -1, -1][i % 4] * w / 2, [1, -1, -1, 1][i % 4] * w / 2), n = Math.round(len / w / 1.3), step = len / n;
   for (let i = 0; i < 4; i++) bar(corner(-len / 2, i), corner(len / 2, i), 0.11);
@@ -273,7 +275,8 @@ function makeStation(rng) {
   const name = canvasTexture(1024, 256, g => { g.clearRect(0, 0, 1024, 256); g.fillStyle = '#8f2a1a'; g.font = '800 230px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ПРИЧАЛ-7', 512, 140); });
   [0, Math.PI].forEach(a => { const m = new THREE.Mesh(new THREE.CylinderGeometry(8.56, 8.56, 5.4, 40, 1, true, a - 0.62 + Math.PI / 2, 1.24), new THREE.MeshStandardMaterial({ map: name, transparent: true, roughness: 0.6 })); m.rotation.x = Math.PI / 2; m.position.z = -20; st.add(m); });
   // --- грузовики у боковых причалов
-  [0.9, 2.5, 4.4].forEach((a, i) => { const s = makeShip(); s.visible = true; s.scale.setScalar(0.62); s.position.set(Math.cos(a) * 10.4, Math.sin(a) * 10.4, -96 + i); s.lookAt(s.position.x * 3, s.position.y * 3, s.position.z); st.add(s); });
+  const cargo = makeShip(); cargo.visible = true;
+  [0.9, 2.5, 4.4].forEach((a, i) => { const s = cargo.clone(); s.scale.setScalar(0.62); s.position.set(Math.cos(a) * 10.4, Math.sin(a) * 10.4, -96 + i); s.lookAt(s.position.x * 3, s.position.y * 3, s.position.z); st.add(s); });
   // --- антенны
   const dish = new THREE.LatheGeometry(Array.from({ length: 14 }, (_, i) => new THREE.Vector2(i * 0.42, (i * 0.42) ** 2 * 0.075)), 40);
   [[11, 9, -12, 0.9, -0.6], [-12, 8, -16, 1.1, 0.7], [3, -13, -20, 2.4, 0.2]].forEach(([x, y, z, rx, rz]) => {
@@ -286,11 +289,14 @@ function makeStation(rng) {
   [[-10, 10], [10, 10]].forEach(([x, y]) => { add(new THREE.CylinderGeometry(0.5, 0.8, 1.4, 16), dark, x, y, 0.6).lookAt(0, 0, 4); });
   const flood = new THREE.PointLight(0xfff0d8, 260, 60, 1.8); flood.position.set(0, 11, 10); st.add(flood);
 
+  const mega = makeMega(rng, tex); st.add(mega);
+
   let open = 0, goal = 0;
   st.userData = {
+    tex,
     doors(to) { goal = to; }, reset() { open = goal = 0; cross.visible = true; },
     tick(dt, t, z) {
-      wheel.rotation.z += dt * 0.05;
+      wheel.rotation.z += dt * 0.05; mega.userData.tick(dt, t);
       blink.forEach(([m, ph]) => { m.visible = ((t * 0.7 + ph) % 1) < 0.16; });
       ringLamps.forEach((m, i) => { const on = ((t * 0.9 - i / 24 * 3) % 1 + 1) % 1; m.color.set(0xffb347).multiplyScalar(0.5 + 6 * Math.max(0, 1 - on * 4)); });
       open += (goal - open) * Math.min(1, dt * 1.1);
@@ -299,21 +305,6 @@ function makeStation(rng) {
     },
   };
   return st;
-}
-
-// ===================== корабль снаружи (для титров) =====================
-function makeShip() {
-  const g = new THREE.Group();
-  const green = new THREE.MeshStandardMaterial({ color: 0x6d7f6c, roughness: 0.85 }), pale = new THREE.MeshStandardMaterial({ color: 0xc9c6b8, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x23282a, roughness: 0.6, metalness: 0.5 });
-  const cyl = (r1, r2, len, z, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 36), m); c.rotation.x = Math.PI / 2; c.position.z = z; g.add(c); };
-  cyl(3.2, 3.2, 0.8, 0.5, dark); cyl(3, 2.2, 1.4, 1.5, pale);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(3.6, 32, 24), green); ball.position.z = 4.6; g.add(ball);
-  cyl(3.9, 2.4, 4.4, 9, green); cyl(3.9, 3.9, 6, 14.2, pale); cyl(4.4, 3.9, 2, 18.2, dark); cyl(2.2, 1.2, 1.6, 20, dark);
-  const solar = new THREE.MeshStandardMaterial({ color: 0x16307a, roughness: 0.25, metalness: 0.6 });
-  [-1, 1].forEach(s => { const p = new THREE.Mesh(new THREE.BoxGeometry(13, 4.4, 0.15), solar); p.position.set(s * 10.6, 0, 14.5); g.add(p); });
-  g.traverse(m => { m.castShadow = m.receiveShadow = true; });
-  g.visible = false;
-  return g;
 }
 
 // ===================== маяки коридора: по ним видно скорость и ось =====================
@@ -393,21 +384,29 @@ function makeRocks(rng) {
 
 // ===================== взрыв =====================
 export const softDot = () => canvasTexture(128, 128, g => { const s = g.createRadialGradient(64, 64, 0, 64, 64, 64); s.addColorStop(0, '#fff'); s.addColorStop(0.35, 'rgba(255,255,255,.5)'); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(0, 0, 128, 128); });
-function makeBlast(rng) {
+function makeBlast(rng, tex) {
   const g = new THREE.Group(), dot = softDot(); g.visible = false;
   const fire = Array.from({ length: 80 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); g.add(s); return s; });
-  const bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8d9288, roughness: 0.6, metalness: 0.5 }), 160); bits.frustumCulled = false; g.add(bits);
+  // обломки: гнутые листы обшивки, куски труб с фланцами и рваные осколки
+  const sheet = new THREE.Shape(); sheet.absarc(0, 0, 1.5, -0.5, 0.5, false); sheet.lineTo(1.22, 0.62); sheet.absarc(0, 0, 1.42, 0.42, -0.36, true);
+  const plate = new THREE.ExtrudeGeometry(sheet, { depth: 1.3, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1, curveSegments: 14 }); plate.translate(-1.4, 0, -0.65);
+  const pipe = mergeGeometries([new THREE.CylinderGeometry(0.09, 0.09, 1.9, 14), new THREE.CylinderGeometry(0.2, 0.2, 0.1, 14).translate(0, 0.9, 0), new THREE.CylinderGeometry(0.2, 0.2, 0.1, 14).translate(0, -0.9, 0), new THREE.TorusGeometry(0.4, 0.07, 8, 16, 2.4).translate(0.4, 0.2, 0)]);
+  const shard = new THREE.IcosahedronGeometry(0.6, 2), sp = shard.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i), k = 0.7 + 0.5 * Math.sin(x * 9 + 2) * Math.cos(y * 8 + z * 7); sp.setXYZ(i, x * k, y * k * 0.35, z * k); } shard.computeVertexNormals();
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb5b8aa, map: tex.color, bumpMap: tex.bump, bumpScale: 2, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide }), burnt = new THREE.MeshStandardMaterial({ color: 0x4a443c, roughness: 0.75, metalness: 0.5, flatShading: true }), metal = new THREE.MeshStandardMaterial({ color: 0x9aa2a4, roughness: 0.35, metalness: 0.9 });
+  const bits = [[plate, skin], [pipe, metal], [shard, burnt]].map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, 60); m.frustumCulled = false; g.add(m); return m; });
+  const luggage = makeLuggage(), fly = [[7, 4.5, 15, 1.1], [11, -1.5, 9, 1.5], [-5, 5, 12, 1.3]]; g.add(...luggage);
   const wave = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 96), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); g.add(wave);
   const light = new THREE.PointLight(0xffa050, 0, 200, 1.2); g.add(light);
   const rnd = () => new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() * 0.9 - 0.15).normalize(), o = new THREE.Object3D(), c = new THREE.Color(), hot = new THREE.Color(0xfff3d0), red = new THREE.Color(0xff4a10);
   let t = -1, parts = [], chunks = [];
   g.userData = {
-    start() { t = 0; g.visible = true; parts = fire.map(() => ({ v: rnd().multiplyScalar(2 + rng() * 13), d: rng() * 0.7, s: 3 + rng() * 8 })); chunks = Array.from({ length: 160 }, () => ({ v: rnd().multiplyScalar(5 + rng() * 26), w: rnd().multiplyScalar(6), s: 0.15 + rng() ** 3 * 2.2 })); },
+    start() { t = 0; g.visible = true; parts = fire.map(() => ({ v: rnd().multiplyScalar(2 + rng() * 13), d: rng() * 0.7, s: 3 + rng() * 8 })); chunks = Array.from({ length: 180 }, () => ({ v: rnd().multiplyScalar(5 + rng() * 26), w: rnd().multiplyScalar(6), s: 0.15 + rng() ** 3 * 2.2 })); },
     stop() { t = -1; g.visible = false; },
     tick(dt) {
       if (t < 0) return; t += dt;
       fire.forEach((s, i) => { const p = parts[i], a = t - p.d, k = a / 2.6; s.visible = a > 0 && k < 1; if (!s.visible) return; s.position.copy(p.v).multiplyScalar(1 - Math.exp(-a * 1.3)); s.scale.setScalar(p.s * (0.3 + 1.6 * Math.sqrt(k))); s.material.color.copy(hot).lerp(red, Math.min(1, k * 1.7)).multiplyScalar(3.2 * (1 - k) ** 2); });
-      chunks.forEach((p, i) => { o.position.copy(p.v).multiplyScalar(t); o.rotation.set(p.w.x * t, p.w.y * t, p.w.z * t); o.scale.set(p.s, p.s * 0.4, p.s * 1.3); o.updateMatrix(); bits.setMatrixAt(i, o.matrix); }); bits.instanceMatrix.needsUpdate = true;
+      chunks.forEach((p, i) => { o.position.copy(p.v).multiplyScalar(t); o.rotation.set(p.w.x * t, p.w.y * t, p.w.z * t); o.scale.setScalar(p.s); o.updateMatrix(); bits[i % 3].setMatrixAt(Math.floor(i / 3), o.matrix); }); bits.forEach(b => { b.instanceMatrix.needsUpdate = true; });
+      luggage.forEach((m, i) => { const [x, y, z, s] = fly[i], k = 1.6 * (1 - Math.exp(-t * 0.8)); m.position.set(x * k, y * k, 2 + z * k); m.rotation.set(t * (0.9 + i * 0.3), t * 0.7, t * 0.5); m.scale.setScalar(s * 1.3); });
       wave.scale.setScalar(1 + t * 42); wave.material.opacity = Math.max(0, 0.8 - t * 0.7); wave.rotation.set(0.5, 0.3, 0);
       light.intensity = 9000 * Math.exp(-t * 2.2);
     },
@@ -429,7 +428,7 @@ export function makeSpace(renderer, spread, rng = Math.random) {
   const sun = new THREE.DirectionalLight(0xfff2e0, 3.1); sun.position.copy(SUN).multiplyScalar(160).add(new THREE.Vector3(0, 0, -45)); sun.target.position.set(0, 0, -45);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 75, bottom: -75, near: 20, far: 330 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
   const fill = new THREE.DirectionalLight(0x5f8fd0, 0.55); fill.position.set(-0.3, -1, 0.3);
-  const station = makeStation(rng), ship = makeShip(), buoys = makeBuoys(spread), dust = makeDust(rng), rocks = makeRocks(rng), blast = makeBlast(rng);
+  const station = makeStation(rng), ship = makeShip(), buoys = makeBuoys(spread), dust = makeDust(rng), rocks = makeRocks(rng), blast = makeBlast(rng, station.userData.tex);
   const near = new THREE.Group(); near.add(dust, rocks);
   scene.add(sun, sun.target, fill, station, ship, buoys, near, blast);
 

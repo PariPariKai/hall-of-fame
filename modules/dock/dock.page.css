@@ -58,8 +58,8 @@ body { display: grid; place-items: center; color: var(--paper); font-family: var
 /* ---------- сбор экипажа ---------- */
 .lobby { position: absolute; left: 54rem; top: 20rem; width: 86rem; display: none; text-shadow: 0 0 2rem #000, 0 0 .5rem #000; }
 .stage[data-phase=lobby] .lobby { display: block; }
-.lobby h1 { font-size: 17rem; line-height: .86; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
-.lobby-lead { font-size: 4.8rem; line-height: 1.08; font-weight: 500; margin-top: 1.6rem; }
+.lobby h1 { font-size: 15rem; line-height: .86; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
+.lobby-lead { font-size: 4.6rem; line-height: 1.1; font-weight: 500; margin-top: 1.3rem; } #lobby-when { color: var(--amber); font-weight: 800; }
 .lobby-lead b { color: #1a1004; background: var(--amber); border-radius: .6rem; padding: 0 1.3rem; margin-left: .4rem; text-shadow: none; font-weight: 800; }
 .lobby-crew { font-size: 4.4rem; font-weight: 700; color: var(--amber); margin-top: 2rem; } .lobby-crew b { font: 600 4rem/1 var(--mono); }
 .lobby-names { font-size: 3.2rem; line-height: 1.15; font-weight: 700; height: 7.4rem; overflow: hidden; margin-top: .4rem; } .lobby-names span { margin-right: 1.8rem; display: inline-block; }

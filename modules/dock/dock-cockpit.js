@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { canvasTexture } from './dock-space.js?v=2';
+import { canvasTexture } from './dock-space.js?v=3';
 
 const GLASS = -1.2, DASH = -1.05, HALF_H = Math.tan(THREE.MathUtils.degToRad(25)), HALF_W = HALF_H * 16 / 9;
 const at = (x, y, z = GLASS) => new THREE.Vector3((x / 960 - 1) * HALF_W * -z, (1 - y / 540) * HALF_H * -z, z);

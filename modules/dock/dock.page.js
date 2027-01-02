@@ -5,8 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { DockSim, Bots, RULES, DIRS, parseCommand, parseWord } from './dock-sim.js?v=2';
-import { makeSpace } from './dock-space.js?v=2';
-import { makeCockpit } from './dock-cockpit.js?v=2';
+import { makeSpace } from './dock-space.js?v=3';
+import { makeCockpit } from './dock-cockpit.js?v=3';
 import { makeSound } from './dock-sound.js?v=2';
 
 const $ = id => document.getElementById(id), stage = $('stage'), qs = new URLSearchParams(location.search);
@@ -18,12 +18,38 @@ const spread = z => 1 + z * 0.02;   // издалека отклонение в 
 const KEYS = { left: ['←', 'влево', ''], right: ['→', 'вправо', ''], up: ['↑', 'вверх', ''], down: ['↓', 'вниз', ''], plus: ['+', 'быстрее', 'пиши +'], minus: ['-', 'медленнее', 'пиши -'] };
 const SIDE = { left: 'влево', right: 'вправо', up: 'вверх', down: 'вниз' };
 const OPP = { left: 'right', right: 'left', up: 'down', down: 'up' };
+// Неприятности: [крупно, мелко, голосом]. Вариантов несколько, идут по очереди
 const TROUBLE = {
-  wind: ev => ['Солнечный ветер', `нас тащит ${SIDE[ev.side]}, не сдаёмся`, `Солнечный ветер. Нас тащит ${SIDE[ev.side]}.`],
-  meteors: () => ['Метеориты!', 'сейчас нас посшибает с курса', 'Метеориты. Держитесь за кресло.'],
-  throttle: () => ['Газ заклинило!', 'пишите <b>-</b>, пока не разогнались', 'Заклинило газ. Тормозите всем чатом.'],
-  blackout: () => ['Свет вырубило', 'рулим на глаз', 'Кто выключил свет? Рулим на глаз.'],
+  wind: ev => [
+    ['Солнечный ветер', `нас тащит ${SIDE[ev.side]}, не сдаёмся`, `Солнечный ветер. Нас тащит ${SIDE[ev.side]}.`],
+    ['Опять сквозняк', `дует ${SIDE[ev.side]}, кто открыл окно?`, `Сквозняк. Дует ${SIDE[ev.side]}. Кто открыл окно?`],
+  ],
+  meteors: () => [
+    ['Метеориты!', 'сейчас нас посшибает с курса', 'Метеориты. Держитесь за кресло.'],
+    ['Снова метеориты', 'каско такое не покрывает', 'Снова метеориты. Каско такое не покрывает.'],
+  ],
+  throttle: () => [
+    ['Газ заклинило!', 'пишите <b>-</b>, пока не разогнались', 'Заклинило газ. Тормозите всем чатом.'],
+    ['Кот спит на педали', 'пишите <b>-</b>, будить жалко', 'Кот уснул на педали газа. Тормозите всем чатом.'],
+  ],
+  blackout: () => [
+    ['Свет вырубило', 'рулим на глаз', 'Кто выключил свет? Рулим на глаз.'],
+    ['Опять темно', 'за свет платил кто-нибудь?', 'Опять темно. За свет платил кто-нибудь?'],
+  ],
 };
+const trouble = ev => { const list = TROUBLE[ev.type](ev); return list[(ev.nth || 0) % list.length]; };
+// Станция на связи: [за сколько метров, крупно, мелко, голосом]
+const RADIO = [
+  [1450, 'Станция на связи', 'мы вас видим, к сожалению', 'Станция на связи. Мы вас видим. К сожалению.'],
+  [1150, 'Вопрос от станции', 'а права у вас вообще есть?', 'Вопрос от станции. А права у вас вообще есть?'],
+  [1000, 'Тысяча метров', 'чайник уже поставили', 'Тысяча метров. Чайник уже поставили.'],
+  [750, 'Просьба от станции', 'не сбейте шаурму, там очередь', 'Просьба от станции. Не сбейте шаурму, там очередь.'],
+  [500, 'Пятьсот метров', 'страховка кончилась вчера', 'Пятьсот метров. Страховка кончилась вчера.'],
+  [330, 'Станция на связи', 'мы на всякий случай отошли', 'Мы на всякий случай отошли подальше.'],
+  [200, 'Двести метров', 'утку пристегнули?', 'Двести метров. Утку пристегнули?'],
+  [100, 'Сто метров', 'дышим ровно', 'Сто метров. Дышим ровно.'],
+];
+const CALM = ['так держать', 'даже подозрительно', 'утка одобряет', 'инструктор открыл глаза', 'маме можно не звонить', 'никто ничего не трогает', 'сами в шоке'];
 
 // Знак команды одним рисунком: стрелки в шрифтах разной величины
 const TURN = { left: 180, right: 0, up: -90, down: 90 };
@@ -52,14 +78,15 @@ addEventListener('resize', resize); resize();
 const sound = makeSound(num('vol', 80, 0, 100) / 100);
 
 // ===================== состояние =====================
-let sim, bots = null, phase = 'load', phaseT = 0, time = 0, shake = 0, flash = 0, shown = { id: '', at: -9 }, marks = [], autoLeft = AUTO, darkAt = -1, bang = null, tugX = 0, orbit = 0, lastWarn = -99, aside = 1;
+let sim, bots = null, phase = 'load', phaseT = 0, time = 0, shake = 0, flash = 0, shown = { id: '', at: -9 }, marks = [], radio = null, nth = {}, autoLeft = AUTO, darkAt = -1, bang = null, tugX = 0, orbit = 0, lastWarn = -99, aside = 1;
 const counts = {}, trail = [];
 function setPhase(p) { phase = p; phaseT = 0; stage.dataset.phase = p; }
 
 function emit(type, data) {
   if (type === 'join') { sound.fx.join(); if (phase === 'lobby') paintLobby(); }
   if (type === 'trouble') {
-    sound.fx.alarm(); sound.say(TROUBLE[data.type](data)[2], true);
+    data.nth = nth[data.type] = (nth[data.type] ?? -1) + 1;
+    sound.fx.alarm(); sound.say(trouble(data)[2], true);
     if (data.type === 'blackout') darkAt = time + 2.4;
   }
   if (type === 'troubleEnd' && data.type === 'blackout') { darkAt = -1; if (phase === 'flight') sound.fx.on(); }
@@ -80,7 +107,7 @@ function reset() {
   setPhase('lobby'); paintLobby();
 }
 function launch() {
-  sim.launch(); marks = [1000, 500, 200, 100].filter(m => m < sim.route - 100);
+  sim.launch(); marks = RADIO.filter(([m]) => m < sim.route - 100); radio = null;
   space.blast.userData.stop(); space.station.userData.reset(); cabinPass.enabled = true; cabin.mend(); bang = null; trail.length = 0; flash = 0;
   setPhase('flight');
   sound.fx.push('plus', 1);
@@ -90,7 +117,7 @@ function touch(res) {
   if (res.kind === 'crash') { shake = 1.6; flash = 1; sound.fx.boom(); setPhase('blast'); cabinPass.enabled = false; space.blast.userData.start(); return; }
   shake = res.kind === 'perfect' ? 0.35 : 1; sound.fx.dock();
   setPhase('docked');
-  setTimeout(() => { sound.fx.win(); sound.say(res.kind === 'perfect' ? 'Есть касание! Идеально.' : 'Припарковались, как смогли.', true); }, 1500);
+  setTimeout(() => { sound.fx.win(); sound.say((res.kind === 'perfect' ? 'Есть касание! Идеально.' : 'Припарковались, как смогли.') + ' Молодцы! Стрим начинается.', true); }, 1500);
 }
 
 // ===================== команды =====================
@@ -145,16 +172,18 @@ function board(id, tone, sign, main, sub) {
 }
 const write = cmd => `пишите в чат: <b>${cmd === 'plus' ? '+' : cmd === 'minus' ? '-' : KEYS[cmd][1]}</b>`;
 function paintBoard() {
-  if (phase === 'lobby') return board('!lobby', '', '', 'Идёт набор экипажа', 'опыт не нужен, скафандр свой');
+  if (phase === 'lobby') return board('!lobby', '', '', 'Идёт набор экипажа', 'рулит весь чат, скафандр свой');
   if (phase === 'docked') return board('!docked', 'calm', '', 'Есть касание!', sim.done.kind === 'perfect' ? 'как по учебнику' : 'бампер потом поправим');
   if (bang && time - bang.at < 2.2) return board('!bang' + bang.at, 'hot', OPP[bang.side], `Бум! Снесло ${SIDE[bang.side]}`, write(OPP[bang.side]));
   const ev = sim.trouble;
-  if (ev && ev.sec - ev.left < 4) { const [main, sub] = TROUBLE[ev.type](ev); return board('!' + ev.type, 'hot', '', main, sub); }
+  if (ev && ev.sec - ev.left < 4) { const [main, sub] = trouble(ev); return board('!' + ev.type, 'hot', '', main, sub); }
   const h = sim.hint();
+  if (radio && time - radio.at < 3.4 && !h.hot && (sim.z > 250 || !h.cmd)) return board('!radio' + radio.at, 'calm', '', radio.main, radio.sub);
   if (h.side) return board(h.id, h.hot ? 'hot' : '', h.cmd, `Сносит ${SIDE[h.side]}`, write(h.cmd));
   if (h.id === 'fast') return board('fast', h.hot ? 'hot' : '', 'minus', h.hot ? 'Тормози!' : 'Слишком быстро', write('minus'));
   if (h.id === 'slow') return board('slow', '', 'plus', 'Еле ползём', write('plus'));
-  return sim.z > 450 && sim.v < 7 ? board('even+', 'calm', '', 'Идём ровно', `скучно? <b>+</b> прибавит газу`) : board('even', 'calm', '', 'Идём ровно', 'так держать');
+  const n = Math.floor(time / 6); if (n % 2 && sim.z > 450 && sim.v < 7) return board('even+', 'calm', '', 'Идём ровно', 'скучно? <b>+</b> прибавит газу');
+  return board('even' + n, 'calm', '', 'Идём ровно', CALM[(n >> 1) % CALM.length]);
 }
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const put = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
@@ -198,18 +227,19 @@ function paintLobby() {
   $('lobby-names').innerHTML = all.slice(-14).reverse().map(m => `<span style="color:${esc(m.color)}">${esc(m.nick)}</span>`).join(' ');
 }
 const ENDINGS = {
-  perfect: ['Состыковались идеально', 'Ни царапины. Станция в шоке, мы тоже.'],
-  ok: ['Припарковались как смогли', 'Вмятина была до нас, все свидетели.'],
-  crash: ['Станция закрылась от нас', `Кораблей разбито: ${RULES.attempts}. Дальше пешком.`],
+  perfect: ['Молодцы! Стрим начинается', ['Состыковались идеально. Станция в шоке, мы тоже.', 'Состыковались идеально. Инструктор плачет от счастья.']],
+  ok: ['Молодцы! Стрим начинается', ['Припарковались как смогли. Вмятина была до нас.', 'Состыковались. Бампер отвалился, но так даже лучше.']],
+  crash: ['Зато стрим начинается', [`Кораблей разбито: ${RULES.attempts}. До станции дойдём пешком.`]],
 };
 function credits() {
-  const { kind, off, v } = sim.done, [title, lead] = ENDINGS[kind], { pilot, saboteur, busy } = sim.awards();
+  const { kind, off, v } = sim.done, [title, leads] = ENDINGS[kind], lead = leads[Math.floor(Math.random() * leads.length)], { pilot, saboteur, busy } = sim.awards();
   const who = m => `<span style="color:${esc(m.color)}">${esc(m.nick)}</span>`, times = (n, a, b, c) => `${n} ${plural(n, a, b, c)}`;
   const crew = [...sim.crew.values()].filter(m => m.total || !m.bot).sort((a, b) => b.total - a.total);
   const rows = [];
   if (pilot) rows.push(['Лучший пилот', who(pilot) + `<small>${times(pilot.good, 'точный толчок', 'точных толчка', 'точных толчков')}</small>`]);
   if (saboteur) rows.push(['Главный саботажник', who(saboteur) + `<small>не туда ${times(saboteur.bad, 'раз', 'раза', 'раз')}</small>`]);
   if (busy) rows.push(['Не отпускал штурвал', who(busy) + `<small>${times(busy.total, 'команда', 'команды', 'команд')}</small>`]);
+  if (kind !== 'crash') rows.push(['Моральная поддержка', '<span style="color:#ffc81e">Утка</span><small>ни разу не помогла</small>']);
   $('credits').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>
     <div class="stats"><div><b>${off.toFixed(1)} м</b>мимо центра</div><div><b>${v.toFixed(1)} м/с</b>скорость касания</div><div><b>${clock(sim.totalTime - lobbyTime)}</b>в пути</div><div><b>${sim.attempt}</b>${plural(sim.attempt, 'попытка', 'попытки', 'попыток')}</div></div>
     ${rows.length ? `<dl class="awards">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}
@@ -231,7 +261,7 @@ function update(dt) {
   if (bots && (flying || phase === 'lobby')) bots.tick(sim, flying).forEach(([b, cmds]) => play(b, cmds));
   if (flying) {
     for (let left = dt; left > 0 && !sim.done; left -= 1 / 30) sim.step(Math.min(left, 1 / 30));
-    while (marks.length && sim.z < marks[0]) { const m = marks.shift(); sound.say(m === 100 ? 'Сто метров. Дышим ровно.' : `До шлюза ${m} метров.`); }
+    while (marks.length && sim.z < marks[0][0]) { const [, main, sub, voice] = marks.shift(); radio = { main, sub, at: time }; if (!sim.trouble) sound.say(voice); }
     if (phase === 'flight' && sim.z < 130 && sim.v > RULES.ok.v - 0.6 && time - lastWarn > 9) { lastWarn = time; sound.say('Тормози! Тормози!', true); }
   }
   if (phase === 'docked') { if (phaseT > 2.6) space.station.userData.doors(1); if (phaseT > 6) flash = Math.min(1, (phaseT - 6) / 2); if (phaseT > 8.4) { credits(); flash = 1; } }
@@ -247,12 +277,14 @@ function update(dt) {
   if (phase === 'blast' || phase === 'lost') {
     const a = 0.75 + phaseT * 0.05; cam.position.set(Math.sin(a) * 42, 15, Math.cos(a) * 42); cam.lookAt(0, 0, -4); view(0, 0);
   } else if (phase === 'credits') {
-    orbit += dt; const a = 0.72 + Math.sin(orbit * 0.05) * 0.5; cam.position.set(Math.sin(a) * 118, 34 + Math.sin(orbit * 0.07) * 14, Math.cos(a) * 118 - 20); cam.lookAt(0, 0, -30); view(-400, 0);
+    orbit += dt;   // сначала корабль вблизи, потом отъезд: видно, какая станция большая
+    const p = sim.done.kind === 'crash' ? 1 : Math.max(0, Math.min(1, (orbit - 7) / 16)), k = p * p * (3 - 2 * p), a = 0.95 - k * 0.2 + Math.sin(orbit * 0.05) * 0.22, r = 30 * (620 / 30) ** k;
+    cam.position.set(Math.sin(a) * r, r * 0.34, Math.cos(a) * r + 11 - 180 * k); cam.lookAt(0, 0, 11 - 180 * k); view(-400, 0);
   } else {
     aside += ((phase === 'lobby' ? 1 : 0) - aside) * Math.min(1, dt * (phase === 'lobby' ? 9 : 0.9));   // на сборе станция сбоку от заголовка
     tugX *= Math.exp(-dt * 1.6); const s = spread(sim.z) * (1 - aside), calm = phase === 'docked' ? Math.exp(-phaseT * 2) : 1, slide = phase === 'docked' ? Math.min(1, phaseT / 3) : 0;
     cam.position.set(sim.x * s * (1 - slide * 0.85) + Math.sin(time * 0.5) * 0.05 * calm, sim.y * s * (1 - slide * 0.85) + Math.sin(time * 0.37) * 0.05 * calm, sim.z + NOSE);
-    cam.rotation.set(Math.sin(time * 0.31) * 0.004 * calm + sim.vy * 0.006, Math.sin(time * 0.23) * 0.004 * calm - sim.vx * 0.006, (Math.sin(time * 0.19) * 0.008 - tugX * 0.5) * calm); view(-330 * aside, 540 - AIM_Y + 120 * aside);
+    cam.rotation.set(Math.sin(time * 0.31) * 0.004 * calm + sim.vy * 0.006, Math.sin(time * 0.23) * 0.004 * calm - sim.vx * 0.006, (Math.sin(time * 0.19) * 0.008 - tugX * 0.5) * calm); view(-290 * aside, 540 - AIM_Y + 120 * aside);
   }
   cam.updateMatrixWorld();
 
@@ -315,6 +347,7 @@ async function connect() {
   });
 }
 
+put('lobby-when', `Стрим примерно через ${MINUTES} ${plural(MINUTES, 'минуту', 'минуты', 'минут')}.`);
 reset(); connect();
 if (qs.has('bots') && num('bots', 0, 0, 200) > 0) doThe.bots();
 if (AUTO) sound.start();   // в OBS звук разрешён без нажатия
