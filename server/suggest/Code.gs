@@ -5,6 +5,7 @@
 //   RECAPTCHA_SECRET — секретный ключ капчи (Google reCAPTCHA v2, «Я не робот»)
 //   ADMIN_KEY        — ключ стримера для админки (от 24 символов, придумывает сама админка)
 //
+// Клики — лист «Клики»: день, проект, кнопка, язык, сколько раз. Кто нажимал, не записываем.
 // Где что лежит: идеи — лист «Идеи» этой таблицы (id, JSON с текстом, мини-картинки), большие картинки — папка «Предложка» на Диске.
 // Доступы (appsscript.json): только эта таблица, только файлы, созданные этим скриптом, и запросы наружу (проверка капчи).
 //
@@ -12,6 +13,8 @@
 //   GET  ?a=list                 — опубликованные идеи (для всех)
 //   GET  ?a=image&id=…&n=0       — большая картинка опубликованной идеи
 //   POST {a:'send', nick, text, images:[{full, thumb}], captcha, client} — новая идея от зрителя
+//   POST {a:'click', app, btn, lang} — зритель нажал кнопку проекта на «Экспериментах»
+//   POST {a:'admin.clicks', key}  — сколько раз нажимали
 //   POST {a:'ping'|'admin.list'|'admin.image'|'admin.publish'|'admin.delete', key, …} — админка
 // Тело POST — JSON с типом text/plain: на application/json браузер шлёт проверочный OPTIONS, а Apps Script на него не отвечает.
 // Ответ всегда {ok:true, …} или {ok:false, code, error}; error — готовый текст для человека.
@@ -25,7 +28,8 @@ var LIMITS = {
   perSender10min: 3, perSenderDay: 10,   // один ник или один браузер
   all10min: 20, allDay: 100,             // все вместе: адрес отправителя Apps Script не показывает
   stored: 500,                 // больше не копим: место на Диске общее с почтой стримера
-  page: 30
+  page: 30,
+  clickRows: 200, clicksDay: 5000   // клики шлются без капчи: больше стольких строк и кликов за день не пишем
 };
 var MSG = {
   closed: 'Приём идей пока закрыт. Загляни позже.',
@@ -58,9 +62,11 @@ function doPost(e) {
     try { q = JSON.parse(raw); } catch (err) { throw fail('bad', 'Непонятный запрос.'); }
     if (!q || typeof q !== 'object') throw fail('bad', 'Непонятный запрос.');
     if (q.a === 'send') return send(q);
+    if (q.a === 'click') return click(q);
     checkKey(q.key);
     if (q.a === 'ping') return ping(q.sitekey);
     if (q.a === 'admin.list') return adminList(q);
+    if (q.a === 'admin.clicks') return clickStats();
     if (q.a === 'admin.image') return image(q.id, q.n, true);
     if (q.a === 'admin.publish') return publish(q.id, q.on === true);
     if (q.a === 'admin.delete') return remove(q.id);
@@ -181,6 +187,46 @@ function shortHash(s) {
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)).slice(0, 8);
 }
 
+// ===================== клики по кнопкам проектов =====================
+// Строка листа — один день, проект, кнопка и язык. Клик прибавляет единицу в последней колонке.
+function click(q) {
+  var app = String(q.app || ''), btn = String(q.btn || ''), lang = q.lang === 'en' ? 'en' : 'ru', ok = /^[a-z][a-z0-9-]{0,39}$/;
+  if (!ok.test(app) || !ok.test(btn)) throw fail('bad', 'Непонятный запрос.');
+  withLock(function () {
+    var sh = clickSheet(), day = dayNumber(0), last = sh.getLastRow();
+    // Сегодняшние строки всегда внизу, весь лист читать незачем
+    var from = Math.max(2, last - LIMITS.clickRows + 1);
+    var today = last < 2 ? [] : sh.getRange(from, 1, last - from + 1, 5).getValues().map(function (r, i) { return { row: from + i, r: r }; })
+      .filter(function (x) { return Number(x.r[0]) === day; });
+    var total = today.reduce(function (n, x) { return n + (Number(x.r[4]) || 0); }, 0);
+    var hit = today.filter(function (x) { return x.r[1] === app && x.r[2] === btn && x.r[3] === lang; })[0];
+    if (total >= LIMITS.clicksDay || (!hit && today.length >= LIMITS.clickRows)) throw fail('busy', MSG.busy);
+    if (hit) sh.getRange(hit.row, 5).setValue((Number(hit.r[4]) || 0) + 1);
+    else sh.appendRow([day, app, btn, lang, 1]);
+  });
+  return {};
+}
+function clickStats() {
+  var sh = clickSheet(), last = sh.getLastRow(), sums = {}, since = 0;
+  var today = dayNumber(0), week = dayNumber(6), month = dayNumber(29);
+  (last < 2 ? [] : sh.getRange(2, 1, last - 1, 5).getValues()).forEach(function (r) {
+    var day = Number(r[0]), n = Number(r[4]) || 0, k = r[1] + ' ' + r[2];
+    if (!day || !r[1] || !r[2]) return;
+    var s = sums[k] = sums[k] || { app: String(r[1]), btn: String(r[2]), all: 0, month: 0, week: 0, today: 0, en: 0 };
+    s.all += n;
+    if (day >= month) s.month += n;
+    if (day >= week) s.week += n;
+    if (day >= today) s.today += n;
+    if (r[3] === 'en') s.en += n;
+    if (!since || day < since) since = day;
+  });
+  return { items: Object.keys(sums).map(function (k) { return sums[k]; }), since: since ? String(since) : '' };
+}
+// День числом, 20270102: дату таблица переделала бы в свой формат
+function dayNumber(ago) {
+  return Number(Utilities.formatDate(new Date(Date.now() - ago * 86400000), Session.getScriptTimeZone(), 'yyyyMMdd'));
+}
+
 // ===================== чтение =====================
 // Строки листа без картинок: [{id, row, meta}], новые сверху
 function rows() {
@@ -286,6 +332,16 @@ function sheet() {
   if (!sh) {
     sh = ss.insertSheet('Идеи');
     sh.appendRow(['id', 'идея', 'мини 1', 'мини 2', 'мини 3']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function clickSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Клики');
+  if (!sh) {
+    sh = ss.insertSheet('Клики');
+    sh.appendRow(['день', 'проект', 'кнопка', 'язык', 'кликов']);
     sh.setFrozenRows(1);
   }
   return sh;

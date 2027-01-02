@@ -15,7 +15,7 @@ const SECTIONS = [
   ordersSection({ id: 'games', list: 'games', label: 'Игры', icon: 'gamepad', page: 'games.html', one: 'Игра', statuses: PLAY, progress: 'percent', doneDate: 'Закрыт',
     urlHint: 'пусто: робот сам найдёт Steam', urlPh: 'https://store.steampowered.com/app/...' }),
   painSection,
-  ticketsSection, viewersSection, winnersSection, suggestSection,
+  ticketsSection, viewersSection, winnersSection, suggestSection, clicksSection,
   prizesSection, friendsSection, pricesSection, scheduleSection, configSection, modulesSection, wheelsSection,
   templatesSection, screensSection, chatSection, treeSection,
 ];

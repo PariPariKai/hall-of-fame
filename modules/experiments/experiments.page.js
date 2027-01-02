@@ -1,4 +1,4 @@
-// Код страницы experiments.html (раздел experiments). Подключается из experiments.html, после lang.js (надписи) и feedback.js (форма отзыва).
+// Код страницы experiments.html (раздел experiments). Подключается из experiments.html, после lang.js (надписи), feedback.js (форма отзыва) и clicks.js (счётчик кликов).
 'use strict';
 const t = XLang.t;
 const KINDS = {game: 'gamepad', mod: 'wrench', tool: 'bot', site: 'code', other: 'flask'};   // вид → иконка
@@ -93,21 +93,21 @@ function buildCard(item) {
   if (list(x.requirements).length) body.append(buildList(t('needs'), list(x.requirements), 'chevron'));
   // "Что внутри" и "Как это сделано" спрятаны под кнопки в один ряд, чтобы карточка не вываливала всё сразу
   const more = el('div', 'xcard__more');
-  const toggle = (label, content) => {
+  const toggle = (click, label, content) => {
     const d = el('details', 'xcard__story');
-    const sum = el('summary'); sum.append(iconEl('chevron'), label);
+    const sum = el('summary'); sum.dataset.click = click; sum.append(iconEl('chevron'), label);
     const box = el('div', 'xcard__story-text'); box.append(...content);
     d.append(sum, box); more.append(d);
   };
   if (list(x.features).length) {
     const ul = el('ul', 'xcard__list');
     list(x.features).forEach(t => { const li = el('li'); li.append(iconEl('check'), el('span', '', t)); ul.append(li); });
-    toggle(t('inside'), [ul]);
+    toggle('inside', t('inside'), [ul]);
   }
   if (list(x.story).length) {
     const parts = x.storyTitle ? [el('h3', 'xcard__story-title', x.storyTitle)] : [];
     list(x.story).forEach(t => parts.push(el('p', '', t)));
-    toggle(x.storyLabel || t('how'), parts);
+    toggle('how', x.storyLabel || t('how'), parts);
   }
   if (more.childNodes.length) body.append(more);
 
@@ -133,7 +133,7 @@ function buildCard(item) {
       }
       if (!ready) a.append(el('span', 'btn__size', t('soon')));
       if (ready) {
-        a.href = l.url;
+        a.href = l.url; a.dataset.click = XClicks.key(l);
         if (/^https?:/.test(l.url)) { a.target = '_blank'; a.rel = 'noopener'; }
         if (l.type === 'download' && !/^https?:/.test(l.url)) a.download = '';
       } else a.setAttribute('aria-disabled', 'true');
@@ -141,7 +141,7 @@ function buildCard(item) {
     });
     if (XFeedback.can(item)) {
       const b = el('button', 'btn btn--ghost xcard__feedback');
-      b.type = 'button'; b.dataset.feedback = item.id; b.setAttribute('aria-label', t('cardFeedbackFor', {name: x.title}));
+      b.type = 'button'; b.dataset.feedback = item.id; b.dataset.click = 'feedback'; b.setAttribute('aria-label', t('cardFeedbackFor', {name: x.title}));
       b.append(iconEl('message'), t('cardFeedback'));
       actions.append(b);
     }
@@ -329,6 +329,7 @@ async function load() {
     state.items = (data.experiments || []).filter(x => x && x.title);
     state.intro = data.intro;
     XFeedback.start(state.items, config);
+    XClicks.start(config);
     setupIntro(config);
     say(state.items.length ? '' : 'empty');
     renderAll();

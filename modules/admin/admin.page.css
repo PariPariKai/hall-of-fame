@@ -404,3 +404,13 @@ dialog.editor::backdrop { background: rgba(4,6,12,0.7); backdrop-filter: blur(3p
 .sg-setup { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sg-setup summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 .sg-setup summary:hover { color: var(--gold); }
+
+/* вкладка «Клики» */
+.clicks { overflow-x: auto; }
+.clicks table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.clicks th, .clicks td { padding: 8px 10px; text-align: right; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.clicks th:first-child, .clicks td:first-child { text-align: left; }
+.clicks thead th { font-size: 12px; font-weight: 500; color: var(--muted); }
+.clicks tbody th { padding-top: 18px; font-weight: 600; color: var(--gold); }
+.clicks .is-zero { color: var(--muted); }
+@media (max-width: 600px) { .clicks table { font-size: 13px; } .clicks th, .clicks td { padding: 8px 5px; } .clicks thead th { font-size: 11px; } }
