@@ -1572,11 +1572,6 @@ function fmtDur(sec) {
   if (sec >= 60) { const m = Math.floor(sec / 60), s = sec % 60; return s ? `${m}:${String(s).padStart(2, '0')}` : m + ' мин'; }
   return sec + ' сек';
 }
-function fmtClock(ms) {
-  const t = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
-}
 
 // «3 минуты», «60 секунд», «30 сек», «на час», «10 мин» → секунды (0 — не нашли)
 function guessDuration(text) {
@@ -1709,7 +1704,7 @@ function modsListHTML() {
   const live = modsBox.mods.filter(m => !modGone(m, now) && (!m.endsAt || m.endsAt > now - 6000));
   const rows = live.map(m => {
     const left = m.endsAt ? m.endsAt - now : null, hide = modHideAt(m);
-    const time = left != null ? (left > 0 ? fmtClock(left) : 'вышло')
+    const time = left != null ? (left > 0 ? hof.clock(left) : 'вышло')
       : hide ? 'уйдёт в ' + new Date(hide).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : 'без таймера';
     return `<div class="mods-row" style="--rc:${esc(m.color)}">
       <div class="mods-row__text">${esc(m.text)}</div>
@@ -1743,7 +1738,7 @@ setInterval(() => {
     if (!m || !m.endsAt) return;
     const left = m.endsAt - now;
     if (left < -6000) gone = true;
-    el.textContent = left > 0 ? fmtClock(left) : 'вышло';
+    el.textContent = left > 0 ? hof.clock(left) : 'вышло';
     el.classList.toggle('is-over', left <= 0);
   });
   const badge = document.getElementById('s-mods-n');

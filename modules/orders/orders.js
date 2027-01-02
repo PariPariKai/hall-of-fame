@@ -2,6 +2,7 @@
 // фильтры и карточки-постеры в стиле страницы «Боль». Страница задаёт только window.ORDERS_PAGE (см. movies.html).
 (function () {
 'use strict';
+const { initials, metaKey } = hof;
 const CFG = window.ORDERS_PAGE;
 const VIEWERS_CSV_URL = "data/viewers.json";
 const STATUS = Object.fromEntries(CFG.statuses.map(s => [s.id, s]));
@@ -17,23 +18,6 @@ const $ = id => document.getElementById(id);
 const state = { items: [], status: 'all', type: 'all', sort: 'default', title: '', nick: '', signature: '' };
 
 // ---------- данные ----------
-
-function rowsToViewers(rows) {
-  if (rows.length < 2) return {};
-  const headers = rows[0].map(h => h.trim().toLowerCase());
-  const nickIdx = headers.indexOf('nick'), avatarIdx = headers.indexOf('avatar_url'), twitchIdx = headers.indexOf('twitch_url');
-  if (nickIdx < 0) return {};
-  const map = {};
-  rows.slice(1).forEach(r => {
-    const nick = (r[nickIdx] || '').trim();
-    if (!nick) return;
-    map[nick.toLowerCase()] = {
-      avatar: avatarIdx >= 0 ? (r[avatarIdx] || '').trim() : '',
-      twitchUrl: twitchIdx >= 0 ? (r[twitchIdx] || '').trim() : '',
-    };
-  });
-  return map;
-}
 
 // Эмодзи в названиях (флаги и т.п.) на разных устройствах рисуются по-разному — убираем
 const noEmoji = s => s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{E0020}-\u{E007F}]/gu, '').replace(/\s+/g, ' ').trim();
@@ -87,9 +71,6 @@ const ORDERS_QUIPS = fetch('orders-quips.json', { cache: 'no-cache' }).then(r =>
 const STEAM_STATS = CFG.list === 'games'
   ? fetch('steam.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
 let steamGames = {}; // appid → { minutes, minutes2w, last }
-function metaKey(list, title) {
-  return list + '|' + String(title || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
-}
 function applyOrdersMeta(items, meta, quips) {
   const found = (meta && meta.items) || {};
   const quip = (quips && quips.items) || {};
@@ -165,10 +146,6 @@ function hashOf(str) {
   let h = 0;
   for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
   return Math.abs(h);
-}
-function initials(nick) {
-  const clean = nick.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, '');
-  return (clean.length >= 2 ? clean[0] + clean[1] : clean[0] || '?').toUpperCase();
 }
 const fmtNum = n => Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toFixed(1);
 // Подпись ссылки по сайту: «Кинопоиск ↗», «Shikimori ↗»… (общая, core.js)
@@ -494,7 +471,7 @@ async function load() {
     if (signature === state.signature) return;
     state.signature = signature;
     const flipped = new Set(state.items.filter(it => it.card && it.card.classList.contains('is-flipped')).map(it => it.title + '|' + it.nick));
-    state.items = rowsToItems(parseCSV(csv), rowsToViewers(parseCSV(viewersCsv)));
+    state.items = rowsToItems(parseCSV(csv), hof.viewersMap(parseCSV(viewersCsv)));
     applyOrdersMeta(state.items, meta, quips);
     state.items.forEach(it => { buildCard(it); if (flipped.has(it.title + '|' + it.nick)) it.card.classList.add('is-flipped'); });
     status.className = 'empty-state';

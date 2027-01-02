@@ -3,6 +3,7 @@
 // Все анимации — CSS (transform/opacity): так OBS не грузит процессор и ничего не стоит в фоновой вкладке.
 (function () {
 'use strict';
+const { initials } = hof;
 
 // ===================== параметры =====================
 const qs = new URLSearchParams(location.search);
@@ -266,7 +267,6 @@ function glintsHTML(L, S) {
 
 // Twitch отдаёт аватарки 70×70 — на шарике берём 300×300, чтобы не мылило
 const bigAva = u => String(u || '').replace(/-profile_image-\d+x\d+\./, '-profile_image-300x300.');
-const initials = nick => String(nick || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
 
 function ballHTML(L, S, ball, slot, i, fresh) {
   const r = L.r, str = r * 0.42, capH = r * 0.3, c = TreeKit.colorOf(ball);
@@ -632,19 +632,6 @@ function listenBridge() {
   es.onerror = () => { bridgeLive = false; }; // EventSource переподключится сам, пока — сайт
 }
 
-// Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше
-async function checkVersion() {
-  if (location.protocol === 'file:' || EMBED) return;
-  try {
-    const html = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text();
-    const m = /const VERSION = '([^']+)'/.exec(html);
-    if (!m || m[1] === VERSION) return;
-    if (Date.now() - (+qs.get('_v') || 0) < 120000) return;
-    qs.set('_v', Date.now());
-    location.replace(location.pathname + '?' + qs.toString());
-  } catch (e) { /* сайт недоступен — работаем на том, что есть */ }
-}
-
 // ===================== запуск =====================
 fitScreen();
 addEventListener('resize', fitScreen);
@@ -659,7 +646,6 @@ if (EMBED) {
   listenBridge();
   load(false);
   setInterval(() => load(true), 20000);
-  checkVersion();
-  setInterval(checkVersion, 5 * 60000);
+  if (!EMBED) hof.autoUpdate(VERSION);
 }
 })();

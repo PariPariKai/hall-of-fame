@@ -1,7 +1,7 @@
 /* =====================================================================
    Общий стиль сайта (образец — страница «Боль»).
-   Подключение: <link rel="stylesheet" href="core/site.css?v=12"> в <head>,
-   первыми строками <body>: <script src="core/core.js?v=2"></script><script src="core/site.js?v=24"></script>.
+   Подключение: <link rel="stylesheet" href="core/site.css?v=13"> в <head>,
+   первыми строками <body>: <script src="core/core.js?v=3"></script><script src="core/site.js?v=41"></script>.
    Своё у страницы — только то, чего здесь нет.
    ===================================================================== */
 @import url("theme.css?v=1"); /* цвета и шрифт — theme.css */

@@ -23,6 +23,7 @@ const SKIP = [
   /^friends\//, /^experiments\//, /^sounds\/chat\//,   // картинки друзей, экспериментов, свои звуки чата
   /^data\/cards\.json$/,                                // база рулетки хаоса — сама создастся из стартового набора
   /^tools\/make-template\.mjs$/,
+  /^en\.html$/, /^tools\/en-images\//,               // английский вход на страницу экспериментов и её картинки
 ];
 
 // ---------- данные ----------
@@ -38,7 +39,7 @@ const CONFIG = {   // личное → заглушки; настройки ру
   schedule_thu: '19:00-23:00', schedule_fri: '19:00-23:00', schedule_sat: '',
 };
 const ROOT_JSON = {
-  'experiments.json': d => ({ note: d.note, experiments: [] }),
+  'data/experiments.json': d => ({ note: d.note, intro: { text: [] }, experiments: [] }),
   'orders-meta.json': d => ({ note: d.note, items: {} }),
   'orders-quips.json': d => ({ note: d.note, items: {} }),
   'pain-meta.json': d => ({ note: d.note, games: {} }),
@@ -57,6 +58,15 @@ const REPLACE = [
   ['modules/screen/screen.page.js', "  if (!channel) channel = 'pariparikai';\n", ''],
   ['index.html', '<title>ParipariKai</title>', '<title>Hall of Fame</title>'],
   ['pain.html', '<title>Боль стримера за шекели — ParipariKai</title>', '<title>Боль стримера — Hall of Fame</title>'],
+  ['experiments.html', /<meta property="og:[\s\S]*?<meta name="twitter:card"[^>]*>\n/, ''],
+  ['experiments.html', 'программы, игры и моды стримера.', 'программы, игры и моды.'],
+  ['modules/experiments/lang.js', "'PariPariKai: free apps, games and mods'", "'Free apps, games and mods'"],
+  ['data/prices.json', /https:\/\/www\.donationalerts\.com\/r\/pariparikai/g, ''],
+  ['prices.html', 'заказать у ParipariKai за донат', 'заказать за донат'],
+  ['modules/admin/admin-tree.js', 'https://www.donationalerts.com/r/pariparikai', ''],
+  ['docs/ARCHITECTURE.md', /https:\/\/pariparikai\.github\.io\/hall-of-fame\//g, 'https://<ник>.github.io/<репозиторий>/'],
+  ['docs/SNAP.md', /https:\/\/pariparikai\.github\.io\/hall-of-fame\//g, 'https://<ник>.github.io/<репозиторий>/'],
+  ['docs/SUGGEST.md', /pariparikai\.github\.io/g, '<ник>.github.io'],
   ['rules.html', 'Правила чата ParipariKai,', 'Правила чата,'],
   ['templates.html', 'шаблоны титров стрима ParipariKai:', 'шаблоны титров стрима:'],
   ['pain-games.html', '«Боль стримера за шекели»', '«Боль стримера»'],

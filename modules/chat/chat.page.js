@@ -798,22 +798,6 @@ function renderText(text, emotesTag, opts) {
   return out.trim() + (i < chars.length ? '…' : '');
 }
 
-// Цвет ника из Twitch, но не темнее, чем читается на тёмной плашке
-function nickColor(hex, login) {
-  let h, s, l;
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  if (m) {
-    const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    l = (mx + mn) / 2;
-    s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-    h = !d ? 0 : mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
-  } else {
-    h = [...String(login || 'x')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7); s = 0.7; l = 0.7;
-  }
-  return `hsl(${Math.round((h + 360) % 360)}, ${Math.round(Math.min(s, 0.9) * 100)}%, ${Math.round(Math.max(l, 0.66) * 100)}%)`;
-}
-
 // ===================== чат Twitch (анонимно, только чтение) =====================
 let ws = null, wsChan = '', reconnectDelay = 1000;
 function connect() {
@@ -829,18 +813,10 @@ function connect() {
   ws.onclose = () => { setTimeout(connect, reconnectDelay); reconnectDelay = Math.min(reconnectDelay * 2, 30000); };
   ws.onerror = () => { try { ws.close(); } catch (e) { /* закроется сам */ } };
 }
-function parseTags(raw) {
-  const tags = {};
-  raw.split(';').forEach(pair => {
-    const i = pair.indexOf('=');
-    tags[i < 0 ? pair : pair.slice(0, i)] = i < 0 ? '' : pair.slice(i + 1).replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\');
-  });
-  return tags;
-}
 function onLine(line) {
   if (line.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); return; }
   let tags = {}, rest = line, prefix = '';
-  if (rest[0] === '@') { const sp = rest.indexOf(' '); tags = parseTags(rest.slice(1, sp)); rest = rest.slice(sp + 1); }
+  if (rest[0] === '@') { const sp = rest.indexOf(' '); tags = hof.ircTags(rest.slice(1, sp)); rest = rest.slice(sp + 1); }
   if (rest[0] === ':') { const sp = rest.indexOf(' '); prefix = rest.slice(1, sp); rest = rest.slice(sp + 1); }
   const sp = rest.indexOf(' ');
   const cmd = sp < 0 ? rest : rest.slice(0, sp);
@@ -861,7 +837,7 @@ function baseMsg(tags, login, text, opts) {
   const nick = tags['display-name'] || login;
   return {
     id: tags.id, login, nick, text: text.slice(0, 300),
-    color: nickColor(tags.color, login), badges: badgesHTML(tags),
+    color: hof.nickColor(tags.color, login, 0.66), badges: badgesHTML(tags),
     html: text ? renderText(text, tags.emotes, opts) : '',
     fx: !!tags['animation-id'],
   };
@@ -1047,18 +1023,6 @@ async function loadSettings() {
   } else if (!mode) apply(S, EV, G);
 }
 
-// Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше
-async function checkVersion() {
-  if (location.protocol === 'file:' || EMBED) return;
-  try {
-    const html = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text();
-    const m = /const VERSION = '([^']+)'/.exec(html);
-    if (!m || m[1] === VERSION) return;
-    if (Date.now() - (+qs.get('_v') || 0) < 120000) return;
-    qs.set('_v', Date.now());
-    location.replace(location.pathname + '?' + qs.toString());
-  } catch (e) { /* сайт недоступен — работаем на том, что есть */ }
-}
 function checkSize() {
   if (EMBED || !innerHeight || Math.abs(innerWidth / innerHeight / (16 / 9) - 1) < 0.03) return;
   const el = document.createElement('div');
@@ -1084,8 +1048,7 @@ addEventListener('resize', () => { if (mode === 'fly') flyLayout(); });
 
 // ===================== запуск =====================
 checkSize();
-checkVersion();
-setInterval(checkVersion, 5 * 60000);
+if (!EMBED) hof.autoUpdate(VERSION);
 if (EMBED) {
   apply(S, EV, G);
   demo();

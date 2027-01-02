@@ -3,46 +3,50 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
 <title>Эксперименты — Hall of Fame</title>
-<link rel="stylesheet" href="core/site.css?v=12">
-<link rel="stylesheet" href="modules/experiments/experiments.page.css?v=2">
+<meta name="description" content="Бесплатные программы, игры и моды, собранные с нейросетями. Free apps, games and mods built with AI.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Эксперименты ПариПариКая">
+<meta property="og:description" content="Программы, игры и моды, которые я собрал для себя. Всё бесплатно, забирай.">
+<meta property="og:image" content="https://pariparikai.github.io/hall-of-fame/experiments/share-ru.jpg">
+<meta property="og:url" content="https://pariparikai.github.io/hall-of-fame/experiments.html">
+<meta name="twitter:card" content="summary_large_image">
+<!--
+  Эксперименты: программы, игры и моды стримера. Два языка, переключаются на месте (modules/experiments/lang.js).
+    experiments.html?lang=en      — сразу по-английски; для рекламы короткий адрес en.html с английской карточкой для соцсетей
+    experiments.html#streamfit    — сразу к проекту (id из data/experiments.json)
+    experiments.html#feedback     — сразу к форме отзыва; #feedback=streamfit — с уже выбранной программой
+  Тексты, картинки и версии проектов — data/experiments.json (описание полей в его note).
+  Отзывы приходят туда же, куда идеи «Предложки», читаются в админке на вкладке «Предложка».
+-->
+<link rel="stylesheet" href="core/site.css?v=13">
+<link rel="stylesheet" href="modules/suggest/suggest-form.css?v=1">
+<link rel="stylesheet" href="modules/experiments/experiments.page.css?v=3">
 </head>
 
 <body>
 
-<script src="core/core.js?v=2"></script><script src="core/site.js?v=40"></script>
+<script src="core/core.js?v=3"></script><script src="core/site.js?v=41"></script>
+<script src="modules/experiments/lang.js?v=1"></script>
 
 <div class="wrap">
+  <div class="xlang" role="group" data-t-label="langLabel">
+    <button type="button" class="chip" data-lang="ru" lang="ru">Русский</button>
+    <button type="button" class="chip" data-lang="en" lang="en">English</button>
+  </div>
   <div class="header">
-    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-flask"></use></svg>Эксперименты<svg class="ic" aria-hidden="true"><use href="#i-flask"></use></svg></h1>
-    <p class="subtitle" id="subtitle">Что я собрал вместе с нейросетями</p>
+    <h1 class="title"><svg class="ic" aria-hidden="true"><use href="#i-flask"></use></svg><span data-t="title">Эксперименты</span><svg class="ic" aria-hidden="true"><use href="#i-flask"></use></svg></h1>
+    <p class="subtitle" id="subtitle" data-t="subtitle">Программы, игры и моды, собранные с нейросетями</p>
   </div>
 
-  <section class="rules" aria-label="Что это за страница">
-    <div class="rule">
-      <div class="rule__icon"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg></div>
-      <div>
-        <div class="rule__step">Вайбкодинг</div>
-        <div class="rule__title">Идея моя, код пишет нейросеть</div>
-        <p class="rule__text">Ставлю задачу, нейросеть пишет, я проверяю и прошу переделать. Здесь то, что получилось интересным.</p>
-      </div>
-    </div>
-    <div class="rule">
-      <div class="rule__icon"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></div>
-      <div>
-        <div class="rule__step">Попробуй</div>
-        <div class="rule__title">Запусти или скачай</div>
-        <p class="rule__text">Жми кнопку в карточке. Что нужно для запуска, написано там же.</p>
-      </div>
-    </div>
-    <div class="rule">
-      <div class="rule__icon"><svg class="ic" aria-hidden="true"><use href="#i-message"></use></svg></div>
-      <div>
-        <div class="rule__step">Отзыв</div>
-        <div class="rule__title">Расскажи, как прошло</div>
-        <p class="rule__text">Напиши в чат на стриме, что понравилось и что сломалось. Особенно жду отзывов на <span class="accent">"Нужны тестеры"</span>.</p>
+  <section class="xintro" id="intro" hidden>
+    <img class="xintro__ava" id="intro-ava" alt="" width="104" height="104" hidden>
+    <div class="xintro__body">
+      <div id="intro-text"></div>
+      <div class="xintro__actions">
+        <a class="btn btn--main" id="intro-donate" target="_blank" rel="noopener" hidden><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg><span data-t="donate">Закинуть донат</span></a>
+        <a class="btn" href="#feedback" data-feedback hidden><svg class="ic" aria-hidden="true"><use href="#i-message"></use></svg><span data-t="feedback">Оставить отзыв</span></a>
+        <a class="btn btn--ghost" id="intro-twitch" target="_blank" rel="noopener" hidden><svg class="ic" aria-hidden="true"><use href="#i-video"></use></svg><span data-t="twitch">Я на Twitch</span></a>
       </div>
     </div>
   </section>
@@ -51,10 +55,42 @@
     <div class="toolbar__row" id="kind-filters"></div>
   </div>
 
-  <div id="status" class="empty-state">Загружаю эксперименты...</div>
+  <div id="status" class="empty-state" data-t="loading">Загружаю эксперименты...</div>
   <ul id="grid" class="xgrid" hidden></ul>
+
+  <section class="xfeedback" id="feedback" hidden>
+    <h2 class="xfeedback__title" data-t="fbTitle">Попробовал? Рассказывай</h2>
+    <p class="xfeedback__note" data-t="fbNote">Что понравилось, что бесит, что сломалось. Читаю всё сам.</p>
+    <div class="panel sg" id="fb-box"></div>
+  </section>
+
+  <template id="fb-tpl">
+    <form class="sg-form" id="sg-form" novalidate>
+      <div class="xfb__row">
+        <label class="field"><span data-t="fbApp"></span><select class="inp" id="fb-app"></select></label>
+        <label class="field" id="fb-version-field"><span data-t="fbVersion"></span><select class="inp" id="fb-version"></select></label>
+      </div>
+      <fieldset class="xfb__kind"><legend data-t="fbKind"></legend><div class="xfb__chips" id="fb-kind"></div></fieldset>
+      <label class="field"><span class="sg-line"><span data-t="fbText"></span> <span class="sg-count" id="sg-count" aria-hidden="true"></span></span>
+        <textarea class="inp" id="sg-text" rows="6" data-t-ph="fbTextPh"></textarea></label>
+      <label class="sg-drop" id="sg-drop"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>
+        <span><b data-t="fbPics"></b><small><span data-t="fbPicsNote"></span><span class="sg-pc" data-t="fbPicsPc"></span></small></span>
+        <input type="file" id="sg-file" accept="image/*" multiple></label>
+      <div class="sg-pics" id="sg-pics"></div>
+      <label class="field"><span data-t="fbNick"></span><input class="inp" id="fb-nick" autocomplete="nickname" autocapitalize="off" spellcheck="false" data-t-ph="fbNickPh"></label>
+      <div class="sg-captcha" id="sg-captcha"></div>
+      <div class="sg-error" id="sg-error" role="alert" hidden></div>
+      <div class="sg-foot">
+        <button class="btn btn--solid" type="submit" id="sg-send"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span data-t="fbSend"></span></button>
+        <p data-t="fbFoot"></p>
+      </div>
+    </form>
+  </template>
 </div>
 
-<script src="modules/experiments/experiments.page.js?v=3"></script>
+<script src="modules/suggest/suggest.js?v=2"></script>
+<script src="modules/suggest/suggest-form.js?v=1"></script>
+<script src="modules/experiments/feedback.js?v=1"></script>
+<script src="modules/experiments/experiments.page.js?v=4"></script>
 </body>
 </html>

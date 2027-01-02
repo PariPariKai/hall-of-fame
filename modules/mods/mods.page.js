@@ -17,11 +17,6 @@ let box = { mods: [], updatedAt: 0 };
 const shown = new Map(); // id мода → { el, mod }
 
 function safeColor(c) { return /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#FAC775'; }
-function fmtClock(ms) {
-  const t = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
-}
 
 function adopt(next) {
   if (!next || !Array.isArray(next.mods)) return;
@@ -112,7 +107,7 @@ function tick() {
     const over = left <= 0;
     if (over && !v.el.classList.contains('is-over')) { v.el.classList.remove('is-hurry'); v.el.classList.add('is-over'); }
     if (!over) { v.el.classList.remove('is-over'); v.el.classList.toggle('is-hurry', left <= HURRY_MS); }
-    if (time) time.textContent = over ? 'Время вышло' : fmtClock(left);
+    if (time) time.textContent = over ? 'Время вышло' : hof.clock(left);
     if (bar) bar.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%';
     if (left < -OVER_HOLD) changed = true;
   }
@@ -152,21 +147,7 @@ function demo() {
   });
 }
 
-// ---------- обновление самой страницы ----------
-// Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше.
-async function checkVersion() {
-  if (location.protocol === 'file:') return;
-  try {
-    const html = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text();
-    const m = /const VERSION = '([^']+)'/.exec(html);
-    if (!m || m[1] === VERSION) return;
-    if (Date.now() - (+qs.get('_v') || 0) < 120000) return;
-    qs.set('_v', Date.now());
-    location.replace(location.pathname + '?' + qs.toString());
-  } catch (e) { /* сайт недоступен — работаем на том, что есть */ }
-}
-
 // ---------- запуск ----------
 if (qs.has('demo')) demo();
 else { adopt(readLocal()); connectBridge(); }
-setInterval(checkVersion, 10 * 60 * 1000);
+hof.autoUpdate(VERSION, { every: 10, first: false });

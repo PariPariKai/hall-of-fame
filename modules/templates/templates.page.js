@@ -28,14 +28,7 @@ let picked = null;
 const tabsList = () => [...new Set(Object.keys(TABS).concat((items || []).map(it => it.tab).filter(Boolean)))];
 const inTab = () => (items || []).filter(it => it.tab === tab);
 
-let toastTimer = 0;
-function toast(text, err) {
-  const t = $('toast');
-  t.className = 'toast is-on' + (err ? ' toast--err' : '');
-  t.innerHTML = icon(err ? 'alert' : 'check') + '<span>' + esc(text) + '</span>';
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('is-on'), 2500);
-}
+const toast = (text, err) => siteToast(text, err, 2500);
 
 // Копирование: Clipboard API, а без него (старый браузер, не https) — через выделение
 async function copyText(text) {

@@ -1,23 +1,5 @@
 // Код страницы hall.html (раздел hall). Подключается из hall.html.
-function rowsToViewers(rows) {
-  if (rows.length < 2) return {};
-  const headers = rows[0].map(h => h.trim().toLowerCase());
-  const nickIdx = headers.indexOf('nick');
-  const avatarIdx = headers.indexOf('avatar_url');
-  if (nickIdx < 0) return {};
-  const map = {};
-  rows.slice(1).forEach(r => {
-    if (r.length > 0 && r[nickIdx] && r[nickIdx].trim()) {
-      const nick = r[nickIdx].trim();
-      map[nick.toLowerCase()] = {
-        nick: nick,
-        avatar: avatarIdx >= 0 ? (r[avatarIdx] || '').trim() : '',
-      };
-    }
-  });
-  return map;
-}
-
+const { initials } = hof;
 function rowsToWinners(rows, viewersMap) {
   if (rows.length < 2) return [];
   const headers = rows[0].map(h => h.trim().toLowerCase());
@@ -105,13 +87,6 @@ function formatDate(iso) {
   if (!d || isNaN(d.getTime())) return iso;
   return `${d.getDate()} ${MONTHS_RU[d.getMonth()]} ${d.getFullYear()}`;
 }
-
-function initials(nick) {
-  const clean = nick.replace(/[^A-Za-zА-Яа-я0-9]/g, '');
-  if (clean.length >= 2) return (clean[0] + clean[1]).toUpperCase();
-  return (clean[0] || '?').toUpperCase();
-}
-
 
 const RANK_INFO = {
   epic:      { label: 'Эпическая',  symbol: icon('gem'), chance: '7%' },
@@ -331,7 +306,7 @@ async function loadAll() {
     // Viewers
     if (viewersRes.status === 'fulfilled' && viewersRes.value && viewersRes.value.ok) {
       const csv = await viewersRes.value.text();
-      viewersMap = rowsToViewers(parseCSV(csv));
+      viewersMap = hof.viewersMap(parseCSV(csv));
     }
 
     // Current prizes

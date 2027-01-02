@@ -1,4 +1,6 @@
 // Код страницы wheel.html (раздел wheel). Подключается из wheel.html.
+const { initials } = hof;
+const { sectorPath, normalizeAngle, easeOut, boundaryCrossed } = WheelBase;
 // ============================================================
 // Разбор билетов и зрителей (parseCSV — в core.js)
 // ============================================================
@@ -30,33 +32,6 @@ function rowsToTickets(rows, viewersMap) {
       };
     })
     .filter(t => t.score > 0);
-}
-
-function rowsToViewers(rows) {
-  if (rows.length < 2) return {};
-  const headers = rows[0].map(h => h.trim().toLowerCase());
-  const nickIdx = headers.indexOf('nick');
-  const avatarIdx = headers.indexOf('avatar_url');
-  const steamIdx = headers.indexOf('steam_nick');
-  if (nickIdx < 0) return {};
-  const map = {};
-  rows.slice(1).forEach(r => {
-    if (r.length > 0 && r[nickIdx] && r[nickIdx].trim()) {
-      const nick = r[nickIdx].trim();
-      map[nick.toLowerCase()] = {
-        nick: nick,
-        avatar: avatarIdx >= 0 ? (r[avatarIdx] || '').trim() : '',
-        steam:  steamIdx  >= 0 ? (r[steamIdx]  || '').trim() : '',
-      };
-    }
-  });
-  return map;
-}
-
-function initials(nick) {
-  const clean = nick.replace(/[^A-Za-zА-Яа-я0-9]/g, '');
-  if (clean.length >= 2) return (clean[0] + clean[1]).toUpperCase();
-  return (clean[0] || '?').toUpperCase();
 }
 
 // ============================================================
@@ -199,7 +174,7 @@ async function loadData() {
 
     const ticketsRows = parseCSV(await ticketsRes.text());
 
-    viewersMap = rowsToViewers(viewersRows);
+    viewersMap = hof.viewersMap(viewersRows);
     allTickets = rowsToTickets(ticketsRows, viewersMap);
     return true;
   } catch (err) {
@@ -309,17 +284,6 @@ function renderWheel() {
   `;
 }
 
-function sectorPath(cx, cy, r, startAngle, endAngle) {
-  const startRad = (startAngle - 90) * Math.PI / 180;
-  const endRad = (endAngle - 90) * Math.PI / 180;
-  const x1 = cx + Math.cos(startRad) * r;
-  const y1 = cy + Math.sin(startRad) * r;
-  const x2 = cx + Math.cos(endRad) * r;
-  const y2 = cy + Math.sin(endRad) * r;
-  const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
-  return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
-}
-
 // ============================================================
 // Логика розыгрыша
 // ============================================================
@@ -382,59 +346,6 @@ async function spin(callback) {
   if (callback) callback(winnerIdx);
 }
 
-// Точное вычисление cubic-bezier(0.17, 0.67, 0.2, 1)
-function cubicBezier(x1, y1, x2, y2, t) {
-  const inv = 1 - t;
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return 3 * inv * inv * t * y1 + 3 * inv * t2 * y2 + t3;
-}
-
-function cubicBezierX(x1, x2, t) {
-  const inv = 1 - t;
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return 3 * inv * inv * t * x1 + 3 * inv * t2 * x2 + t3;
-}
-
-function easeOutBezier(t) {
-  const x1 = 0.17;
-  const y1 = 0.67;
-  const x2 = 0.2;
-  const y2 = 1;
-  let low = 0;
-  let high = 1;
-  let mid = t;
-
-  for (let i = 0; i < 20; i++) {
-    const x = cubicBezierX(x1, x2, mid);
-    if (Math.abs(x - t) < 1e-6) break;
-    if (x < t) low = mid;
-    else high = mid;
-    mid = (low + high) / 2;
-  }
-
-  return cubicBezier(x1, y1, x2, y2, mid);
-}
-
-function normalizeAngle(angle) {
-  const normalized = angle % 360;
-  return normalized < 0 ? normalized + 360 : normalized;
-}
-
-function boundaryCrossed(prev, next, boundary, decreasing) {
-  if (decreasing) {
-    if (prev >= next) {
-      return next < boundary && boundary <= prev;
-    }
-    return boundary > next || boundary <= prev;
-  }
-  if (next >= prev) {
-    return prev < boundary && boundary <= next;
-  }
-  return boundary > prev || boundary <= next;
-}
-
 async function trackPointerTicks(startRot, endRot, dur, segments) {
   const startTime = performance.now();
   const totalDelta = endRot - startRot;
@@ -447,7 +358,7 @@ async function trackPointerTicks(startRot, endRot, dur, segments) {
     function frame(now) {
       const elapsed = (now - startTime) / 1000;
       const t = Math.min(elapsed / dur, 1);
-      const eased = easeOutBezier(t);
+      const eased = easeOut(t);
       const currentRot = startRot + totalDelta * eased;
       const pointerOnWheel = normalizeAngle(POINTER_ANGLE - currentRot);
 
@@ -468,14 +379,7 @@ async function trackPointerTicks(startRot, endRot, dur, segments) {
   });
 }
 
-function triggerTick() {
-  const pointer = document.getElementById('wheel-pointer');
-  // Перезапускаем анимацию
-  pointer.classList.remove('ticking');
-  void pointer.offsetWidth; // принудительный reflow
-  pointer.classList.add('ticking');
-  playClick();
-}
+const triggerTick = () => { WheelBase.tick(); playClick(); };
 
 function setControlsDisabled(disabled) {
   document.getElementById('btn-single').disabled = disabled;
@@ -506,67 +410,15 @@ function showWinner(ticket) {
   overlay.classList.add('show');
 
   // Конфетти + фанфары
-  launchConfetti();
+  WheelBase.confetti();
   playFanfare();
 }
 
 function hideWinner() {
   document.getElementById('winner-overlay').classList.remove('show');
-  stopConfetti();
+  WheelBase.stopConfetti();
 }
 document.getElementById('winner-close-btn').addEventListener('click', hideWinner);
-
-// Конфетти — золотые блёстки
-function launchConfetti() {
-  const container = document.getElementById('confetti');
-  container.classList.add('active');
-  container.innerHTML = '';
-
-  // Палитра золотых оттенков
-  const goldColors = ['#FAC775', '#FFD700', '#FFE194', '#F0B370', '#FFCC33', '#FFFFFF'];
-  const shapes = ['rect', 'circle', 'star'];
-  const numPieces = 120;
-
-  for (let i = 0; i < numPieces; i++) {
-    const piece = document.createElement('div');
-    piece.className = 'confetti-piece';
-    const color = goldColors[Math.floor(Math.random() * goldColors.length)];
-    const shape = shapes[Math.floor(Math.random() * shapes.length)];
-    const size = 8 + Math.random() * 10;
-    const drift = (Math.random() - 0.5) * 400; // px горизонтального дрифта
-    const duration = 3 + Math.random() * 2.5; // секунды
-    const delay = Math.random() * 0.6;
-
-    piece.style.left = (Math.random() * 100) + 'vw';
-    piece.style.width = size + 'px';
-    piece.style.height = size + 'px';
-    piece.style.backgroundColor = color;
-    piece.style.boxShadow = `0 0 ${size}px ${color}`;
-    piece.style.setProperty('--drift', drift + 'px');
-    piece.style.animationDuration = duration + 's';
-    piece.style.animationDelay = delay + 's';
-
-    if (shape === 'circle') piece.style.borderRadius = '50%';
-    else if (shape === 'star') {
-      piece.style.clipPath = 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
-    }
-
-    container.appendChild(piece);
-  }
-
-  // Авто-остановка через 6 секунд (всё к этому моменту упадёт за экран)
-  setTimeout(() => {
-    if (container.classList.contains('active')) {
-      container.innerHTML = '';
-    }
-  }, 6000);
-}
-
-function stopConfetti() {
-  const container = document.getElementById('confetti');
-  container.classList.remove('active');
-  container.innerHTML = '';
-}
 
 function addLogEntry(text, isWinner) {
   log.push({ text, isWinner });

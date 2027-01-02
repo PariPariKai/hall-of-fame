@@ -73,21 +73,7 @@ addEventListener('obsSourceVisibleChanged', e => onShown(!!(e.detail && e.detail
 addEventListener('obsSourceActiveChanged', e => onShown(!!(e.detail && e.detail.active)));
 if (EVERY && FIRST < 0) setInterval(walk, EVERY);
 
-// ---------- обновление самой страницы ----------
-// Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше.
-async function checkVersion() {
-  if (location.protocol === 'file:') return;
-  try {
-    const html = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text();
-    const m = /const VERSION = '([^']+)'/.exec(html);
-    if (!m || m[1] === VERSION) return;
-    if (walking) return; // не обрываем игуану на полпути
-    if (Date.now() - (+qs.get('_v') || 0) < 120000) return;
-    qs.set('_v', Date.now());
-    location.replace(location.pathname + '?' + qs.toString());
-  } catch (e) { /* сайт недоступен — работаем на том, что есть */ }
-}
-setInterval(checkVersion, 10 * 60 * 1000);
+hof.autoUpdate(VERSION, { every: 10, first: false, busy: () => walking });   // не обрываем игуану на полпути
 
 // ---------- запуск ----------
 if (FIRST >= 0) startSchedule();

@@ -639,7 +639,7 @@ window.WheelKit = (() => {
     .catch(() => ({}))
     .then(c => { applySettings(c); return settings; });
 
-  const truthy = v => /^(true|1|да|yes)$/i.test(String(v).trim());
+  const truthy = hof.truthy;
   // Особый финал и в ручном выбывании, если так настроено в админке
   const finalInManual = () => settings.wheel_final_mode !== 'classic' && truthy(settings.wheel_final_manual);
   const list = k => String(settings[k]).split(',').map(x => x.trim()).filter(Boolean);

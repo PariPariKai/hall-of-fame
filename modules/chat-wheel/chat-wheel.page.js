@@ -1,12 +1,9 @@
 // Код страницы chat-wheel.html (раздел chat-wheel). Подключается из chat-wheel.html.
+const { initials } = hof;
+const { sectorPath, normalizeAngle, easeOut, boundaryCrossed, highlightDuration } = WheelBase;
 // ============================================================
 // Утилиты
 // ============================================================
-function initials(nick) {
-  const clean = nick.replace(/[^A-Za-zА-Яа-я0-9]/g, '');
-  if (clean.length >= 2) return (clean[0] + clean[1]).toUpperCase();
-  return (clean[0] || '?').toUpperCase();
-}
 function agoText(ts) {
   const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (s < 60) return s + 'с';
@@ -133,18 +130,6 @@ function openSocket(chan) {
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
 
-function parseTags(raw) {
-  const tags = {};
-  raw.split(';').forEach(pair => {
-    const i = pair.indexOf('=');
-    const k = i < 0 ? pair : pair.slice(0, i);
-    let v = i < 0 ? '' : pair.slice(i + 1);
-    v = v.replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\');
-    tags[k] = v;
-  });
-  return tags;
-}
-
 function handleIRC(line) {
   if (line.startsWith('PING')) {
     ws.send('PONG :tmi.twitch.tv');
@@ -155,7 +140,7 @@ function handleIRC(line) {
   let rest = line;
   if (rest.startsWith('@')) {
     const sp = rest.indexOf(' ');
-    tags = parseTags(rest.slice(1, sp));
+    tags = hof.ircTags(rest.slice(1, sp));
     rest = rest.slice(sp + 1);
   }
 
@@ -463,56 +448,6 @@ function addFeedLine(user, text) {
 // для всех рулеток: wheel-kit.js. «Выкл» глушит и фанфары.
 const playClick = () => WheelKit.sound.click();
 
-function playFanfare() {
-  if (!WheelKit.sound.enabled()) return;
-  const audioCtx = WheelKit.sound.ensure();
-  if (!audioCtx) return;
-  const t0 = audioCtx.currentTime;
-  const notes = [
-    { f: 261.63, t: 0.00, dur: 0.18 },
-    { f: 329.63, t: 0.18, dur: 0.18 },
-    { f: 392.00, t: 0.36, dur: 0.18 },
-    { f: 523.25, t: 0.54, dur: 0.40 },
-    { f: 659.25, t: 1.00, dur: 0.20 },
-    { f: 783.99, t: 1.20, dur: 0.20 },
-    { f: 1046.5, t: 1.45, dur: 0.80 },
-  ];
-  notes.forEach(n => {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(n.f, t0 + n.t);
-    gain.gain.setValueAtTime(0, t0 + n.t);
-    gain.gain.linearRampToValueAtTime(0.12, t0 + n.t + 0.02);
-    gain.gain.linearRampToValueAtTime(0.10, t0 + n.t + n.dur * 0.3);
-    gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.t + n.dur);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(t0 + n.t); osc.stop(t0 + n.t + n.dur + 0.05);
-
-    const osc2 = audioCtx.createOscillator();
-    const gain2 = audioCtx.createGain();
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(n.f / 2, t0 + n.t);
-    gain2.gain.setValueAtTime(0, t0 + n.t);
-    gain2.gain.linearRampToValueAtTime(0.06, t0 + n.t + 0.02);
-    gain2.gain.exponentialRampToValueAtTime(0.001, t0 + n.t + n.dur);
-    osc2.connect(gain2); gain2.connect(audioCtx.destination);
-    osc2.start(t0 + n.t); osc2.stop(t0 + n.t + n.dur + 0.05);
-  });
-  const chordStart = t0 + 1.45;
-  [523.25, 659.25, 783.99, 1046.5].forEach(f => {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(f, chordStart);
-    gain.gain.setValueAtTime(0, chordStart);
-    gain.gain.linearRampToValueAtTime(0.05, chordStart + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, chordStart + 1.0);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(chordStart); osc.stop(chordStart + 1.05);
-  });
-}
-
 // ============================================================
 // Колесо (равные доли — один зритель, один шанс)
 //
@@ -619,72 +554,8 @@ function renderWheel() {
     hubIcon: 'wheel',
   });
   labelCache = svg.querySelectorAll('#wheel-group text[data-base]');
-  fitLabels();
-  updateLabelOrientation(currentRotation);
-}
-
-// Подгонка длины подписей: сектор сужается к центру, поэтому меряем
-// реальную длину строки через getComputedTextLength() и подрезаем
-// двоичным поиском (по числу символов нельзя — кириллица и латиница
-// разной ширины). Логика из picker.html.
-function fitLabels() {
-  const textR = WHEEL_R * 0.86;
-  for (let i = 0; i < labelCache.length; i++) {
-    const el = labelCache[i];
-    const angle = parseFloat(el.dataset.angle);
-    const fs = parseFloat(el.getAttribute('font-size'));
-    const full = el.dataset.full || '';
-
-    // Глубже этого радиуса буквы уже не помещаются между соседями
-    const rMin = Math.max(10, (fs * 1.15) / (angle * 0.017453));
-    const maxLen = Math.max(3, textR - rMin);
-
-    el.textContent = full;
-    const measured = el.getComputedTextLength();
-
-    // В скрытой вкладке браузер не размечает SVG и возвращает 0 —
-    // оцениваем по числу символов (≈0.65 кегля на символ)
-    if (!measured) {
-      const maxChars = Math.max(3, Math.floor(maxLen / (fs * 0.65)));
-      if (full.length > maxChars) el.textContent = full.slice(0, maxChars - 1).trimEnd() + '…';
-      continue;
-    }
-    if (measured <= maxLen) continue;
-
-    let lo = 0, hi = full.length;
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      el.textContent = full.slice(0, mid).trimEnd() + '…';
-      if (el.getComputedTextLength() <= maxLen) lo = mid; else hi = mid - 1;
-    }
-    el.textContent = lo > 0 ? full.slice(0, lo).trimEnd() + '…' : '';
-  }
-}
-
-// Подписи крутятся вместе с колесом — переворачиваем их на лету,
-// чтобы к стрелке ни одна не подъехала вверх ногами
-function updateLabelOrientation(rotDeg) {
-  for (let i = 0; i < labelCache.length; i++) {
-    const el = labelCache[i];
-    const base = parseFloat(el.dataset.base);
-    const onScreen = (((base + rotDeg) % 360) + 360) % 360;
-    const flipped = (onScreen > 90 && onScreen < 270) ? '1' : '0';
-    if (el.dataset.flipped === flipped) continue;
-    el.dataset.flipped = flipped;
-    el.setAttribute('transform', `rotate(${flipped === '1' ? base + 180 : base} ${el.dataset.tx} ${el.dataset.ty})`);
-    el.setAttribute('text-anchor', flipped === '1' ? 'start' : 'end');
-  }
-}
-
-function sectorPath(cx, cy, r, startAngle, endAngle) {
-  const startRad = (startAngle - 90) * Math.PI / 180;
-  const endRad = (endAngle - 90) * Math.PI / 180;
-  const x1 = cx + Math.cos(startRad) * r;
-  const y1 = cy + Math.sin(startRad) * r;
-  const x2 = cx + Math.cos(endRad) * r;
-  const y2 = cy + Math.sin(endRad) * r;
-  const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
-  return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+  WheelBase.fitLabels(labelCache, WHEEL_R * 0.86);
+  WheelBase.turnLabels(labelCache, currentRotation);
 }
 
 // ============================================================
@@ -719,7 +590,7 @@ async function spin(callback, dur = duration, final = false) {
       group: document.getElementById('wheel-group'),
       segments, keyOf: s => s.userIndex, target: winnerIdx,
       startRot: currentRotation, pointer: POINTER_ANGLE,
-      onRotate: r => { liveRotation = r; updateLabelOrientation(r); },
+      onRotate: r => { liveRotation = r; WheelBase.turnLabels(labelCache, r); },
       onTick: triggerTick,
       onStop: () => wheelFx.burst(),
     });
@@ -749,7 +620,7 @@ async function spin(callback, dur = duration, final = false) {
 
     await trackPointerTicks(startRotation, finalRotation, dur, segments);
     liveRotation = finalRotation;
-    updateLabelOrientation(finalRotation);
+    WheelBase.turnLabels(labelCache, finalRotation);
     await new Promise(resolve => setTimeout(resolve, 100));
     wheelFx.burst();
   }
@@ -769,40 +640,6 @@ const wheelFx = WheelKit.mount({
   isSpinning: () => isSpinning,
 });
 
-function cubicBezier(x1, y1, x2, y2, t) {
-  const inv = 1 - t;
-  const t2 = t * t, t3 = t2 * t;
-  return 3 * inv * inv * t * y1 + 3 * inv * t2 * y2 + t3;
-}
-function cubicBezierX(x1, x2, t) {
-  const inv = 1 - t;
-  const t2 = t * t, t3 = t2 * t;
-  return 3 * inv * inv * t * x1 + 3 * inv * t2 * x2 + t3;
-}
-function easeOutBezier(t) {
-  const x1 = 0.17, x2 = 0.2;
-  let low = 0, high = 1, mid = t;
-  for (let i = 0; i < 20; i++) {
-    const x = cubicBezierX(x1, x2, mid);
-    if (Math.abs(x - t) < 1e-6) break;
-    if (x < t) low = mid; else high = mid;
-    mid = (low + high) / 2;
-  }
-  return cubicBezier(x1, 0.67, x2, 1, mid);
-}
-function normalizeAngle(angle) {
-  const normalized = angle % 360;
-  return normalized < 0 ? normalized + 360 : normalized;
-}
-function boundaryCrossed(prev, next, boundary, decreasing) {
-  if (decreasing) {
-    if (prev >= next) return next < boundary && boundary <= prev;
-    return boundary > next || boundary <= prev;
-  }
-  if (next >= prev) return prev < boundary && boundary <= next;
-  return boundary > prev || boundary <= next;
-}
-
 async function trackPointerTicks(startRot, endRot, dur, segments) {
   const startTime = performance.now();
   const totalDelta = endRot - startRot;
@@ -814,10 +651,10 @@ async function trackPointerTicks(startRot, endRot, dur, segments) {
     function frame(now) {
       const elapsed = (now - startTime) / 1000;
       const t = Math.min(elapsed / dur, 1);
-      const eased = easeOutBezier(t);
+      const eased = easeOut(t);
       const currentRot = startRot + totalDelta * eased;
       liveRotation = currentRot;
-      updateLabelOrientation(currentRot);
+      WheelBase.turnLabels(labelCache, currentRot);
       const pointerOnWheel = normalizeAngle(POINTER_ANGLE - currentRot);
       for (const boundary of boundaries) {
         if (boundaryCrossed(lastPointerOnWheel, pointerOnWheel, boundary, decreasing)) {
@@ -832,13 +669,7 @@ async function trackPointerTicks(startRot, endRot, dur, segments) {
   });
 }
 
-function triggerTick() {
-  const pointer = document.getElementById('wheel-pointer');
-  pointer.classList.remove('ticking');
-  void pointer.offsetWidth;
-  pointer.classList.add('ticking');
-  playClick();
-}
+const triggerTick = () => { WheelBase.tick(); playClick(); };
 
 // В авто-режиме всё, кроме кнопки «Стоп», заблокировано и между крутками
 function setControlsDisabled(disabled) {
@@ -863,13 +694,13 @@ function showWinner(user) {
   document.getElementById('winner-sub').innerHTML =
     user.isSub ? icon('star', 'ic--fill') + ' С подпиской' : 'Без подписки';
   document.getElementById('winner-overlay').classList.add('show');
-  launchConfetti();
-  playFanfare();
+  WheelBase.confetti();
+  if (WheelKit.sound.enabled()) WheelBase.fanfare(WheelKit.sound.ensure());
 }
 
 function hideWinner() {
   document.getElementById('winner-overlay').classList.remove('show');
-  stopConfetti();
+  WheelBase.stopConfetti();
   refreshAll();
 }
 document.getElementById('winner-close-btn').addEventListener('click', hideWinner);
@@ -877,45 +708,6 @@ document.getElementById('winner-remove-btn').addEventListener('click', () => {
   if (lastWinner) manualExcluded.add(lastWinner.login);
   hideWinner();
 });
-
-function launchConfetti() {
-  const container = document.getElementById('confetti');
-  container.classList.add('active');
-  container.innerHTML = '';
-  const goldColors = ['#FAC775', '#FFD700', '#FFE194', '#F0B370', '#FFCC33', '#FFFFFF'];
-  const shapes = ['rect', 'circle', 'star'];
-  for (let i = 0; i < 120; i++) {
-    const piece = document.createElement('div');
-    piece.className = 'confetti-piece';
-    const color = goldColors[Math.floor(Math.random() * goldColors.length)];
-    const shape = shapes[Math.floor(Math.random() * shapes.length)];
-    const size = 8 + Math.random() * 10;
-    const drift = (Math.random() - 0.5) * 400;
-    const dur = 3 + Math.random() * 2.5;
-    const delay = Math.random() * 0.6;
-    piece.style.left = (Math.random() * 100) + 'vw';
-    piece.style.width = size + 'px';
-    piece.style.height = size + 'px';
-    piece.style.backgroundColor = color;
-    piece.style.boxShadow = `0 0 ${size}px ${color}`;
-    piece.style.setProperty('--drift', drift + 'px');
-    piece.style.animationDuration = dur + 's';
-    piece.style.animationDelay = delay + 's';
-    if (shape === 'circle') piece.style.borderRadius = '50%';
-    else if (shape === 'star') {
-      piece.style.clipPath = 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
-    }
-    container.appendChild(piece);
-  }
-  setTimeout(() => {
-    if (container.classList.contains('active')) container.innerHTML = '';
-  }, 6000);
-}
-function stopConfetti() {
-  const container = document.getElementById('confetti');
-  container.classList.remove('active');
-  container.innerHTML = '';
-}
 
 // place — занятое место: кто выбыл первым из 20, тот на 20-м месте
 function addLogEntry(text, isWinner, place) {
@@ -1067,11 +859,6 @@ document.getElementById('feed-toggle').addEventListener('click', () => {
   document.getElementById('feed-toggle').textContent = feedVisible ? 'скрыть' : 'показать';
 });
 
-// Длительность и звук
-function highlightDuration(sec) {
-  document.querySelectorAll('.duration-btn[data-dur]').forEach(b =>
-    b.classList.toggle('active', parseInt(b.dataset.dur, 10) === sec));
-}
 document.querySelectorAll('.duration-btn[data-dur]').forEach(btn => {
   btn.addEventListener('click', () => {
     duration = parseInt(btn.dataset.dur, 10);

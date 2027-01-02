@@ -1,5 +1,6 @@
 // Код страницы index.html (раздел home). Подключается из index.html.
 // Строки CSV -> объекты по заголовкам (заголовки в нижнем регистре), пустые строки отбрасываются
+const { metaKey } = hof;
 function rowsToObjects(rows) {
   if (rows.length < 2) return [];
   const headers = rows[0].map(h => h.trim().toLowerCase());
@@ -43,8 +44,6 @@ function isNiceCover(s) {
 function isTruthy(v) {
   return ['true', 'yes', '1', 'да'].includes(String(v || '').trim().toLowerCase());
 }
-
-
 
 // ===== Часовые пояса — общие из site.js (siteTime) =====
 // Время в таблице — по часам стримера; кнопка «Моё время» показывает его в поясе зрителя.
@@ -185,9 +184,6 @@ const ORDERS_QUIPS = fetch('orders-quips.json', {cache: 'no-cache'}).then(r => r
 // Часы в Steam по заказанным играм (робот .github/scripts/steam-stats.mjs) — главнее ручных hours_played
 const STEAM_STATS = fetch('steam.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
 let steamGames = {};
-function metaKey(list, title) {
-  return list + '|' + String(title || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru').replace(/ё/g, 'е');
-}
 function applyOrdersMeta(items, meta, list, quips) {
   const found = (meta && meta.items) || {};
   const quip = (quips && quips.items) || {};

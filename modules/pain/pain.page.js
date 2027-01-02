@@ -47,65 +47,16 @@ function formatTime(n) {
 // ============================================================
 // Колесо на wheel-kit. Колёс на странице два, поэтому всё ищем внутри своего <svg>.
 // ============================================================
-const normalizeAngle = a => { const n = a % 360; return n < 0 ? n + 360 : n; };
-function cubicBezier(y1, y2, t) { const inv = 1 - t, t2 = t * t; return 3 * inv * inv * t * y1 + 3 * inv * t2 * y2 + t2 * t; }
-function easeOut(t) {   // та же кривая, что в CSS: cubic-bezier(0.17, 0.67, 0.2, 1)
-  let low = 0, high = 1, mid = t;
-  for (let i = 0; i < 20; i++) {
-    const x = cubicBezier(0.17, 0.2, mid);
-    if (Math.abs(x - t) < 1e-6) break;
-    if (x < t) low = mid; else high = mid;
-    mid = (low + high) / 2;
-  }
-  return cubicBezier(0.67, 1, mid);
-}
-function crossed(prev, next, b) {   // колесо идёт по часовой — угол под стрелкой убывает
-  if (prev >= next) return next < b && b <= prev;
-  return b > next || b <= prev;
-}
-function sectorPath(r, a0, a1) {
-  const s = (a0 - 90) * Math.PI / 180, e = (a1 - 90) * Math.PI / 180;
-  return `M 50 50 L ${50 + Math.cos(s) * r} ${50 + Math.sin(s) * r} A ${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${50 + Math.cos(e) * r} ${50 + Math.sin(e) * r} Z`;
-}
+const { normalizeAngle, easeOut } = WheelBase;
+const crossed = (prev, next, b) => WheelBase.boundaryCrossed(prev, next, b, true);   // колесо идёт по часовой — угол под стрелкой убывает
 
 function makeWheel({svg, area, colors, hubIcon, maxFont = 2.7}) {
   const w = {rotation: 0, live: 0, spinning: false, segments: [], labels: []};
   const pointer = area.querySelector('.wheel-pointer');
   const fx = WheelKit.mount({area, getRotation: () => w.live, isSpinning: () => w.spinning});
 
-  function orient(rot) {
-    for (const el of w.labels) {
-      const base = +el.dataset.base;
-      const flipped = normalizeAngle(base + rot) > 90 && normalizeAngle(base + rot) < 270 ? '1' : '0';
-      if (el.dataset.flipped === flipped) continue;
-      el.dataset.flipped = flipped;
-      el.setAttribute('transform', `rotate(${flipped === '1' ? base + 180 : base} ${el.dataset.tx} ${el.dataset.ty})`);
-      el.setAttribute('text-anchor', flipped === '1' ? 'start' : 'end');
-    }
-  }
-  // Подпись идёт по радиусу, а сектор к центру сужается — подрезаем по реальной длине строки
-  function fit() {
-    const textR = WheelKit.WHEEL_R * 0.86;
-    for (const el of w.labels) {
-      const angle = +el.dataset.angle, fs = +el.getAttribute('font-size'), full = el.dataset.full;
-      const maxLen = Math.max(3, textR - Math.max(10, (fs * 1.15) / (angle * 0.017453)));
-      el.textContent = full;
-      const measured = el.getComputedTextLength();
-      if (!measured) {   // скрытая вкладка — мерить нечем, оцениваем по числу букв
-        const maxChars = Math.max(3, Math.floor(maxLen / (fs * 0.65)));
-        if (full.length > maxChars) el.textContent = full.slice(0, maxChars - 1).trimEnd() + '…';
-        continue;
-      }
-      if (measured <= maxLen) continue;
-      let lo = 0, hi = full.length;
-      while (lo < hi) {
-        const mid = Math.ceil((lo + hi) / 2);
-        el.textContent = full.slice(0, mid).trimEnd() + '…';
-        if (el.getComputedTextLength() <= maxLen) lo = mid; else hi = mid - 1;
-      }
-      el.textContent = lo > 0 ? full.slice(0, lo).trimEnd() + '…' : '';
-    }
-  }
+  const orient = rot => WheelBase.turnLabels(w.labels, rot);
+  const fit = () => WheelBase.fitLabels(w.labels, WheelKit.WHEEL_R * 0.86);
   w.render = labels => {
     if (!labels.length) { svg.innerHTML = ''; w.segments = []; w.labels = []; return; }
     const kit = WheelKit.builder(), r = WheelKit.WHEEL_R, step = 360 / labels.length;
@@ -114,7 +65,7 @@ function makeWheel({svg, area, colors, hubIcon, maxFont = 2.7}) {
     w.segments.forEach((seg, i) => {
       // При нечётном числе первый и последний сектор соседи — сдвигаем цвет, чтобы не слились
       const color = colors[(i === labels.length - 1 && i % colors.length === 0 && i) ? 1 : i % colors.length];
-      content += `<path d="${sectorPath(r, seg.start, seg.start + step)}" fill="${kit.fill(color)}" stroke="rgba(255,220,226,0.28)" stroke-width="0.18"/>`;
+      content += `<path d="${WheelBase.sectorPath(50, 50, r, seg.start, seg.start + step)}" fill="${kit.fill(color)}" stroke="rgba(255,220,226,0.28)" stroke-width="0.18"/>`;
       const tr = r * 0.86, rad = (seg.mid - 90) * Math.PI / 180;
       const tx = 50 + Math.cos(rad) * tr, ty = 50 + Math.sin(rad) * tr, base = seg.mid - 90;
       const fs = Math.min(maxFont, Math.max(1.45, step * 0.4));
@@ -160,7 +111,6 @@ function makeWheel({svg, area, colors, hubIcon, maxFont = 2.7}) {
 const gameWheel = makeWheel({svg: $('game-wheel'), area: $('game-area'), colors: GAME_COLORS, hubIcon: 'flame'});
 const timeWheel = makeWheel({svg: $('time-wheel'), area: $('time-area'), colors: TIME_COLORS, hubIcon: 'hourglass', maxFont: 4.2});
 WheelKit.sound.bind(document.querySelector('.sound-group'));
-
 
 // ============================================================
 // Мост донатов (pain-bridge на ПК стримера): копилки, крутки, таймер.

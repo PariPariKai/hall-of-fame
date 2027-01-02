@@ -1,23 +1,5 @@
 // Код страницы tickets.html (раздел tickets). Подключается из tickets.html.
-function rowsToViewers(rows) {
-  if (rows.length < 2) return {};
-  const headers = rows[0].map(h => h.trim().toLowerCase());
-  const nickIdx = headers.indexOf('nick');
-  const avatarIdx = headers.indexOf('avatar_url');
-  if (nickIdx < 0) return {};
-  const map = {};
-  rows.slice(1).forEach(r => {
-    if (r.length > 0 && r[nickIdx] && r[nickIdx].trim()) {
-      const nick = r[nickIdx].trim();
-      map[nick.toLowerCase()] = {
-        nick: nick,
-        avatar: avatarIdx >= 0 ? (r[avatarIdx] || '').trim() : '',
-      };
-    }
-  });
-  return map;
-}
-
+const { initials } = hof;
 function rowsToTickets(rows, viewersMap) {
   if (rows.length < 2) return [];
   const headers = rows[0].map(h => h.trim().toLowerCase());
@@ -60,13 +42,6 @@ function rowsToConfig(rows) {
   });
   return config;
 }
-
-function initials(nick) {
-  const clean = nick.replace(/[^A-Za-zА-Яа-я0-9]/g, '');
-  if (clean.length >= 2) return (clean[0] + clean[1]).toUpperCase();
-  return (clean[0] || '?').toUpperCase();
-}
-
 
 // ===== Таймер =====
 let raffleDate = null;
@@ -266,7 +241,7 @@ async function loadAll() {
     // Viewers (опционально)
     if (viewersRes.status === 'fulfilled' && viewersRes.value && viewersRes.value.ok) {
       const csv = await viewersRes.value.text();
-      viewersMap = rowsToViewers(parseCSV(csv));
+      viewersMap = hof.viewersMap(parseCSV(csv));
     }
 
     // Config (опционально для таймера)

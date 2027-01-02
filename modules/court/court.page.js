@@ -12,14 +12,7 @@ let file = null;            // { sha, data: {columns, items} } — data/punishme
 const pick = { nick: '', rule: null, repeat: false, repeatAuto: '' };
 let spinning = false, verdictShown = false;
 
-let toastTimer = 0;
-function toast(text, err) {
-  const t = $('toast');
-  t.className = 'toast is-on' + (err ? ' toast--err' : '');
-  t.innerHTML = icon(err ? 'alert' : 'check') + '<span>' + esc(text) + '</span>';
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('is-on'), err ? 7000 : 4000);
-}
+const toast = siteToast;
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
 }

@@ -1,43 +1,27 @@
-// Код страницы experiments.html (раздел experiments). Подключается из experiments.html.
+// Код страницы experiments.html (раздел experiments). Подключается из experiments.html, после lang.js (надписи) и feedback.js (форма отзыва).
 'use strict';
-const KINDS = {
-  game:  {label: 'Игра',       many: 'Игры',        icon: 'gamepad'},
-  mod:   {label: 'Мод',        many: 'Моды и патчи', icon: 'wrench'},
-  tool:  {label: 'Инструмент', many: 'Инструменты', icon: 'bot'},
-  site:  {label: 'Сайт',       many: 'Сайты',       icon: 'code'},
-  other: {label: 'Другое',     many: 'Другое',      icon: 'flask'},
-};
-const STATUSES = {
-  done:    {label: 'Готово',         cls: 'tag--done'},
-  testing: {label: 'Нужны тестеры',  cls: 'tag--show'},
-  wip:     {label: 'В работе',       cls: 'tag--paused'},
-  soon:    {label: 'Скоро',          cls: 'tag--paused'},
-};
-const LINKS = {
-  play:     {icon: 'play',     label: 'Играть'},
-  download: {icon: 'download', label: 'Скачать'},
-  video:    {icon: 'video',    label: 'Видео'},
-  source:   {icon: 'code',     label: 'Исходники'},
-  page:     {icon: 'external', label: 'Открыть'},
-};
-// Облака для кнопок скачивания: логотип + название. host в experiments.json: gdrive | yadisk | itch | github | chrome
+const t = XLang.t;
+const KINDS = {game: 'gamepad', mod: 'wrench', tool: 'bot', site: 'code', other: 'flask'};   // вид → иконка
+const STATUSES = {done: 'tag--done', testing: 'tag--show', wip: 'tag--paused', soon: 'tag--paused'};   // статус → цвет метки
+const LINKS = {play: 'play', download: 'download', video: 'video', source: 'code', page: 'external'};   // вид ссылки → иконка
+// Облака для кнопок скачивания: логотип + название. host в data/experiments.json: gdrive | yadisk | itch | github | chrome
 // Браузеры на Chromium для кнопки расширения: links[].browsers = ['edge', 'brave', 'yandex', 'opera']
 const BROWSERS = {
   edge: {name: 'Microsoft Edge', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0c74d5"/><path d="M3.2 15.6C4.4 10 9.6 7.4 13.6 8.6c3.2 1 4.6 3.6 3.6 5.6-.8 1.6-3.4 1.8-5.4 1-1.6-.6-2.2-2-1.4-3.2-3 .6-4.4 3.6-3.4 6.2C5.6 17.4 4 16.6 3.2 15.6Z" fill="#3fd34a"/></svg>'},
   brave: {name: 'Brave', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7.5 3 4 6.5l.6 2-.6 1.6 2.4 8.4L12 22l5.6-3.5L20 10.1l-.6-1.6.6-2L16.5 3Z" fill="#fb542b"/><path d="M8.6 9.4 12 8l3.4 1.4-1 3.2-2.4 3-2.4-3Z" fill="#fff"/></svg>'},
-  yandex: {name: 'Яндекс Браузер', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fc3f1d"/><path d="M13.2 6.5h-1.3c-2.2 0-3.5 1.2-3.5 3.1 0 1.6.8 2.5 2.3 3.5L8.3 17.5h1.9l2.4-4h.6v4h1.7v-11Zm-.9 5.7h-.5c-1.2 0-1.8-.8-1.8-2.4s.7-2.1 1.8-2.1h.5Z" fill="#fff"/></svg>'},
+  yandex: {logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fc3f1d"/><path d="M13.2 6.5h-1.3c-2.2 0-3.5 1.2-3.5 3.1 0 1.6.8 2.5 2.3 3.5L8.3 17.5h1.9l2.4-4h.6v4h1.7v-11Zm-.9 5.7h-.5c-1.2 0-1.8-.8-1.8-2.4s.7-2.1 1.8-2.1h.5Z" fill="#fff"/></svg>'},
   opera: {name: 'Opera', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.5" ry="10" fill="#ff1b2d"/><ellipse cx="12" cy="12" rx="4.2" ry="7.4" fill="#fff"/></svg>'},
 };
 
 const HOSTS = {
-  gdrive: {name: 'Google Диск', logo: '<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.5l5.85 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>'},
+  gdrive: {logo: '<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.5l5.85 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>'},
   itch: {name: 'itch.io', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#fa5c5c"/><path d="M5 9.5 6.5 5h11L19 9.5a1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 1-3.5 0 1.75 1.75 0 0 1-3.5 0Z" fill="#fff"/><path d="M6.5 12.2v6.3h11v-6.3" fill="#fff"/><circle cx="10" cy="15.3" r="1.1" fill="#fa5c5c"/><circle cx="14" cy="15.3" r="1.1" fill="#fa5c5c"/></svg>'},
   github: {name: 'GitHub', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#181717" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"/></svg>'},
   chrome: {name: 'Chrome Web Store', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#db4437" d="M12 12 3.34 7A10 10 0 0 1 20.66 7Z"/><path fill="#f4b400" d="M12 12 20.66 7A10 10 0 0 1 12 22Z"/><path fill="#0f9d58" d="M12 12 12 22A10 10 0 0 1 3.34 7Z"/><circle cx="12" cy="12" r="4.6" fill="#fff"/><circle cx="12" cy="12" r="3.6" fill="#4285f4"/></svg>'},
-  yadisk: {name: 'Яндекс Диск', logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H8a6 6 0 1 1 1.1-11.9A6.5 6.5 0 0 1 21 10.5a4.3 4.3 0 0 1-3.5 8.5z" fill="#ffcc00" stroke="#d99a00" stroke-width="1.2"/></svg>'},
+  yadisk: {logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H8a6 6 0 1 1 1.1-11.9A6.5 6.5 0 0 1 21 10.5a4.3 4.3 0 0 1-3.5 8.5z" fill="#ffcc00" stroke="#d99a00" stroke-width="1.2"/></svg>'},
 };
-const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-const state = {items: [], kind: 'all'};
+const hostName = k => t('hosts')[k] || HOSTS[k].name, browserName = k => t('browsers')[k] || BROWSERS[k].name;   // названия, которые переводятся, — в lang.js
+const state = {items: [], intro: null, kind: 'all', timers: []};
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -48,7 +32,9 @@ function el(tag, cls, text) {
 function iconEl(name) { const s = el('span'); s.innerHTML = icon(name); return s.firstChild; }
 function fmtDate(s) {
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s || '');
-  return m ? `${+m[3]} ${MONTHS[m[2] - 1]} ${m[1]}` : '';
+  if (!m) return '';
+  const text = new Intl.DateTimeFormat(XLang.lang === 'ru' ? 'ru-RU' : 'en-US', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}).format(Date.UTC(m[1], m[2] - 1, m[3]));
+  return text.replace(/\s*г\.$/, '');
 }
 const kindOf = x => KINDS[x.kind] ? x.kind : 'other';
 const list = v => (Array.isArray(v) ? v : []).filter(s => typeof s === 'string' && s.trim());
@@ -62,8 +48,8 @@ function buildList(label, items, iconName) {
   return box;
 }
 
-function buildCard(x) {
-  const kind = KINDS[kindOf(x)], status = STATUSES[x.status];
+function buildCard(item) {
+  const x = XLang.pick(item), kind = KINDS[kindOf(x)], status = STATUSES[x.status];
   const li = el('li', 'xcard' + (x.status === 'testing' ? ' is-testing' : ''));
   li.id = x.id || '';
   if (/^#[0-9a-f]{3,8}$/i.test(x.accent || '')) li.style.setProperty('--accent', x.accent);
@@ -80,11 +66,11 @@ function buildCard(x) {
     cover.classList.add('has-img');
     cover.append(img);
   }
-  const big = el('div', 'xcard__kind-ic'); big.innerHTML = icon(kind.icon);
+  const big = el('div', 'xcard__kind-ic'); big.innerHTML = icon(kind);
   const tags = el('div', 'xcard__tags');
-  const kindTag = el('span', 'tag tag--queue'); kindTag.append(iconEl(kind.icon), kind.label);
+  const kindTag = el('span', 'tag tag--queue'); kindTag.append(iconEl(kind), t('kinds')[kindOf(x)][0]);
   tags.append(kindTag);
-  if (status) tags.append(el('span', 'tag ' + status.cls, status.label));
+  if (status) tags.append(el('span', 'tag ' + status, t('statuses')[x.status]));
   cover.append(big, tags);
   if (x.badge && x.badge.value) {
     const badge = el('div', 'xcard__badge');
@@ -95,16 +81,16 @@ function buildCard(x) {
 
   const body = el('div', 'xcard__body');
   const head = el('div', 'xcard__head');
-  head.append(el('h2', 'xcard__title', x.title || 'Без названия'));
+  head.append(el('h2', 'xcard__title', x.title || t('untitled')));
   const meta = el('div', 'xcard__meta');
   const ai = list(x.ai);
-  if (ai.length) { const s = el('span', '', 'Сделано с: '); s.append(el('b', '', ai.join(', '))); meta.append(s); }
-  if (x.version) meta.append(el('span', '', x.version));
+  if (ai.length) { const s = el('span', '', t('madeWith')); s.append(el('b', '', ai.join(', '))); meta.append(s); }
+  if (x.version) meta.append(el('span', '', `${t('version')} ${x.version.replace(/^Версия\s+/i, '')}`));
   if (fmtDate(x.date)) meta.append(el('span', '', fmtDate(x.date)));
   if (meta.childNodes.length) head.append(meta);
   body.append(head);
   if (x.summary) body.append(el('p', 'xcard__summary', x.summary));
-  if (list(x.requirements).length) body.append(buildList('Что нужно', list(x.requirements), 'chevron'));
+  if (list(x.requirements).length) body.append(buildList(t('needs'), list(x.requirements), 'chevron'));
   // "Что внутри" и "Как это сделано" спрятаны под кнопки в один ряд, чтобы карточка не вываливала всё сразу
   const more = el('div', 'xcard__more');
   const toggle = (label, content) => {
@@ -116,12 +102,12 @@ function buildCard(x) {
   if (list(x.features).length) {
     const ul = el('ul', 'xcard__list');
     list(x.features).forEach(t => { const li = el('li'); li.append(iconEl('check'), el('span', '', t)); ul.append(li); });
-    toggle('Что внутри', [ul]);
+    toggle(t('inside'), [ul]);
   }
   if (list(x.story).length) {
     const parts = x.storyTitle ? [el('h3', 'xcard__story-title', x.storyTitle)] : [];
     list(x.story).forEach(t => parts.push(el('p', '', t)));
-    toggle(x.storyLabel || 'Как это сделано', parts);
+    toggle(x.storyLabel || t('how'), parts);
   }
   if (more.childNodes.length) body.append(more);
 
@@ -131,21 +117,21 @@ function buildCard(x) {
   if (links.length) {
     const actions = el('div', 'xcard__actions');
     links.forEach((l, i) => {
-      const def = LINKS[l.type], ready = /^(https?:\/\/|[\w.\-\/]+$)/.test(l.url || '');
+      const label = t('links')[l.type], ready = /^(https?:\/\/|[\w.\-\/]+$)/.test(l.url || '');
       const a = el('a', 'btn' + (i === 0 ? ' btn--main' : '') + (ready ? '' : ' is-off'));
       const host = HOSTS[l.host];
       if (host) { const logo = el('span', 'btn__logo'); logo.innerHTML = host.logo; a.append(logo); }
-      else a.append(iconEl(def.icon));
-      a.append(l.label || (host ? `${def.label} · ${host.name}` : def.label));
+      else a.append(iconEl(LINKS[l.type]));
+      a.append(l.label || (host ? `${label} · ${hostName(l.host)}` : label));
       if (l.size) a.append(el('span', 'btn__size', '· ' + l.size));
       const br = (Array.isArray(l.browsers) ? l.browsers : []).filter(k => BROWSERS[k]);
       if (br.length) {
         const row = el('span', 'btn__browsers');
-        br.forEach(k => { const m = el('span', 'btn__logo btn__logo--mini'); m.title = BROWSERS[k].name; m.innerHTML = BROWSERS[k].logo; row.append(m); });
+        br.forEach(k => { const m = el('span', 'btn__logo btn__logo--mini'); m.title = browserName(k); m.innerHTML = BROWSERS[k].logo; row.append(m); });
         a.append(row);
-        a.title = 'Chrome, ' + br.map(k => BROWSERS[k].name).join(', ');
+        a.title = 'Chrome, ' + br.map(browserName).join(', ');
       }
-      if (!ready) a.append(el('span', 'btn__size', '· скоро'));
+      if (!ready) a.append(el('span', 'btn__size', t('soon')));
       if (ready) {
         a.href = l.url;
         if (/^https?:/.test(l.url)) { a.target = '_blank'; a.rel = 'noopener'; }
@@ -153,6 +139,12 @@ function buildCard(x) {
       } else a.setAttribute('aria-disabled', 'true');
       actions.append(a);
     });
+    if (XFeedback.can(item)) {
+      const b = el('button', 'btn btn--ghost xcard__feedback');
+      b.type = 'button'; b.dataset.feedback = item.id; b.setAttribute('aria-label', t('cardFeedbackFor', {name: x.title}));
+      b.append(iconEl('message'), t('cardFeedback'));
+      actions.append(b);
+    }
     body.append(actions);
   }
 
@@ -165,7 +157,7 @@ function buildGallery(shots, title) {
   const n = shots.length, box = el('div', 'xgal');
   const imgs = shots.map((src, i) => {
     const img = el('img');
-    img.alt = `${title}: скриншот ${i + 1} из ${n}`; img.decoding = 'async'; img.draggable = false; img.dataset.src = src;
+    img.alt = t('shot', {title, i: i + 1, n}); img.decoding = 'async'; img.draggable = false; img.dataset.src = src;
     box.append(img);
     return img;
   });
@@ -193,11 +185,11 @@ function buildGallery(shots, title) {
     const dotsBox = el('div', 'xgal__dots');
     shots.forEach((_, i) => {
       const d = el('button', 'xgal__dot');
-      d.type = 'button'; d.setAttribute('aria-label', `Скриншот ${i + 1}`);
+      d.type = 'button'; d.setAttribute('aria-label', t('shotN', i + 1));
       d.addEventListener('click', e => { e.stopPropagation(); go(i); });
       dots.push(d); dotsBox.append(d);
     });
-    parts.push(nav('xgal__nav--prev', 'Предыдущий скриншот', -1), nav('xgal__nav--next', 'Следующий скриншот', 1), dotsBox);
+    parts.push(nav('xgal__nav--prev', t('prev'), -1), nav('xgal__nav--next', t('next'), 1), dotsBox);
     // Свайп пальцем или мышью
     let x0 = null, swiped = false;
     box.addEventListener('pointerdown', e => { x0 = e.clientX; swiped = false; });
@@ -209,7 +201,7 @@ function buildGallery(shots, title) {
     box.addEventListener('click', () => { if (!swiped) { auto = false; openLightbox(shots, cur, title, show); } });
     box.addEventListener('pointerenter', () => { hover = true; });
     box.addEventListener('pointerleave', () => { hover = false; });
-    setInterval(() => { if (auto && !hover && !document.hidden && box.isConnected) show(cur + 1); }, 6000);
+    state.timers.push(setInterval(() => { if (auto && !hover && !document.hidden && box.isConnected) show(cur + 1); }, 6000));
   } else box.addEventListener('click', () => openLightbox(shots, 0, title, show));
   show(0);
   return parts;
@@ -223,10 +215,10 @@ function openLightbox(shots, start, title, onChange) {
   lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', title);
   const img = el('img'), count = el('div', 'lightbox__count');
   const btn = (cls, label, ic) => { const b = el('button', 'lightbox__btn ' + cls); b.type = 'button'; b.setAttribute('aria-label', label); b.innerHTML = icon(ic); return b; };
-  const close = btn('lightbox__close', 'Закрыть', 'x');
+  const close = btn('lightbox__close', t('close'), 'x');
   const show = i => {
     cur = (i + n) % n;
-    img.src = shots[cur]; img.alt = `${title}: скриншот ${cur + 1} из ${n}`;
+    img.src = shots[cur]; img.alt = t('shot', {title, i: cur + 1, n});
     count.textContent = `${cur + 1} / ${n}`;
     if (n > 1) new Image().src = shots[(cur + 1) % n];
     if (onChange) onChange(cur);
@@ -243,7 +235,7 @@ function openLightbox(shots, start, title, onChange) {
   };
   lb.append(img, close);
   if (n > 1) {
-    const prev = btn('lightbox__prev', 'Предыдущий скриншот', 'chevron'), next = btn('lightbox__next', 'Следующий скриншот', 'chevron');
+    const prev = btn('lightbox__prev', t('prev'), 'chevron'), next = btn('lightbox__next', t('next'), 'chevron');
     prev.addEventListener('click', e => { e.stopPropagation(); show(cur - 1); });
     next.addEventListener('click', e => { e.stopPropagation(); show(cur + 1); });
     lb.append(prev, next, count);
@@ -273,7 +265,7 @@ function renderFilters() {
   const counts = new Map();
   state.items.forEach(x => counts.set(kindOf(x), (counts.get(kindOf(x)) || 0) + 1));
   const box = document.getElementById('kind-filters');
-  const chips = [['all', 'Все', state.items.length], ...Object.keys(KINDS).filter(k => counts.has(k)).map(k => [k, KINDS[k].many, counts.get(k)])];
+  const chips = [['all', t('all'), state.items.length], ...Object.keys(KINDS).filter(k => counts.has(k)).map(k => [k, t('kinds')[k][1], counts.get(k)])];
   box.replaceChildren(...chips.map(([value, label, count]) => {
     const b = el('button', 'chip' + (state.kind === value ? ' is-active' : ''), label + ' ');
     b.type = 'button';
@@ -288,31 +280,60 @@ function renderFilters() {
 function render() {
   const shown = state.items.filter(x => state.kind === 'all' || kindOf(x) === state.kind);
   const grid = document.getElementById('grid');
-  grid.replaceChildren(...shown.map(x => x.card));
+  grid.replaceChildren(...shown.map(x => state.cards.get(x)));
   grid.hidden = !shown.length;
+}
+
+// Вступление: аватарка и ссылки — из настроек сайта, текст — из data/experiments.json
+function renderIntro() {
+  const text = list((XLang.pick(state.intro || {})).text);
+  document.getElementById('intro').hidden = !text.length;
+  document.getElementById('intro-text').replaceChildren(...text.map(s => el('p', '', s)));
+}
+function setupIntro(config) {
+  const ava = document.getElementById('intro-ava'), src = String(config.streamer_avatar_url || '').replace('70x70', '300x300');
+  if (/^https:/.test(src)) { ava.src = src; ava.hidden = false; ava.onerror = () => { ava.hidden = true; }; }
+  const link = (id, url) => { const a = document.getElementById(id); a.hidden = !/^https:/.test(url); if (!a.hidden) a.href = url; };
+  link('intro-donate', siteProfile.donateUrl);
+  link('intro-twitch', siteProfile.channel ? siteProfile.twitchUrl : '');
+}
+
+// Всё, что зависит от языка. Зовётся при загрузке и при каждом переключении.
+function renderAll() {
+  state.timers.splice(0).forEach(clearInterval);
+  state.cards = new Map(state.items.map(x => [x, buildCard(x)]));
+  const n = state.items.length, testing = state.items.filter(x => x.status === 'testing').length;
+  const sub = document.getElementById('subtitle');
+  sub.replaceChildren(t('subtitle') + ' · ', el('span', 'accent', t('count', n)));
+  if (testing) sub.append(` · ${t('testing')} `, el('span', 'accent', testing));
+  renderIntro(); renderFilters(); render();
+}
+
+// #streamfit — к карточке, #feedback — к форме, #feedback=streamfit — к форме с выбранной программой
+function followHash() {
+  const id = decodeURIComponent(location.hash.slice(1)), fb = /^feedback(?:=(.*))?$/.exec(id);
+  if (fb) XFeedback.open(fb[1]);
+  else if (id) document.getElementById(id)?.scrollIntoView({block: 'start'});
 }
 
 async function load() {
   const status = document.getElementById('status');
+  const say = key => { status.hidden = !key; if (key) { status.dataset.t = key; status.textContent = t(key); } };
   try {
-    const r = await fetch('experiments.json?v=' + Math.floor(Date.now() / 60000), {cache: 'no-cache'});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
+    const [data, config] = await Promise.all([hof.json('data/experiments.json'), hof.config().catch(() => ({})), siteModules.ready]);
     state.items = (data.experiments || []).filter(x => x && x.title);
-    state.items.forEach(x => { x.card = buildCard(x); });
-    status.hidden = !!state.items.length;
-    status.textContent = 'Пока пусто. Первый эксперимент уже в работе.';
-    const n = state.items.length, testing = state.items.filter(x => x.status === 'testing').length;
-    const sub = document.getElementById('subtitle');
-    sub.replaceChildren('Что я собрал вместе с нейросетями · ', el('span', 'accent', `${n} ${plural(n, 'эксперимент', 'эксперимента', 'экспериментов')}`));
-    if (testing) sub.append(' · ждут тестеров: ', el('span', 'accent', testing));
-    renderFilters(); render();
-    // Ссылка вида experiments.html#tiny-game — сразу к нужной карточке
-    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({block: 'start'});
+    state.intro = data.intro;
+    XFeedback.start(state.items, config);
+    setupIntro(config);
+    say(state.items.length ? '' : 'empty');
+    renderAll();
+    XLang.onChange(renderAll);
+    followHash();
+    window.addEventListener('hashchange', followHash);
   } catch (err) {
     console.warn('Experiments load failed:', err.message);
     status.className = 'error-state';
-    status.textContent = 'Не удалось загрузить эксперименты. Обнови страницу чуть позже.';
+    say('failed');
   }
 }
 load();

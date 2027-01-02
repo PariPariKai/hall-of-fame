@@ -8,6 +8,8 @@
 .idea__nick { font-size: 15px; font-weight: 700; color: var(--gold); overflow-wrap: anywhere; min-width: 0; }
 .idea__date { font-size: 12px; color: var(--dim); white-space: nowrap; }
 .idea__text { font-size: 14px; line-height: 1.55; color: rgba(255,255,255,0.86); white-space: pre-wrap; overflow-wrap: anywhere; }
+.idea__about { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.idea__about b { color: #fff; font-size: 14px; }
 .idea__pics { display: flex; flex-wrap: wrap; gap: 8px; }
 .idea__pic {
   width: 96px; height: 72px; padding: 0; border-radius: 10px; overflow: hidden; cursor: zoom-in;

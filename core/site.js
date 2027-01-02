@@ -1,5 +1,5 @@
 // Общее для страниц сайта: верхнее меню и набор иконок.
-// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=2"></script><script src="core/site.js?v=35"></script> — меню появляется сразу, без мигания.
+// Подключается синхронно в начале <body>, сразу после core.js: <script src="core/core.js?v=3"></script><script src="core/site.js?v=41"></script> — меню появляется сразу, без мигания.
 // Иконки — SVG вместо эмодзи: эмодзи на каждом устройстве рисуются по-своему и ломают дизайн.
 // В разметке: <svg class="ic"><use href="#i-film"></use></svg>, в скриптах: icon('film').
 // ===== Разделы сайта (модули) и профиль стримера =====
@@ -40,7 +40,7 @@
   const ALWAYS = ['index.html', 'admin.html'];   // эти страницы не закрываются никогда
   const KEY = 'hof-site';
 
-  const truthy = v => /^(true|1|yes|да)$/i.test(String(v == null ? '' : v).trim());
+  const truthy = hof.truthy;
   // Сроки считаются по часовому поясу стримера, раздел открывается и закрывается сам, без правок в файлах
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: profile.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const offSeason = m => {
@@ -293,6 +293,16 @@
 
   window.icon = (name, cls) =>
     `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
+
+  // Всплывающее сообщение внизу страницы: нужен <div class="toast" id="toast" role="status"></div>, вид — в site.css
+  let toastTimer = 0;
+  window.siteToast = (text, err, ms) => {
+    const t = document.getElementById('toast');
+    t.className = 'toast is-on' + (err ? ' toast--err' : '');
+    t.innerHTML = icon(err ? 'alert' : 'check') + '<span>' + esc(text) + '</span>';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('is-on'), ms || (err ? 7000 : 3500));
+  };
 
   const me = document.currentScript;
   // data-nav="off" — страница без меню (оверлеи для OBS), но с иконками.

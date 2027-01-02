@@ -1,5 +1,38 @@
 /* Стили страницы experiments.html (раздел experiments). Подключаются из experiments.html. */
-/* Общее (меню, шапка, шаги, фильтры, метки) — в site.css. Здесь только карточки экспериментов. */
+/* Общее (меню, шапка, фильтры, метки) — в site.css, форма отзыва — в modules/suggest/suggest-form.css. */
+
+/* ---------- язык ---------- */
+.xlang { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: -18px; position: relative; z-index: 2; }
+.xlang .chip { padding: 6px 12px; }
+/* По-английски меню сайта ни к чему: остальные разделы только на русском */
+html[lang="en"] .site-nav__links, html[lang="en"] .site-search { display: none; }
+
+/* ---------- вступление ---------- */
+.xintro {
+  display: flex; align-items: center; gap: 24px; max-width: 860px; margin: 0 auto 30px; padding: 22px 26px; border-radius: 20px;
+  background: radial-gradient(ellipse at 0% 0%, rgba(var(--gold-rgb),0.13), transparent 60%), rgba(20,25,41,0.85); border: 1px solid rgba(var(--gold-rgb),0.25);
+}
+.xintro__ava { flex: 0 0 auto; width: 104px; height: 104px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(var(--gold-rgb),0.6); box-shadow: 0 0 26px rgba(var(--gold-rgb),0.2); }
+.xintro__body { min-width: 0; }
+.xintro p { font-size: 16px; line-height: 1.55; color: rgba(255,255,255,0.82); }
+.xintro p:first-child { font-size: 19px; line-height: 1.45; color: #fff; margin-bottom: 6px; }
+.xintro__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.xintro__actions .btn { padding: 10px 16px; font-size: 13.5px; }
+
+/* ---------- отзыв ---------- */
+.xfeedback { margin-top: 46px; scroll-margin-top: 90px; }
+.xfeedback__title { text-align: center; font-size: 26px; font-weight: 600; color: var(--gold); margin-bottom: 6px; }
+.xfeedback__note { text-align: center; font-size: 15px; color: var(--muted); margin-bottom: 18px; }
+.xfb__row { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+.xfb__kind { border: 0; min-width: 0; }
+.xfb__kind legend { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.xfb__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.xfb__chips .chip { position: relative; padding: 9px 16px; font-size: 13px; }
+.xfb__chips input { position: absolute; opacity: 0; pointer-events: none; }
+.xfb__chips .chip:has(:checked) { border-color: rgba(var(--gold-rgb),0.6); color: var(--gold); background: rgba(var(--gold-rgb),0.1); }
+.xfb__chips .chip:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+/* ---------- карточки ---------- */
 .xgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 20px; list-style: none; align-items: start; }
 .xcard {
   --accent: #555897;
@@ -137,6 +170,13 @@
 @media (hover: none) { .btn__browsers { max-width: 120px; opacity: 1; margin-left: 0; } }
 
 @media (max-width: 720px) {
+  .xlang { justify-content: center; margin: -8px 0 14px; }
+  .xintro { flex-direction: column; text-align: center; gap: 14px; padding: 20px 16px; }
+  .xintro__ava { width: 84px; height: 84px; }
+  .xintro p:first-child { font-size: 17px; }
+  .xintro p { font-size: 15px; }
+  .xintro__actions { justify-content: center; }
+  .xfb__row { grid-template-columns: 1fr; }
   .xgrid { gap: 14px; }
   .xcard__badge b { font-size: 36px; }
   .xcard__body { padding: 16px; }

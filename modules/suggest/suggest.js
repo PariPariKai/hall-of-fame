@@ -1,4 +1,4 @@
-// Общее для «Предложки»: страница suggest.html и вкладка «Предложка» в админке.
+// Общее для «Предложки» и отзывов: страницы suggest.html и experiments.html, вкладка «Предложка» в админке.
 // Сами идеи лежат не на сайте, а у стримера в Google (server/suggest/Code.gs, установка — docs/SUGGEST.md).
 // Адрес приёмника и открытый ключ капчи — в data/config.json: suggest_api, suggest_sitekey. Они не секретные.
 (function () {
@@ -70,5 +70,15 @@
     } catch (e) { if (mine === box.turn) note.textContent = e.message; }
   }
 
-  window.Suggest = { LIMITS, goodApi, setup, get, post, thumbsHTML, when, openPicture };
+  // Отзывы о программах (experiments.html) идут в тот же приёмник. Что за программа — первой строкой текста,
+  // поэтому сам приёмник менять не надо, а в таблице всё читается глазами: [Отзыв | StreamFit | 1.8.1 | bug | en]
+  const FEEDBACK = /^\[Отзыв \| ([^|\]\n]+) \| ([^|\]\n]*) \| (\w+) \| (\w+)\]\n?/;
+  const plain = s => String(s || '').replace(/[|\]\n]+/g, ' ').trim();
+  const packFeedback = (f, text) => `[Отзыв | ${plain(f.app)} | ${plain(f.version) || '-'} | ${f.kind} | ${f.lang}]\n${text}`;
+  function parseFeedback(text) {
+    const m = FEEDBACK.exec(String(text || ''));
+    return m && { app: m[1], version: m[2] === '-' ? '' : m[2], kind: m[3], lang: m[4], text: text.slice(m[0].length) };
+  }
+
+  window.Suggest = { LIMITS, goodApi, setup, get, post, thumbsHTML, when, openPicture, packFeedback, parseFeedback };
 })();

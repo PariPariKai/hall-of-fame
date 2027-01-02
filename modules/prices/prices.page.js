@@ -6,8 +6,8 @@
 // scheme (картинка-пояснение: movie — вечер кино, outbid — лесенка «перебить», series — что влезает в вечер, game — подарок в зачёт тарифа, mute — ползунок-калькулятор мута), active.
 (function () {
 'use strict';
+const { truthy } = hof;
 const $ = id => document.getElementById(id);
-const truthy = s => /^(true|yes|1|да)$/i.test(String(s || '').trim());
 const shown = it => String(it.active || '').trim() === '' || truthy(it.active);
 const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const rub = n => Number(n).toLocaleString('ru-RU') + ' ₽';

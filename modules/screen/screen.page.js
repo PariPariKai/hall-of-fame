@@ -1,6 +1,7 @@
 // Код страницы screen.html (раздел screen). Подключается из screen.html.
 (function () {
 'use strict';
+const { truthy } = hof;
 
 // ===================== параметры =====================
 const qs = new URLSearchParams(location.search);
@@ -15,7 +16,6 @@ const COMMON = { life: '10', max: '7', ignore: 'nightbot, streamelements, moobot
 
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
-const truthy = s => /^(true|yes|1|да)$/i.test(String(s || '').trim());
 const num = (s, d) => { const n = parseFloat(String(s == null ? '' : s).replace(',', '.')); return isFinite(n) ? n : d; };
 
 // ===================== настройки с сайта =====================
@@ -210,18 +210,10 @@ function connect() {
   ws.onclose = () => { setTimeout(connect, reconnectDelay); reconnectDelay = Math.min(reconnectDelay * 2, 30000); };
   ws.onerror = () => { try { ws.close(); } catch (e) { /* закроется сам */ } };
 }
-function parseTags(raw) {
-  const tags = {};
-  raw.split(';').forEach(pair => {
-    const i = pair.indexOf('=');
-    tags[i < 0 ? pair : pair.slice(0, i)] = i < 0 ? '' : pair.slice(i + 1).replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\');
-  });
-  return tags;
-}
 function onLine(line) {
   if (line.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); return; }
   let tags = {}, rest = line, prefix = '';
-  if (rest[0] === '@') { const sp = rest.indexOf(' '); tags = parseTags(rest.slice(1, sp)); rest = rest.slice(sp + 1); }
+  if (rest[0] === '@') { const sp = rest.indexOf(' '); tags = hof.ircTags(rest.slice(1, sp)); rest = rest.slice(sp + 1); }
   if (rest[0] === ':') { const sp = rest.indexOf(' '); prefix = rest.slice(1, sp); rest = rest.slice(sp + 1); }
   const sp = rest.indexOf(' ');
   const cmd = sp < 0 ? rest : rest.slice(0, sp);
@@ -250,7 +242,7 @@ function onChat(tags, login, raw) {
   if (ignore.includes(login) || !text.trim() || text.trim()[0] === '!' || LINK.test(text)) return;
   const nick = tags['display-name'] || login;
   const first = tags['first-msg'] === '1';
-  enqueue({ kind: 'chat', login, nick, first, msgId: tags.id, color: nickColor(tags.color, login), html: renderText(text, tags.emotes) });
+  enqueue({ kind: 'chat', login, nick, first, msgId: tags.id, color: hof.nickColor(tags.color, login, 0.68), html: renderText(text, tags.emotes) });
 }
 
 // Текст со смайликами Twitch: позиции в теге emotes — в символах (code points)
@@ -272,22 +264,6 @@ function renderText(text, emotesTag) {
   }
   out += esc(buf);
   return out + (i < chars.length ? '…' : '');
-}
-
-// Цвет ника из Twitch, но не темнее, чем читается на тёмном пузыре
-function nickColor(hex, login) {
-  let h, s, l;
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  if (m) {
-    const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    l = (mx + mn) / 2;
-    s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-    h = !d ? 0 : mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
-  } else {
-    h = [...login].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7); s = 0.7; l = 0.7;
-  }
-  return `hsl(${Math.round((h + 360) % 360)}, ${Math.round(Math.min(s, 0.9) * 100)}%, ${Math.round(Math.max(l, 0.68) * 100)}%)`;
 }
 
 // ===================== предпросмотр =====================
@@ -318,22 +294,6 @@ function demo() {
   fake();
 }
 
-// ===================== обновление самой страницы =====================
-// Свежая копия с сайта (мимо кэша) с другой VERSION — перезагружаемся с меткой в адресе, которой нет в кэше.
-// Метка _v свежее двух минут — не дёргаемся, чтобы разные узлы CDN не устроили перезагрузки по кругу.
-async function checkVersion() {
-  if (location.protocol === 'file:') return;
-  try {
-    const html = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text();
-    const m = /const VERSION = '([^']+)'/.exec(html);
-    if (!m || m[1] === VERSION) return;
-    const since = Date.now() - (+qs.get('_v') || 0);
-    if (since < 120000) return;
-    qs.set('_v', Date.now());
-    location.replace(location.pathname + '?' + qs.toString());
-  } catch (e) { /* сайт недоступен — работаем на том, что есть */ }
-}
-
 // Источник не 16:9 (в OBS по умолчанию 800×600, а потом его растягивают) — всё вытянется. Подсказываем на полминуты.
 function checkSize() {
   const ratio = innerWidth / innerHeight;
@@ -348,8 +308,7 @@ function checkSize() {
 
 // ===================== запуск =====================
 checkSize();
-checkVersion();
-setInterval(checkVersion, 5 * 60000);
+hof.autoUpdate(VERSION);
 loadSettings().then(() => {
   if (DEMO) demo(); else connect();
   // Будим сервис истории чата: рулетка наказаний (court.html) берёт из него, кто писал и кого мутили до её открытия.

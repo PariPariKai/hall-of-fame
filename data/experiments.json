@@ -1,12 +1,24 @@
 {
-  "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; links[].browsers = edge|brave|yandex|opera — логотипы, выезжают при наведении; version — версия в шапке карточки. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать.",
+  "note": "Эксперименты для experiments.html. Новые — сверху. Поля: kind = game | mod | tool | site | other; status = done | testing | wip | soon; summary — коротко на карточке; story (абзацы) + storyTitle + storyLabel — полное пояснение под кнопкой «Развернуть»; links[].type = play | download | video | source | page (пустой url — кнопка «Скоро»), links[].host = gdrive | yadisk | itch | github | chrome (логотип облака), links[].size — размер на кнопке; links[].browsers = edge|brave|yandex|opera — логотипы, выезжают при наведении; version — версия в шапке карточки, только номер. gallery — список скриншотов (16:9, листаются в обложке); cover — одна картинка (лучше 3:2, файлы эксперимента — в experiments/<id>/). Необязательные поля можно не писать. АНГЛИЙСКИЙ: en — те же поля по-английски, картинки тоже (en-*.webp). Чего в en нет, берётся из русского, а links идут по порядку. Поменял русский текст или картинки — поменяй и en. ОТЗЫВЫ: программа попадает в список формы, если у неё есть рабочая ссылка. Версии для списка: repo — взять из релизов GitHub, versions — написать руками (новая — первой). intro — вступление вверху страницы: text — абзацы.",
+  "intro": {
+    "text": [
+      "Привет! Я ПариПариКай: высотник, стример и вайбкодер. Всё это я собирал для себя, но вдруг и тебе зайдёт.",
+      "Всё бесплатно. Но от доната не откажусь."
+    ],
+    "en": {
+      "text": [
+        "Hi! I'm PariPariKai. I work at heights, stream on Twitch and vibe-code stuff for myself. Maybe you'll like some of it too.",
+        "It's all free. But I won't say no to a donation."
+      ]
+    }
+  },
   "experiments": [
     {
       "id": "anti-hdr",
       "title": "PariPari Anti-HDR",
       "kind": "tool",
       "status": "done",
-      "version": "Версия 1.9.1",
+      "version": "1.9.1",
       "date": "2027-01-01",
       "ai": [
         "GPT-6 Astra"
@@ -48,7 +60,42 @@
           "label": "Страница на GitHub",
           "url": "https://github.com/PariPariKai/PariPari-Anti-HDR"
         }
-      ]
+      ],
+      "repo": "PariPariKai/PariPari-Anti-HDR",
+      "en": {
+        "summary": "You play in HDR, hit Alt+F1, send the screenshot to a friend, and they get a blown-out, eye-burning mess. Anti-HDR turns HDR screenshots into normal PNGs. Drop it in, press \"Auto\", save.",
+        "features": [
+          "\"Auto\" picks the brightness for every screenshot. Want it your way? Drag the point yourself",
+          "Works in batches, whole folders at once",
+          "Never touches the originals. PNGs land next to them in full resolution",
+          "\"1:1\" and \"Fit\" buttons to check the details",
+          "5 quick themes and 348 palettes from a book by Japanese artist Sanzo Wada. They only color the app, not your screenshots",
+          "English and Russian, switch with the flag"
+        ],
+        "requirements": [
+          "Windows 10 or 11, no install, no internet needed",
+          "An HDR screenshot in .jxr, for example from NVIDIA App with Alt+F1"
+        ],
+        "storyLabel": "How it was made",
+        "story": [
+          "I stepped on this rake myself: the game looks gorgeous, and my friends get a screenshot that looks like it was shot against the sun. Couldn't find a simple app for it, so I built my own with GPT-6 Astra in eight rounds of fixes.",
+          "ChatGPT drew the frame for the banner, but the \"before\" and \"after\" shots are real and unretouched. The app processes screenshots with plain math, no AI involved."
+        ],
+        "links": [
+          {
+            "label": "Download for Windows",
+            "size": "102 KB"
+          },
+          {
+            "label": "GitHub page"
+          }
+        ],
+        "gallery": [
+          "experiments/anti-hdr/v2-01.webp",
+          "experiments/anti-hdr/en-02.webp",
+          "experiments/anti-hdr/en-03.webp"
+        ]
+      }
     },
     {
       "id": "paripari-vault",
@@ -106,7 +153,49 @@
           "label": "Страница на GitHub",
           "url": "https://github.com/PariPariKai/PariPariVault"
         }
-      ]
+      ],
+      "repo": "PariPariKai/PariPariVault",
+      "en": {
+        "summary": "Remember that funny TikTok you liked a year ago? TikTok likes have no search, so enjoy an hour of scrolling. PariPariVault saves your likes and favorites to your PC and finds them in seconds: by caption, by words said in the video, even by text on the screen. It also saves whole channels and translates speech.",
+        "features": [
+          "Search by caption, author, hashtags, speech and on-screen text",
+          "Channels: save every video of an author, the app finds new ones by itself",
+          "Translates speech and on-screen text right on your PC, offline. English goes fine, Japanese sometimes gets funny",
+          "Filters by language, country, category and music",
+          "Video deleted or author banned? Your copy stays, marked \"gone from TikTok\"",
+          "\"Nostalgia\": what you liked on these days a year ago. And \"Random\" for when you're bored",
+          "Timeline by month. Tired of an author or a tag? Hit \"Hide\"",
+          "5 color themes, 10 languages, updates itself"
+        ],
+        "requirements": [
+          "Windows 10 or 11. Free, no ads, no sign-up",
+          "Your data export from TikTok. The app shows you where to get it",
+          "Translation needs a 2.8 GB model. It's a separate download, only if you want it"
+        ],
+        "storyLabel": "Why I made it",
+        "storyTitle": "An hour of scrolling for one joke",
+        "story": [
+          "You remember a funny TikTok mid-conversation and can't find it: no idea what it was called, no search in likes. An hour later the joke is dead. And if the author got banned, the video is gone for good. Ouch.",
+          "Used to be called KaiVault. Not affiliated with TikTok or ByteDance. The videos and authors on the screenshots are made up, the pictures were drawn by AI."
+        ],
+        "links": [
+          {
+            "label": "Download for Windows",
+            "size": "182 MB"
+          },
+          {
+            "label": "GitHub page"
+          }
+        ],
+        "gallery": [
+          "experiments/kaivault/en-01.webp",
+          "experiments/kaivault/en-02.webp",
+          "experiments/kaivault/en-03.webp",
+          "experiments/kaivault/en-04.webp",
+          "experiments/kaivault/en-05.webp",
+          "experiments/kaivault/en-06.webp"
+        ]
+      }
     },
     {
       "id": "streamfit",
@@ -153,14 +242,56 @@
             "opera"
           ]
         }
-      ]
+      ],
+      "versions": [
+        "1.8.1",
+        "1.7.1",
+        "1.7.0",
+        "1.6.0",
+        "1.5.0",
+        "1.4.0",
+        "1.3.1",
+        "1.3.0",
+        "1.2.1",
+        "1.2.0",
+        "1.1.0",
+        "1.0.0"
+      ],
+      "en": {
+        "summary": "The streamer puts on a movie, and on your ultrawide it's a tiny window with black bars all around. Ew! Hit 21:9 and the movie stretches over the WHOLE SCREEN. Hit one more button and the lights go out: everything around the player gets dark. Stuck at 720p because of where you live? Gone! Up to 4K, if the streamer goes that high. Popcorn's on you.",
+        "features": [
+          "Finds the movie in the frame by itself. Chat, VTuber model and overlays don't get in the way",
+          "Picture a bit off? Drag it with the mouse, tune it with the slider. Every channel gets its own memory",
+          "Streamer mirrored the picture? We flip it back, and the subtitles are readable again",
+          "Hotkeys sleep by default so they don't fight other extensions. Wake them up or change them in the StreamFit window",
+          "Twitch, YouTube and Kick, it knows where you are. Speaks 10 languages"
+        ],
+        "requirements": [
+          "Free, no sign-up, no ads. Settings live only in your browser",
+          "Chrome, Brave, Yandex Browser, Edge or Opera",
+          "For 2K and 4K on Twitch you need to be logged in"
+        ],
+        "links": [
+          {
+            "label": "Add to browser"
+          }
+        ],
+        "gallery": [
+          "experiments/streamfit/en-01.webp",
+          "experiments/streamfit/en-02.webp",
+          "experiments/streamfit/en-03.webp",
+          "experiments/streamfit/en-04.webp",
+          "experiments/streamfit/en-05.webp",
+          "experiments/streamfit/en-06.webp"
+        ]
+      }
     },
     {
       "id": "paricpu",
       "title": "PariCPU",
       "kind": "tool",
       "status": "testing",
-      "version": "Версия 3.0 Alpha 1",
+      "version": "3.0 Alpha 1",
       "date": "2026-12-29",
       "ai": [
         "GPT"
@@ -197,7 +328,37 @@
           "label": "Страница на GitHub",
           "url": "https://github.com/PariPariKai/PariCPU"
         }
-      ]
+      ],
+      "repo": "PariPariKai/PariCPU",
+      "en": {
+        "summary": "Gaming while your PC heats up like an iron? You don't need a bulky window with a hundred graphs to notice. PariCPU puts two icons by the clock with CPU and GPU temperatures in big digits. Green, orange, red: one look and you know.",
+        "features": [
+          "CPU: a frame in one color. GPU: a three-color scale",
+          "Hover for the model and the temperature",
+          "Right-click for the refresh rate, a thinner frame, picking or hiding the GPU",
+          "Speaks English, Russian or Hebrew, same as your Windows",
+          "Written in Rust, no .NET needed"
+        ],
+        "requirements": [
+          "Windows 10 or 11, 64-bit",
+          "Needs admin rights: there's a signed PawnIO driver inside to read the sensors",
+          "The PariCPU installer itself isn't signed yet, so Windows may ask twice"
+        ],
+        "warning": "This is an alpha. What it shows depends on your hardware's sensors and drivers.",
+        "links": [
+          {
+            "label": "Download for Windows",
+            "size": "3.45 MB"
+          },
+          {
+            "label": "GitHub page"
+          }
+        ],
+        "gallery": [
+          "experiments/paricpu/en-01.svg",
+          "experiments/paricpu/en-02.svg"
+        ]
+      }
     },
     {
       "id": "clip-factory",
@@ -233,14 +394,39 @@
           "label": "Скачать",
           "url": ""
         }
-      ]
+      ],
+      "en": {
+        "title": "Clip Factory",
+        "summary": "The stream is over, and clips won't cut themselves. Or will they? You give the robot a link to the recording, and a crew of AI agents gets to work: one looks for the funny bits, another nitpicks, the third explains the joke, the fourth edits, the fifth writes captions. You pick the moments, polish the video and press \"Publish\". I use it myself: 40 videos so far.",
+        "features": [
+          "The whole crew lives on a meadow. Click anyone to see what she decided and why",
+          "Nothing gets edited without your \"yes\". The critic grumbles, but you have the last word",
+          "Its own editor: subtitles from speech, memes, sounds, transitions, speed, freeze frames. Forgot a scene? Pull it straight from the recording",
+          "Titles, captions and tags for TikTok, YouTube Shorts, Instagram and X",
+          "The Cabinet counts views, and the Analyst uses them to tell the crew what works",
+          "The interface is in Russian for now"
+        ],
+        "links": [
+          {
+            "label": "Download"
+          }
+        ],
+        "gallery": [
+          "experiments/clip-factory/en-01.webp",
+          "experiments/clip-factory/en-02.webp",
+          "experiments/clip-factory/en-03.webp",
+          "experiments/clip-factory/en-04.webp",
+          "experiments/clip-factory/en-05.webp",
+          "experiments/clip-factory/en-06.webp"
+        ]
+      }
     },
     {
       "id": "skyrim-dlss5",
       "title": "Skyrim с DLSS 5",
       "kind": "mod",
       "status": "testing",
-      "version": "Версия 1.10",
+      "version": "1.10",
       "date": "2026-10-03",
       "ai": [],
       "badge": {
@@ -283,7 +469,49 @@
           "size": "15 ГБ",
           "url": "https://drive.google.com/file/d/13k_DAi3jWDhqvoc85r9WjxRQl2yXocK3/view?usp=sharing"
         }
-      ]
+      ],
+      "versions": [
+        "1.10"
+      ],
+      "en": {
+        "title": "Skyrim with DLSS 5",
+        "badge": {
+          "value": "DLSS 5",
+          "label": "in Skyrim · 15 GB"
+        },
+        "summary": "Skyrim, but pretty: DLSS 5 through Bridge and RenoDX plus about 30 graphics mods. The installer sets everything up by itself. New picture, same playthrough.",
+        "features": [
+          "Graphics only, no new quests or weapons",
+          "Community Shaders, NAT weather, Lux lighting, Skyland textures, SMIM models and a whole lot more",
+          "The installer checks your game and GPU and makes backups"
+        ],
+        "requirements": [
+          "15 GB to download",
+          "Holds 60 FPS in 2K on an RTX 4070 Ti SUPER. Not tested on other cards yet"
+        ],
+        "storyLabel": "Why 15 GB",
+        "storyTitle": "What I vibe-coded for Skyrim",
+        "story": [
+          "I built and tuned this pack with AI: about 30 components, a custom installer, settings and a pile of fixes. Along the way we fought crashes, broken water, square splashes and NPC faces.",
+          "The 15 GB are mostly textures and models. The mods were made by their authors, my part was putting them together, tuning and automating the install. DLSS 5 here is third-party, NVIDIA doesn't officially support Skyrim."
+        ],
+        "warning": "Unofficial DLSS 5. Better back up your saves first.",
+        "links": [
+          {
+            "label": "Download from Google Drive",
+            "size": "15 GB"
+          }
+        ],
+        "gallery": [
+          "experiments/skyrim-dlss5/shot-01.webp",
+          "experiments/skyrim-dlss5/shot-02.webp",
+          "experiments/skyrim-dlss5/shot-03.webp",
+          "experiments/skyrim-dlss5/shot-04.webp",
+          "experiments/skyrim-dlss5/shot-05.webp",
+          "experiments/skyrim-dlss5/shot-06.webp",
+          "experiments/skyrim-dlss5/shot-07.webp"
+        ]
+      }
     },
     {
       "id": "spasi-koshku",
@@ -323,7 +551,37 @@
           "size": "81 КБ",
           "url": "https://pariparikai.itch.io/spasi-koshku"
         }
-      ]
+      ],
+      "en": {
+        "title": "Save the Cat!",
+        "badge": {
+          "value": "81 KB",
+          "label": "the whole game"
+        },
+        "summary": "An AI kidnapped MidnightCat and hid her in the Datacenter. Fight through mazes full of drones and save her. Takes about 10 minutes. The whole game is 81 KB, smaller than the cover above this text.",
+        "features": [
+          "3 maze levels and the Guardian boss",
+          "Blaster, shotgun, rocket launcher and plasma gun",
+          "Music and sounds are generated right in the code"
+        ],
+        "requirements": [
+          "Windows 10 or 11, nothing to install",
+          "WASD, mouse, Shift to run, Tab for the map. The rest is on F1",
+          "The game itself is in Russian, but shooting drones needs no translation"
+        ],
+        "storyLabel": "How to fit a game into 81 KB",
+        "story": [
+          "The lore: the cat walked over the keyboard and sent the AI some gibberish. It took offense and kidnapped her to lecture her on the ethics of neural networks. Just don't shoot the cat.",
+          "Made in one day with Claude. No engine, no image or music files: one shader draws everything and the code synthesizes the sound. Antivirus complaining? There's an unpacked version on itch.io."
+        ],
+        "links": [
+          {
+            "label": "Get it on itch.io",
+            "size": "81 KB"
+          }
+        ],
+        "cover": "experiments/spasi-koshku/en-cover.webp"
+      }
     }
   ]
 }
